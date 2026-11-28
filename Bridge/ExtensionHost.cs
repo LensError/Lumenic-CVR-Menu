@@ -672,6 +672,10 @@ internal sealed class ExtensionHost
             {
                 _lastPushedJson = json;
             }
+            else
+            {
+                MelonLogger.Error($"[LumenicApi] PushExtensionsJson failed: {bridge.GetLastError()}");
+            }
         }
     }
 
@@ -776,7 +780,10 @@ internal sealed class ExtensionHost
             };
         }
 
-        return JsonConvert.SerializeObject(payload);
+        return JsonConvert.SerializeObject(payload, new JsonSerializerSettings
+        {
+            FloatFormatHandling = FloatFormatHandling.DefaultValue
+        });
     }
 
     private object MergeThemeLocked()

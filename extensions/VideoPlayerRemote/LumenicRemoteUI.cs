@@ -253,9 +253,9 @@ namespace VideoPlayerRemote
                     double duration = VideoPlayerTracker.GetDuration(vp);
                     double curTime = VideoPlayerTracker.GetCurrentTime(vp);
                     bool isLive = VideoPlayerTracker.IsLivestream(vp);
-                    bool seekDisabled = isLive || duration <= 0.1 || !VideoPlayerTracker.CanControl(vp);
-                    float maxSeek = duration > 1.0 ? (float)duration : 100f;
-                    float curSeek = Mathf.Clamp((float)curTime, 0f, maxSeek);
+                    bool seekDisabled = isLive || double.IsNaN(duration) || double.IsInfinity(duration) || duration <= 0.1 || !VideoPlayerTracker.CanControl(vp);
+                    float maxSeek = (!double.IsNaN(duration) && !double.IsInfinity(duration) && duration > 1.0) ? (float)Math.Min(duration, 86400.0 * 7.0) : 100f;
+                    float curSeek = (!double.IsNaN(curTime) && !double.IsInfinity(curTime)) ? Mathf.Clamp((float)curTime, 0f, maxSeek) : 0f;
 
                     card.Slider(
                         id: "seek_slider",

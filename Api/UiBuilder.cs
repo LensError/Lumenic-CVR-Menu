@@ -427,15 +427,21 @@ public sealed class UiBuilder
         if (!string.IsNullOrEmpty(id) && onChange != null)
             _callbacks.FloatChanges[id] = onChange;
 
+        float safeMin = (float.IsNaN(min) || float.IsInfinity(min)) ? 0f : min;
+        float safeMax = (float.IsNaN(max) || float.IsInfinity(max)) ? (safeMin + 1f) : max;
+        if (safeMax <= safeMin) safeMax = safeMin + 1f;
+        float safeVal = (float.IsNaN(value) || float.IsInfinity(value)) ? safeMin : Math.Max(safeMin, Math.Min(safeMax, value));
+        float safeStep = (float.IsNaN(step) || float.IsInfinity(step) || step < 0f) ? 0f : step;
+
         _nodes.Add(new ExtNodeDto
         {
             Kind = "slider",
             Id = id,
             Text = label ?? string.Empty,
-            Value = value,
-            Min = min,
-            Max = max,
-            Step = step,
+            Value = safeVal,
+            Min = safeMin,
+            Max = safeMax,
+            Step = safeStep,
             Fg = fg,
             Disabled = disabled,
             Tooltip = tooltip,

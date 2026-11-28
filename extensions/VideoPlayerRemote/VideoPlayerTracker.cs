@@ -302,7 +302,11 @@ namespace VideoPlayerRemote
         {
             if (!IsValid(vp) || vp.VideoPlayer?.Info == null)
                 return 0.0;
-            try { return Math.Max(0.0, vp.VideoPlayer.Info.Time); }
+            try
+            {
+                double t = vp.VideoPlayer.Info.Time;
+                return (double.IsNaN(t) || double.IsInfinity(t)) ? 0.0 : Math.Max(0.0, t);
+            }
             catch { return 0.0; }
         }
 
@@ -310,7 +314,11 @@ namespace VideoPlayerRemote
         {
             if (!IsValid(vp) || vp.VideoPlayer?.Info?.VideoMetaData == null)
                 return 0.0;
-            try { return Math.Max(0.0, vp.VideoPlayer.Info.VideoMetaData.GetDuration()); }
+            try
+            {
+                double d = vp.VideoPlayer.Info.VideoMetaData.GetDuration();
+                return (double.IsNaN(d) || double.IsInfinity(d)) ? 0.0 : Math.Max(0.0, d);
+            }
             catch { return 0.0; }
         }
 
