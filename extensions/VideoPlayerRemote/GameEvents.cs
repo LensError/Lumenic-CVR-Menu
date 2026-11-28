@@ -18,6 +18,7 @@ namespace VideoPlayerRemote
         public static event Action<CVRVideoPlayer, string, bool> OnVideoUrlChanged;
         public static event Action<CVRVideoPlayer> OnVideoUrlCleared;
         public static event Action OnWorldLeave;
+        public static event Action OnWorldReady;
 
         public static void Init(HarmonyLib.Harmony harmony)
         {
@@ -25,6 +26,7 @@ namespace VideoPlayerRemote
             try
             {
                 CVRGameEventSystem.World.OnWorldUnload.AddListener(HandleWorldUnload);
+                CVRGameEventSystem.World.OnReady.AddListener(HandleWorldReady);
 
                 PatchPostfix(harmony, typeof(CVRWorld), nameof(CVRWorld.RegisterVideoPlayer),
                     typeof(GameEvents), nameof(Postfix_RegisterVideoPlayer));
@@ -55,6 +57,7 @@ namespace VideoPlayerRemote
             try
             {
                 CVRGameEventSystem.World.OnWorldUnload.RemoveListener(HandleWorldUnload);
+                CVRGameEventSystem.World.OnReady.RemoveListener(HandleWorldReady);
             }
             catch { }
 
@@ -74,6 +77,7 @@ namespace VideoPlayerRemote
             OnVideoUrlChanged = null;
             OnVideoUrlCleared = null;
             OnWorldLeave = null;
+            OnWorldReady = null;
         }
 
         private static void HandleWorldUnload(string _, CVRObjectLoader.WorldLoadIntent __)
@@ -85,6 +89,18 @@ namespace VideoPlayerRemote
             catch (Exception ex)
             {
                 VideoPlayerRemoteMod.Log?.Error($"Error in HandleWorldUnload: {ex.Message}");
+            }
+        }
+
+        private static void HandleWorldReady(string _)
+        {
+            try
+            {
+                OnWorldReady?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                VideoPlayerRemoteMod.Log?.Error($"Error in HandleWorldReady: {ex.Message}");
             }
         }
 

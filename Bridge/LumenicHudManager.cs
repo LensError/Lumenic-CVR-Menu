@@ -141,6 +141,8 @@ internal sealed class LumenicHudManager : IDisposable
 
     // Notification Badges (petite icon chips)
     private GameObject _badgesRow;
+    private GridLayoutGroup _badgesGrid;
+    private bool _lastBadgesVr;
     private GameObject _badgeFriends;
     private GameObject _badgeInvites;
     private GameObject _badgeVotes;
@@ -814,15 +816,17 @@ internal sealed class LumenicHudManager : IDisposable
     private void BuildNotificationBadges(RectTransform parent)
     {
         var row = CreateRect("BadgesRow", parent, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -18f), new Vector2(200f, 28f));
-        var hlg = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-        hlg.spacing = 6f;
-        hlg.childAlignment = TextAnchor.MiddleRight;
-        hlg.childControlWidth = false;
-        hlg.childControlHeight = false;
-        hlg.childForceExpandWidth = false;
-        hlg.childForceExpandHeight = false;
+        var grid = row.gameObject.AddComponent<GridLayoutGroup>();
+        grid.cellSize = new Vector2(24f, 24f);
+        grid.spacing = new Vector2(6f, 6f);
+        grid.startCorner = GridLayoutGroup.Corner.UpperRight;
+        grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+        grid.childAlignment = TextAnchor.UpperRight;
+        grid.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+        grid.constraintCount = 1;
 
         _badgesRow = row.gameObject;
+        _badgesGrid = grid;
         _badgeFriends = CreateIconChip("Friends", row, HudIcon.Friends, AccentSky, 24f, 13f, out var friendsIcon);
         _accentImages.Add(friendsIcon);
         _badgeInvites = CreateIconChip("Invites", row, HudIcon.Invite, AccentGreen, 24f, 13f);
@@ -858,8 +862,8 @@ internal sealed class LumenicHudManager : IDisposable
         var feedVlg = feed.gameObject.AddComponent<VerticalLayoutGroup>();
         feedVlg.spacing = 3f;
         feedVlg.childAlignment = TextAnchor.LowerLeft;
-        feedVlg.childControlWidth = false;
-        feedVlg.childControlHeight = false;
+        feedVlg.childControlWidth = true;
+        feedVlg.childControlHeight = true;
         feedVlg.childForceExpandWidth = false;
         feedVlg.childForceExpandHeight = false;
         for (int i = 0; i < MaxFeedRows; i++)
@@ -929,6 +933,7 @@ internal sealed class LumenicHudManager : IDisposable
     private void BuildFeedRow(RectTransform parent, int index)
     {
         var row = CreateCard($"FeedRow_{index}", parent, BgGlass, 120f, 20f);
+        row.pivot = new Vector2(0f, 0.5f);
         var cg = row.gameObject.AddComponent<CanvasGroup>();
         var hlg = row.gameObject.AddComponent<HorizontalLayoutGroup>();
         hlg.padding = new RectOffset(7, 10, 3, 3);
@@ -938,12 +943,10 @@ internal sealed class LumenicHudManager : IDisposable
         hlg.childControlHeight = true;
         hlg.childForceExpandWidth = false;
         hlg.childForceExpandHeight = false;
-        var fit = row.gameObject.AddComponent<ContentSizeFitter>();
-        fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-        fit.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
 
         var icon = CreateIcon("Icon", row, HudIcon.Join, 10f, AccentGreen);
         var text = CreateText("Name", row, 11f, TextPrimary, FontStyles.Normal, TextAlignmentOptions.Left);
+        text.textWrappingMode = TextWrappingModes.NoWrap;
         row.gameObject.SetActive(false);
         _feedRows.Add(new FeedRowRefs { Root = row.gameObject, Group = cg, Icon = icon, NameText = text });
     }
@@ -1031,7 +1034,7 @@ internal sealed class LumenicHudManager : IDisposable
         float scale = frustumH * baseFill / ReferenceHeight / parentScale;
 
         float vrBaseSpreadX = isVr ? 0.45f : 1.0f;
-        float vrBaseSpreadY = isVr ? 0.65f : 1.0f;
+        float vrBaseSpreadY = isVr ? 0.58f : 1.0f;
         if (_rootRt != null)
         {
             float targetW = ReferenceWidth * vrBaseSpreadX * hudSpreadX;
@@ -1042,7 +1045,7 @@ internal sealed class LumenicHudManager : IDisposable
             }
         }
 
-        float offsetY = isVr ? 0.015f * frustumH : 0f;
+        float offsetY = isVr ? 0.01f * frustumH : 0f;
         _rootGo.transform.localPosition = new Vector3(0f, offsetY, dist) / parentScale;
         _rootGo.transform.localRotation = Quaternion.identity;
         _rootGo.transform.localScale = new Vector3(scale, scale, scale);
@@ -1057,9 +1060,10 @@ internal sealed class LumenicHudManager : IDisposable
         float alertsScale = isVr ? Settings.HudAlertsScaleVr : Settings.HudAlertsScaleDesktop;
         float micScale = isVr ? Settings.HudMicScaleVr * 1.55f : Settings.HudMicScaleDesktop;
         bool statusLayoutDirty = false;
-        if (Mathf.Abs(_lastAppliedAlertsScale - alertsScale) > 0.002f)
+        if (Mathf.Abs(_lastAppliedAlertsScale - alertsScale) > 0.002f || _lastBadgesVr != isVr)
         {
             _lastAppliedAlertsScale = alertsScale;
+            _lastBadgesVr = isVr;
             ApplySizedChip(_badgeFriends, 24f, 13f, alertsScale);
             ApplySizedChip(_badgeInvites, 24f, 13f, alertsScale);
             ApplySizedChip(_badgeVotes, 24f, 13f, alertsScale);
@@ -1067,10 +1071,22 @@ internal sealed class LumenicHudManager : IDisposable
             ApplySizedChip(_badgeInfo, 24f, 13f, alertsScale);
             if (_badgesRow != null)
             {
+                float box = 24f * alertsScale;
+                if (_badgesGrid != null)
+                {
+                    _badgesGrid.cellSize = new Vector2(box, box);
+                    _badgesGrid.startAxis = isVr ? GridLayoutGroup.Axis.Vertical : GridLayoutGroup.Axis.Horizontal;
+                    _badgesGrid.constraint = isVr ? GridLayoutGroup.Constraint.FixedColumnCount : GridLayoutGroup.Constraint.FixedRowCount;
+                    _badgesGrid.constraintCount = 1;
+                }
                 var brt = _badgesRow.GetComponent<RectTransform>();
                 if (brt != null)
                 {
-                    brt.sizeDelta = new Vector2(Mathf.Max(200f, 5f * (24f * alertsScale + 6f)), Mathf.Max(28f, 24f * alertsScale + 4f));
+                    float span = 5f * (box + 6f);
+                    brt.anchoredPosition = isVr ? new Vector2(-24f, -24f) : new Vector2(-18f, -18f);
+                    brt.sizeDelta = isVr
+                        ? new Vector2(Mathf.Max(28f, box + 4f), Mathf.Max(150f, span))
+                        : new Vector2(Mathf.Max(200f, span), Mathf.Max(28f, box + 4f));
                     LayoutRebuilder.MarkLayoutForRebuild(brt);
                 }
             }
@@ -1161,7 +1177,7 @@ internal sealed class LumenicHudManager : IDisposable
         Vector3 lp = rt.localPosition;
         Vector3 dir = new Vector3(lp.x * pxToMeters, offsetY + lp.y * pxToMeters, dist);
         if (dir.sqrMagnitude > 0.0001f)
-            rt.localRotation = Quaternion.LookRotation(dir, Vector3.up);
+            rt.localRotation = Quaternion.Slerp(Quaternion.identity, Quaternion.LookRotation(dir, Vector3.up), 0.45f);
     }
 
     private static void ApplyElementScale(Transform target, float scale)

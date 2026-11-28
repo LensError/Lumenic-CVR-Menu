@@ -124,7 +124,7 @@ namespace VideoPlayerRemote
             var vp = VideoPlayerTracker.SelectedPlayer;
             if (vp == null)
             {
-                if (_lastTickPlayer != null)
+                if (!ReferenceEquals(_lastTickPlayer, null))
                 {
                     _lastTickPlayer = null;
                     _tab?.MarkDirty();

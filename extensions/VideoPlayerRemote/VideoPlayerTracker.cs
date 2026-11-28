@@ -62,6 +62,7 @@ namespace VideoPlayerRemote
             GameEvents.OnVideoUrlChanged += HandleUrlChanged;
             GameEvents.OnVideoUrlCleared += HandleUrlCleared;
             GameEvents.OnWorldLeave += HandleCleared;
+            GameEvents.OnWorldReady += RefreshFromScene;
 
             RefreshFromScene();
         }
@@ -75,6 +76,7 @@ namespace VideoPlayerRemote
             GameEvents.OnVideoUrlChanged -= HandleUrlChanged;
             GameEvents.OnVideoUrlCleared -= HandleUrlCleared;
             GameEvents.OnWorldLeave -= HandleCleared;
+            GameEvents.OnWorldReady -= RefreshFromScene;
 
             _players.Clear();
             _selectedPlayer = null;
@@ -134,10 +136,11 @@ namespace VideoPlayerRemote
 
         public static void SelectPlayer(CVRVideoPlayer player)
         {
-            if (player == _selectedPlayer)
+            CVRVideoPlayer next = IsValid(player) ? player : null;
+            if (ReferenceEquals(next, _selectedPlayer))
                 return;
 
-            _selectedPlayer = IsValid(player) ? player : null;
+            _selectedPlayer = next;
             OnSelectedPlayerChanged?.Invoke(_selectedPlayer);
         }
 
