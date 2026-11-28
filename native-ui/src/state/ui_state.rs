@@ -89,6 +89,7 @@ pub struct MainMenuState {
     pub discover_tab: usize,    // 0 = Random Worlds, 1 = Random Avatars, 2 = Random Props
     pub messages_filter: String,
     pub settings_tab: usize,
+    pub lumenic_sub_tab: usize, // 0 = General, 1 = HUD, 2 = Info
     pub safety_sub_tab: usize, // 0 = Avatar Filters, 1 = Prop Filters
     pub legal_sub_tab: usize,  // 0 = ToS, 1 = Behaviour, 2 = Content, 3 = Privacy
     pub legal_requested_docs: Vec<String>,
@@ -158,6 +159,7 @@ impl Default for MainMenuState {
             discover_tab: 0,
             messages_filter: String::from("all"),
             settings_tab: 0,
+            lumenic_sub_tab: 0,
             safety_sub_tab: 0,
             legal_sub_tab: 0,
             legal_requested_docs: Vec::new(),

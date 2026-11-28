@@ -11,3 +11,4 @@ website/
 native-ui/Trunk.toml
 native-ui/demo.html
 LumenX/
+.deltadrop*

@@ -170,10 +170,8 @@ internal sealed class HostStateBuilder
         public bool enable_recent_history;
         public bool qm_mod_tabs_icon_only;
         public string qm_preset_confirm_mode;
-        public string theme_preset;
         public float panel_opacity;
         public bool cursor_glow;
-        public bool blend_player_color;
         public bool disclaimer_accepted;
         public bool show_whats_new;
         public UpdateStatusDto update_status;
@@ -598,10 +596,8 @@ internal sealed class HostStateBuilder
             enable_recent_history = Settings.EnableRecentHistory,
             qm_mod_tabs_icon_only = Settings.QmModTabsIconOnly,
             qm_preset_confirm_mode = Settings.QmPresetConfirmMode,
-            theme_preset = Settings.ThemePreset,
             panel_opacity = Settings.PanelOpacity,
             cursor_glow = Settings.CursorGlow,
-            blend_player_color = Settings.BlendPlayerColor,
             disclaimer_accepted = Settings.DisclaimerAccepted,
             show_whats_new = !string.Equals(Settings.LastSeenVersion, LumenicMenuMod.ModVersion, StringComparison.OrdinalIgnoreCase),
             update_status = mod.Updates?.BuildSnapshot() ?? new UpdateStatusDto { current_version = LumenicMenuMod.ModVersion },

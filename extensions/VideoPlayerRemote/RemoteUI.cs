@@ -402,13 +402,13 @@ namespace VideoPlayerRemote
             topCat.AddButton("Reset HUD", "", "Reset HUD position, scale, and opacity to defaults", ButtonStyle.TextOnly)
                 .OnPress += () =>
                 {
-                    Settings.HudOpacity = 0.9f;
-                    Settings.HudScale = 0.45f;
-                    Settings.HudDistance = 1.2f;
-                    Settings.HudOffsetX = 0.35f;
-                    Settings.HudOffsetY = 0.20f;
+                    Settings.HudOpacity = 1.0f;
+                    Settings.HudScale = 1.25f;
+                    Settings.HudDistance = 0.85f;
+                    Settings.HudOffsetX = -1.0f;
+                    Settings.HudOffsetY = 0.50f;
                     Settings.HudOverdraw = true;
-                    Settings.HudSmoothFollow = true;
+                    Settings.HudSmoothFollow = false;
                     HudScreenManager.ApplyVisualSettings();
                     RefreshHudPage();
                 };
@@ -416,13 +416,13 @@ namespace VideoPlayerRemote
             var posCat = _hudPage.AddCategory("Quick Position Presets");
             // Row 1: Top-Left | Top-Right | Bottom-Left | Bottom-Right
             posCat.AddButton("Top-Left", "", "Place HUD in top-left of view", ButtonStyle.TextOnly)
-                .OnPress += () => ApplyHudPreset(-0.35f, 0.20f);
+                .OnPress += () => ApplyHudPreset(-1.0f, 0.50f);
             posCat.AddButton("Top-Right", "", "Place HUD in top-right of view", ButtonStyle.TextOnly)
-                .OnPress += () => ApplyHudPreset(0.35f, 0.20f);
+                .OnPress += () => ApplyHudPreset(1.0f, 0.50f);
             posCat.AddButton("Bottom-Left", "", "Place HUD in bottom-left of view", ButtonStyle.TextOnly)
-                .OnPress += () => ApplyHudPreset(-0.35f, -0.20f);
+                .OnPress += () => ApplyHudPreset(-1.0f, -0.50f);
             posCat.AddButton("Bottom-Right", "", "Place HUD in bottom-right of view", ButtonStyle.TextOnly)
-                .OnPress += () => ApplyHudPreset(0.35f, -0.20f);
+                .OnPress += () => ApplyHudPreset(1.0f, -0.50f);
 
             // Row 2: [blank] | Center | [blank] | [blank]
             AddBlank(posCat);
@@ -432,7 +432,7 @@ namespace VideoPlayerRemote
             AddBlank(posCat);
 
             var adjCat = _hudPage.AddCategory("Appearance & Position");
-            _hudOpacitySlider = adjCat.AddSlider("Opacity", "Adjust HUD transparency", Settings.HudOpacity, 0.1f, 1.0f, decimalPlaces: 2, defaultValue: 0.9f, allowReset: true);
+            _hudOpacitySlider = adjCat.AddSlider("Opacity", "Adjust HUD transparency", Settings.HudOpacity, 0.1f, 1.0f, decimalPlaces: 2, defaultValue: 1.0f, allowReset: true);
             _hudOpacitySlider.OnValueUpdated += val =>
             {
                 if (_suppressControlEvents) return;
@@ -440,7 +440,7 @@ namespace VideoPlayerRemote
                 HudScreenManager.ApplyVisualSettings();
             };
 
-            _hudScaleSlider = adjCat.AddSlider("Scale (m)", "HUD screen width", Settings.HudScale, 0.2f, 1.5f, decimalPlaces: 2, defaultValue: 0.45f, allowReset: true);
+            _hudScaleSlider = adjCat.AddSlider("Scale (m)", "HUD screen width", Settings.HudScale, 0.3f, 2.5f, decimalPlaces: 2, defaultValue: 1.25f, allowReset: true);
             _hudScaleSlider.OnValueUpdated += val =>
             {
                 if (_suppressControlEvents) return;
@@ -448,21 +448,21 @@ namespace VideoPlayerRemote
                 HudScreenManager.ApplyVisualSettings();
             };
 
-            _hudDistanceSlider = adjCat.AddSlider("Distance (m)", "3D depth distance from eyes", Settings.HudDistance, 0.5f, 3.0f, decimalPlaces: 2, defaultValue: 1.2f, allowReset: true);
+            _hudDistanceSlider = adjCat.AddSlider("Distance (m)", "3D depth distance from eyes", Settings.HudDistance, 0.4f, 2.5f, decimalPlaces: 2, defaultValue: 0.85f, allowReset: true);
             _hudDistanceSlider.OnValueUpdated += val =>
             {
                 if (_suppressControlEvents) return;
                 Settings.HudDistance = val;
             };
 
-            _hudOffsetXSlider = adjCat.AddSlider("Offset X", "Horizontal position (-Left / +Right)", Settings.HudOffsetX, -1.0f, 1.0f, decimalPlaces: 2, defaultValue: 0.35f, allowReset: true);
+            _hudOffsetXSlider = adjCat.AddSlider("Offset X", "Horizontal position (-Left / +Right)", Settings.HudOffsetX, -2.0f, 2.0f, decimalPlaces: 2, defaultValue: -1.0f, allowReset: true);
             _hudOffsetXSlider.OnValueUpdated += val =>
             {
                 if (_suppressControlEvents) return;
                 Settings.HudOffsetX = val;
             };
 
-            _hudOffsetYSlider = adjCat.AddSlider("Offset Y", "Vertical position (-Down / +Up)", Settings.HudOffsetY, -0.8f, 0.8f, decimalPlaces: 2, defaultValue: 0.20f, allowReset: true);
+            _hudOffsetYSlider = adjCat.AddSlider("Offset Y", "Vertical position (-Down / +Up)", Settings.HudOffsetY, -1.2f, 1.2f, decimalPlaces: 2, defaultValue: 0.50f, allowReset: true);
             _hudOffsetYSlider.OnValueUpdated += val =>
             {
                 if (_suppressControlEvents) return;

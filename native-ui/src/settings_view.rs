@@ -7,9 +7,8 @@ use crate::theme::{
     TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 
-const SETTINGS_TABS: [(&str, &str, &str); 16] = [
+const SETTINGS_TABS: [(&str, &str, &str); 15] = [
     ("lumenic", icons::BOLT, "LumenicMenu"),
-    ("about_lumenic", icons::INFO, "About LumenicMenu"),
     ("colors", icons::STAR, "Player Colors"),
     ("general", icons::HOME, "General"),
     ("audio", icons::VOLUME, "Audio"),
@@ -596,10 +595,7 @@ pub fn render_settings_page(
                             9
                         } else if *cat_id == "colors" {
                             state.host.player_color_presets.len()
-                        } else if *cat_id == "support"
-                            || *cat_id == "about_lumenic"
-                            || *cat_id == "legal"
-                        {
+                        } else if *cat_id == "support" || *cat_id == "legal" {
                             0
                         } else {
                             state
@@ -711,7 +707,58 @@ pub fn render_settings_page(
                 .unwrap_or("lumenic");
 
             ui.col(|ui| {
-                if q.is_empty() && active_cat == "safety" {
+                if q.is_empty() && active_cat == "lumenic" {
+                    ui.row(|ui| {
+                        for (idx, icon_p, lbl) in [
+                            (0usize, icons::SETTINGS, "General"),
+                            (1usize, icons::BELL, "HUD"),
+                            (2usize, icons::INFO, "Info"),
+                        ] {
+                            let active = state.main_menu.lumenic_sub_tab == idx;
+                            let btn_id = format!("mm_set_lumenic_sub_{idx}");
+                            if ui
+                                .btn_with(&btn_id, |ui| {
+                                    ui.row(|ui| {
+                                        icons::icon(ui, icon_p, 14.0)
+                                            .fg(if active { accent } else { TEXT_MUTED });
+                                        ui.txt(lbl)
+                                            .sz(crate::theme::fs(12.0))
+                                            .semibold()
+                                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
+                                    })
+                                    .center()
+                                    .gap(7.0)
+                                    .grow(1.0);
+                                })
+                                .grow(1.0)
+                                .px(12.0)
+                                .py(8.0)
+                                .bg(if active {
+                                    tint_alpha(accent, 48)
+                                } else {
+                                    card_inner_bg()
+                                })
+                                .hover_bg(tile_idle_hover())
+                                .bd(
+                                    1.0,
+                                    if active {
+                                        tint_alpha(accent, 195)
+                                    } else {
+                                        border_subtle()
+                                    },
+                                )
+                                .bevel_rounded(7.0, 1.4)
+                                .clicked()
+                            {
+                                push_click(actions);
+                                state.main_menu.lumenic_sub_tab = idx;
+                            }
+                        }
+                    })
+                    .align_center()
+                    .gap(8.0)
+                    .pb(2.0);
+                } else if q.is_empty() && active_cat == "safety" {
                     let av_count = state
                         .host
                         .cvr_settings
@@ -785,9 +832,18 @@ pub fn render_settings_page(
 
                 ui.scroll("mm_set_body_scroll", |ui| {
                     if q.is_empty() && active_cat == "lumenic" {
-                        render_lumenic_settings(ui, state, "", accent, actions);
-                    } else if q.is_empty() && active_cat == "about_lumenic" {
-                        render_about_lumenic_section(ui, state, accent, actions);
+                        if state.main_menu.lumenic_sub_tab == 2 {
+                            render_about_lumenic_section(ui, state, accent, actions);
+                        } else {
+                            render_lumenic_settings(
+                                ui,
+                                state,
+                                "",
+                                Some(state.main_menu.lumenic_sub_tab),
+                                accent,
+                                actions,
+                            );
+                        }
                     } else if q.is_empty() && active_cat == "colors" {
                         render_player_colors_section(ui, state, accent, actions);
                     } else if q.is_empty() && active_cat == "support" {
@@ -797,7 +853,8 @@ pub fn render_settings_page(
                     } else {
                         let mut total_hits = 0usize;
                         if !q.is_empty() {
-                            total_hits += render_lumenic_settings(ui, state, &q, accent, actions);
+                            total_hits +=
+                                render_lumenic_settings(ui, state, &q, None, accent, actions);
                             if "about lumenicmenu update version github issues discord whats new"
                                 .contains(&q)
                                 || q.contains("update")
@@ -940,10 +997,13 @@ fn render_lumenic_settings(
     ui: &mut UiContext,
     state: &mut AppState,
     q: &str,
+    sub_tab: Option<usize>,
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) -> usize {
     let mut hits = 0usize;
+    let in_general = sub_tab.is_none() || sub_tab == Some(0);
+    let in_hud = sub_tab.is_none() || sub_tab == Some(1);
     let m = |lbl: &str, extra: &str| {
         q.is_empty()
             || lbl.to_ascii_lowercase().contains(q)
@@ -952,23 +1012,10 @@ fn render_lumenic_settings(
     };
 
     // --- APPEARANCE & TYPOGRAPHY ---
-    let show_text_size = m("Text Size", "font text size typography scale readability");
-    let show_theme_preset = m(
-        "Theme Preset",
-        "theme preset oled frost glass high contrast slate style appearance",
-    );
-    let show_panel_opacity = m("Panel Opacity", "panel opacity transparency glass alpha");
-    let show_cursor_glow = m("Cursor Glow", "cursor glow background shader hex");
-    let show_blend_player_color = m(
-        "Blend Player Color",
-        "blend player color tint panel background colorize accent",
-    );
-    if show_text_size
-        || show_theme_preset
-        || show_panel_opacity
-        || show_cursor_glow
-        || show_blend_player_color
-    {
+    let show_text_size = in_general && m("Text Size", "font text size typography scale readability");
+    let show_panel_opacity = in_general && m("Panel Opacity", "panel opacity transparency glass alpha");
+    let show_cursor_glow = in_general && m("Cursor Glow", "cursor glow background shader hex");
+    if show_text_size || show_panel_opacity || show_cursor_glow {
         render_subcat_card(ui, "Appearance & Typography", None, accent, |_| {}, |ui| {
         if show_text_size {
         hits += 1;
@@ -1025,76 +1072,6 @@ fn render_lumenic_settings(
         .bevel_rounded(6.0, 1.3);
         }
 
-        if show_theme_preset {
-            hits += 1;
-            let cur_preset = state.host.theme_preset.as_str();
-            let mut row_resp = ui
-                .row(|ui| {
-                    ui.txt("Theme Preset")
-                        .sz(crate::theme::fs(11.0))
-                        .semibold()
-                        .fg(crate::theme::text_primary())
-                        .min_w(130.0);
-                    for (preset_id, lbl) in [
-                        ("default", "CVR Slate"),
-                        ("oled", "OLED Black"),
-                        ("frost", "Frost Glass"),
-                        ("contrast", "High Contrast"),
-                    ] {
-                        let active = if matches!(cur_preset, "oled" | "frost" | "contrast") {
-                            cur_preset == preset_id
-                        } else {
-                            preset_id == "default"
-                        };
-                        if ui
-                            .btn_with(&format!("mm_set_theme_{preset_id}"), |ui| {
-                                ui.txt(lbl)
-                                    .sz(crate::theme::fs(10.0))
-                                    .semibold()
-                                    .align(TextAlign::Center)
-                                    .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                                    .grow(1.0);
-                            })
-                            .grow(1.0)
-                            .py(5.0)
-                            .bg(if active {
-                                tint_alpha(accent, 52)
-                            } else {
-                                tile_idle_bg()
-                            })
-                            .hover_bg(tile_idle_hover())
-                            .bd(
-                                1.0,
-                                if active {
-                                    tint_alpha(accent, 195)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
-                            .bevel_rounded(5.0, 1.3)
-                            .clicked()
-                        {
-                            push_click(actions);
-                            actions.push(UiAction::SetThemePreset {
-                                preset: String::from(preset_id),
-                            });
-                        }
-                    }
-                })
-                .align_center()
-                .px(8.0)
-                .py(6.0)
-                .gap(5.0)
-                .bg(card_inner_bg())
-                .bd(1.0, border_subtle())
-                .bevel_rounded(6.0, 1.3);
-            if row_resp.hovered() {
-                state.main_menu.hovered_tooltip = String::from(
-                    "Built-in palette for menus & HUD. When Colorize Menu is ON, CVR Slate tints full panels while OLED Black, Frost Glass, and High Contrast keep clean surfaces and apply your Player Color to accents & borders.",
-                );
-            }
-        }
-
         if show_panel_opacity {
             hits += 1;
             let op_pct = (state.host.panel_opacity.clamp(0.5, 1.0) * 100.0).round() as i32;
@@ -1146,27 +1123,6 @@ fn render_lumenic_settings(
             }
         }
 
-        if show_blend_player_color {
-            hits += 1;
-            let (clicked, hov) = compact_toggle_cell(
-                ui,
-                "mm_set_lm_blend_player_color",
-                "Blend Player Color into Panels",
-                state.host.blend_player_color,
-            );
-            if hov {
-                state.main_menu.hovered_tooltip = String::from(
-                    "Tint menu cards and HUD panels with your Player Color when Colorize Menu is enabled. Disable for pure theme backgrounds with player-colored accents.",
-                );
-            }
-            if clicked {
-                push_click(actions);
-                actions.push(UiAction::SetBlendPlayerColor {
-                    enabled: !state.host.blend_player_color,
-                });
-            }
-        }
-
         if show_cursor_glow {
             hits += 1;
             let (clicked, hov) = compact_toggle_cell(
@@ -1191,8 +1147,8 @@ fn render_lumenic_settings(
     }
 
     // --- AUDIO ---
-    let show_sound_pack = m("UI Sound Pack", "softsub glass vanilla audio");
-    let show_click_sounds = m("UI Click & Hover Sounds", "sound audio feedback");
+    let show_sound_pack = in_general && m("UI Sound Pack", "softsub glass vanilla audio");
+    let show_click_sounds = in_general && m("UI Click & Hover Sounds", "sound audio feedback");
     if show_sound_pack || show_click_sounds {
         render_subcat_card(ui, "Audio", None, accent, |_| {}, |ui| {
         if show_sound_pack {
@@ -1275,9 +1231,9 @@ fn render_lumenic_settings(
     }
 
     // --- PERFORMANCE & INPUT ---
-    let show_hz = m("Max Redraw Refresh Rate", "hz fps performance");
-    let show_desk_scroll = m("Desktop Scroll Speed", "mouse wheel scroll multiplier");
-    let show_vr_scroll = m("VR Scroll Speed", "thumbstick stick scroll multiplier");
+    let show_hz = in_general && m("Max Redraw Refresh Rate", "hz fps performance");
+    let show_desk_scroll = in_general && m("Desktop Scroll Speed", "mouse wheel scroll multiplier");
+    let show_vr_scroll = in_general && m("VR Scroll Speed", "thumbstick stick scroll multiplier");
     if show_hz || show_desk_scroll || show_vr_scroll {
         render_subcat_card(ui, "Performance & Input", None, accent, |_| {}, |ui| {
 
@@ -1400,12 +1356,12 @@ fn render_lumenic_settings(
 
     // --- HUD LAYOUT (DESKTOP / VR AWARE) ---
     let is_vr = state.host.is_vr;
-    let show_hud_spread = m("HUD Horizontal Spread", "hud horizontal spread width inward outward vr desktop");
-    let show_hud_spread_y = m("HUD Vertical Spread", "hud vertical spread height inward outward vr desktop");
-    let show_hud_alerts = m("HUD Alerts & Icons Size", "hud alerts small icons badges status size vr desktop");
-    let show_hud_mic = m("HUD Mic Icon Size", "hud mic microphone icon size vr desktop");
-    let show_hud_notifs = m("HUD Notifications Size", "hud notifications toasts join feed size vr desktop");
-    let show_hud_chat = m("HUD ChatBox Size", "hud chatbox portal size vr desktop");
+    let show_hud_spread = in_hud && m("HUD Horizontal Spread", "hud horizontal spread width inward outward vr desktop");
+    let show_hud_spread_y = in_hud && m("HUD Vertical Spread", "hud vertical spread height inward outward vr desktop");
+    let show_hud_alerts = in_hud && m("HUD Alerts & Icons Size", "hud alerts small icons badges status size vr desktop");
+    let show_hud_mic = in_hud && m("HUD Mic Icon Size", "hud mic microphone icon size vr desktop");
+    let show_hud_notifs = in_hud && m("HUD Notifications Size", "hud notifications toasts join feed size vr desktop");
+    let show_hud_chat = in_hud && m("HUD ChatBox Size", "hud chatbox portal size vr desktop");
     if show_hud_spread
         || show_hud_spread_y
         || show_hud_alerts
@@ -1441,8 +1397,8 @@ fn render_lumenic_settings(
 
             let (raw_spread, raw_spread_y, raw_alerts, raw_mic, raw_notifs, raw_chat) = if is_vr {
                 (
-                    state.host.hud_spread_vr.clamp(0.5, 1.35),
-                    state.host.hud_spread_y_vr.clamp(0.5, 1.35),
+                    state.host.hud_spread_vr.clamp(0.5, 1.5),
+                    state.host.hud_spread_y_vr.clamp(0.5, 1.5),
                     state.host.hud_alerts_scale_vr.clamp(0.5, 2.0),
                     state.host.hud_mic_scale_vr.clamp(0.5, 2.0),
                     state.host.hud_notifications_scale_vr.clamp(0.5, 2.0),
@@ -1450,8 +1406,8 @@ fn render_lumenic_settings(
                 )
             } else {
                 (
-                    state.host.hud_spread_desktop.clamp(0.5, 1.35),
-                    state.host.hud_spread_y_desktop.clamp(0.5, 1.35),
+                    state.host.hud_spread_desktop.clamp(0.5, 1.5),
+                    state.host.hud_spread_y_desktop.clamp(0.5, 1.5),
                     state.host.hud_alerts_scale_desktop.clamp(0.5, 2.0),
                     state.host.hud_mic_scale_desktop.clamp(0.5, 2.0),
                     state.host.hud_notifications_scale_desktop.clamp(0.5, 2.0),
@@ -1459,10 +1415,10 @@ fn render_lumenic_settings(
                 )
             };
 
-            let def_spread = if is_vr { 0.85f32 } else { 1.0f32 };
+            let def_spread = 1.0f32;
             let hud_specs = [
-                (show_hud_spread, "mm_set_lm_hud_spread", format!("_lumenic_hud_spread_{is_vr}"), "Horizontal Spread", raw_spread, def_spread, 0.50f32, 1.35f32, 1u8),
-                (show_hud_spread_y, "mm_set_lm_hud_spready", format!("_lumenic_hud_spready_{is_vr}"), "Vertical Spread", raw_spread_y, def_spread, 0.50f32, 1.35f32, 2u8),
+                (show_hud_spread, "mm_set_lm_hud_spread", format!("_lumenic_hud_spread_{is_vr}"), "Horizontal Spread", raw_spread, def_spread, 0.50f32, 1.50f32, 1u8),
+                (show_hud_spread_y, "mm_set_lm_hud_spready", format!("_lumenic_hud_spready_{is_vr}"), "Vertical Spread", raw_spread_y, def_spread, 0.50f32, 1.50f32, 2u8),
                 (show_hud_alerts, "mm_set_lm_hud_alerts", format!("_lumenic_hud_alerts_{is_vr}"), "Alerts & Icons Size", raw_alerts, 1.0f32, 0.50f32, 2.00f32, 3u8),
                 (show_hud_mic, "mm_set_lm_hud_mic", format!("_lumenic_hud_mic_{is_vr}"), "Mic Icon Size", raw_mic, 1.0f32, 0.50f32, 2.00f32, 4u8),
                 (show_hud_notifs, "mm_set_lm_hud_notifs", format!("_lumenic_hud_notifs_{is_vr}"), "Notifications Size", raw_notifs, 1.0f32, 0.50f32, 2.00f32, 5u8),
@@ -1551,19 +1507,23 @@ fn render_lumenic_settings(
     }
 
     // --- LOCAL HISTORY & USER DATA ---
-    let show_qm_icon_tabs = m(
-        "Quick Menu Mod Tabs Icons Only",
-        "quick menu qm mod tabs icon only compact tooltip",
-    );
-    let show_qm_preset_confirm = m(
-        "Quick Menu Outfit Preset Confirm",
-        "quick menu qm outfit preset confirm preview auto apply sync",
-    );
-    let show_recent = m(
-        "Track Recent History",
-        "recent categories history userdata visited seen spawned",
-    );
-    let show_clear = m("Clear User Data", "clear reset history pinned pins userdata layouts");
+    let show_qm_icon_tabs = in_general
+        && m(
+            "Quick Menu Mod Tabs Icons Only",
+            "quick menu qm mod tabs icon only compact tooltip",
+        );
+    let show_qm_preset_confirm = in_general
+        && m(
+            "Quick Menu Outfit Preset Confirm",
+            "quick menu qm outfit preset confirm preview auto apply sync",
+        );
+    let show_recent = in_general
+        && m(
+            "Track Recent History",
+            "recent categories history userdata visited seen spawned",
+        );
+    let show_clear =
+        in_general && m("Clear User Data", "clear reset history pinned pins userdata layouts");
     if show_qm_icon_tabs || show_qm_preset_confirm || show_recent || show_clear {
         render_subcat_card(ui, "Quick Menu & User Data", None, accent, |_| {}, |ui| {
 
@@ -1801,7 +1761,7 @@ fn render_lumenic_settings(
         });
     }
 
-    if q.is_empty() {
+    if q.is_empty() && in_general {
         crate::ext_view::render_slot_only(ui, state, "main", "mm.settings.lumenic", accent, actions);
     }
 

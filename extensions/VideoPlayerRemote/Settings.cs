@@ -73,38 +73,38 @@ namespace VideoPlayerRemote
 
         public static bool HudSmoothFollow
         {
-            get => _hudSmoothFollow == null || _hudSmoothFollow.Value;
+            get => _hudSmoothFollow != null && _hudSmoothFollow.Value;
             set { if (_hudSmoothFollow != null) _hudSmoothFollow.Value = value; }
         }
 
         public static float HudOpacity
         {
-            get => _hudOpacity != null ? Mathf.Clamp(_hudOpacity.Value, 0.1f, 1.0f) : 0.9f;
+            get => _hudOpacity != null ? Mathf.Clamp(_hudOpacity.Value, 0.1f, 1.0f) : 1.0f;
             set { if (_hudOpacity != null) _hudOpacity.Value = Mathf.Clamp(value, 0.1f, 1.0f); }
         }
 
         public static float HudScale
         {
-            get => _hudScale != null ? Mathf.Clamp(_hudScale.Value, 0.2f, 1.5f) : 0.45f;
-            set { if (_hudScale != null) _hudScale.Value = Mathf.Clamp(value, 0.2f, 1.5f); }
+            get => _hudScale != null ? Mathf.Clamp(_hudScale.Value, 0.3f, 2.5f) : 1.25f;
+            set { if (_hudScale != null) _hudScale.Value = Mathf.Clamp(value, 0.3f, 2.5f); }
         }
 
         public static float HudDistance
         {
-            get => _hudDistance != null ? Mathf.Clamp(_hudDistance.Value, 0.5f, 3.0f) : 1.2f;
-            set { if (_hudDistance != null) _hudDistance.Value = Mathf.Clamp(value, 0.5f, 3.0f); }
+            get => _hudDistance != null ? Mathf.Clamp(_hudDistance.Value, 0.4f, 2.5f) : 0.85f;
+            set { if (_hudDistance != null) _hudDistance.Value = Mathf.Clamp(value, 0.4f, 2.5f); }
         }
 
         public static float HudOffsetX
         {
-            get => _hudOffsetX != null ? Mathf.Clamp(_hudOffsetX.Value, -1.0f, 1.0f) : 0.35f;
-            set { if (_hudOffsetX != null) _hudOffsetX.Value = Mathf.Clamp(value, -1.0f, 1.0f); }
+            get => _hudOffsetX != null ? Mathf.Clamp(_hudOffsetX.Value, -2.0f, 2.0f) : -1.0f;
+            set { if (_hudOffsetX != null) _hudOffsetX.Value = Mathf.Clamp(value, -2.0f, 2.0f); }
         }
 
         public static float HudOffsetY
         {
-            get => _hudOffsetY != null ? Mathf.Clamp(_hudOffsetY.Value, -0.8f, 0.8f) : 0.20f;
-            set { if (_hudOffsetY != null) _hudOffsetY.Value = Mathf.Clamp(value, -0.8f, 0.8f); }
+            get => _hudOffsetY != null ? Mathf.Clamp(_hudOffsetY.Value, -1.2f, 1.2f) : 0.50f;
+            set { if (_hudOffsetY != null) _hudOffsetY.Value = Mathf.Clamp(value, -1.2f, 1.2f); }
         }
 
         private static MelonPreferences_Entry<T> CreateHiddenEntry<T>(string identifier, T defaultValue, string displayName)
@@ -122,12 +122,12 @@ namespace VideoPlayerRemote
 
             _hudEnabled = CreateHiddenEntry("HudEnabled", false, "Enable HUD / OSD Screen");
             _hudOverdraw = CreateHiddenEntry("HudOverdraw", true, "HUD Always On Top (Overdraw)");
-            _hudSmoothFollow = CreateHiddenEntry("HudSmoothFollow", true, "HUD Smooth Follow");
-            _hudOpacity = CreateHiddenEntry("HudOpacity", 0.9f, "HUD Opacity");
-            _hudScale = CreateHiddenEntry("HudScale", 0.45f, "HUD Width Scale (m)");
-            _hudDistance = CreateHiddenEntry("HudDistance", 1.2f, "HUD Distance (m)");
-            _hudOffsetX = CreateHiddenEntry("HudOffsetX", 0.35f, "HUD Horizontal Offset");
-            _hudOffsetY = CreateHiddenEntry("HudOffsetY", 0.20f, "HUD Vertical Offset");
+            _hudSmoothFollow = CreateHiddenEntry("HudSmoothFollow", false, "HUD Smooth Follow");
+            _hudOpacity = CreateHiddenEntry("HudOpacity", 1.0f, "HUD Opacity");
+            _hudScale = CreateHiddenEntry("HudScale", 1.25f, "HUD Width Scale (m)");
+            _hudDistance = CreateHiddenEntry("HudDistance", 0.85f, "HUD Distance (m)");
+            _hudOffsetX = CreateHiddenEntry("HudOffsetX", -1.0f, "HUD Horizontal Offset");
+            _hudOffsetY = CreateHiddenEntry("HudOffsetY", 0.50f, "HUD Vertical Offset");
         }
     }
 }

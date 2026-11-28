@@ -35,10 +35,8 @@ internal static class Settings
     private static MelonPreferences_Entry<bool> _enableRecentHistory;
     private static MelonPreferences_Entry<bool> _qmModTabsIconOnly;
     private static MelonPreferences_Entry<string> _qmPresetConfirmMode;
-    private static MelonPreferences_Entry<string> _themePreset;
     private static MelonPreferences_Entry<float> _panelOpacity;
     private static MelonPreferences_Entry<bool> _cursorGlow;
-    private static MelonPreferences_Entry<bool> _blendPlayerColor;
     private static MelonPreferences_Entry<bool> _disclaimerAccepted;
     private static MelonPreferences_Entry<string> _lastSeenVersion;
     private static MelonPreferences_Entry<string> _dismissedUpdateVersion;
@@ -59,10 +57,10 @@ internal static class Settings
     public static float FontScale => Mathf.Clamp(_fontScale?.Value ?? 1.0f, 0.5f, 2.5f);
     public static float DesktopScrollMultiplier => Mathf.Clamp(_desktopScrollMultiplier?.Value ?? 24.0f, 4.0f, 64.0f);
     public static float VrScrollMultiplier => Mathf.Clamp(_vrScrollMultiplier?.Value ?? 3.0f, 0.5f, 12.0f);
-    public static float HudSpreadDesktop => Mathf.Clamp(_hudSpreadDesktop?.Value ?? 1.0f, 0.5f, 1.35f);
-    public static float HudSpreadYDesktop => Mathf.Clamp(_hudSpreadYDesktop?.Value ?? 1.0f, 0.5f, 1.35f);
-    public static float HudSpreadVr => Mathf.Clamp(_hudSpreadVr?.Value ?? 0.85f, 0.5f, 1.35f);
-    public static float HudSpreadYVr => Mathf.Clamp(_hudSpreadYVr?.Value ?? 0.85f, 0.5f, 1.35f);
+    public static float HudSpreadDesktop => Mathf.Clamp(_hudSpreadDesktop?.Value ?? 1.0f, 0.5f, 1.5f);
+    public static float HudSpreadYDesktop => Mathf.Clamp(_hudSpreadYDesktop?.Value ?? 1.0f, 0.5f, 1.5f);
+    public static float HudSpreadVr => Mathf.Clamp(_hudSpreadVr?.Value ?? 1.0f, 0.5f, 1.5f);
+    public static float HudSpreadYVr => Mathf.Clamp(_hudSpreadYVr?.Value ?? 1.0f, 0.5f, 1.5f);
     public static float HudAlertsScaleDesktop => Mathf.Clamp(_hudAlertsScaleDesktop?.Value ?? 1.0f, 0.5f, 2.0f);
     public static float HudMicScaleDesktop => Mathf.Clamp(_hudMicScaleDesktop?.Value ?? 1.0f, 0.5f, 2.0f);
     public static float HudNotificationsScaleDesktop => Mathf.Clamp(_hudNotificationsScaleDesktop?.Value ?? 1.0f, 0.5f, 2.0f);
@@ -78,10 +76,8 @@ internal static class Settings
     public static bool EnableRecentHistory => _enableRecentHistory?.Value ?? true;
     public static bool QmModTabsIconOnly => _qmModTabsIconOnly?.Value ?? false;
     public static string QmPresetConfirmMode => NormalizePresetConfirmMode(_qmPresetConfirmMode?.Value);
-    public static string ThemePreset => NormalizeThemePreset(_themePreset?.Value);
     public static float PanelOpacity => Mathf.Clamp(_panelOpacity?.Value ?? 1.0f, 0.50f, 1.0f);
     public static bool CursorGlow => _cursorGlow?.Value ?? true;
-    public static bool BlendPlayerColor => _blendPlayerColor?.Value ?? true;
     public static bool DisclaimerAccepted => _disclaimerAccepted?.Value ?? false;
     public static string LastSeenVersion => _lastSeenVersion?.Value ?? string.Empty;
     public static string DismissedUpdateVersion => _dismissedUpdateVersion?.Value ?? string.Empty;
@@ -153,25 +149,25 @@ internal static class Settings
             "HudSpreadDesktop",
             1.0f,
             "HUD Horizontal Spread (Desktop)",
-            "Horizontal spread factor for edge-anchored HUD elements in Desktop mode (0.5-1.35).");
+            "Horizontal spread factor for edge-anchored HUD elements in Desktop mode (0.5-1.5).");
 
         _hudSpreadYDesktop = CreateHiddenEntry(
             "HudSpreadYDesktop",
             1.0f,
             "HUD Vertical Spread (Desktop)",
-            "Vertical spread factor for top/bottom HUD elements in Desktop mode (0.5-1.35).");
+            "Vertical spread factor for top/bottom HUD elements in Desktop mode (0.5-1.5).");
 
         _hudSpreadVr = CreateHiddenEntry(
             "HudSpreadVr",
-            0.85f,
+            1.0f,
             "HUD Horizontal Spread (VR)",
-            "Horizontal spread factor for edge-anchored HUD elements in VR mode (0.5-1.35).");
+            "Horizontal spread factor for edge-anchored HUD elements in VR mode (0.5-1.5).");
 
         _hudSpreadYVr = CreateHiddenEntry(
             "HudSpreadYVr",
-            0.85f,
+            1.0f,
             "HUD Vertical Spread (VR)",
-            "Vertical spread factor for top/bottom HUD elements in VR mode (0.5-1.35).");
+            "Vertical spread factor for top/bottom HUD elements in VR mode (0.5-1.5).");
 
         _hudAlertsScaleDesktop = CreateHiddenEntry("HudAlertsScaleDesktop", 1.0f, "HUD Alerts & Icons Scale (Desktop)", "Scale for alert badges and status icons in Desktop mode (0.5-2.0).");
         _hudMicScaleDesktop = CreateHiddenEntry("HudMicScaleDesktop", 1.0f, "HUD Mic Icon Scale (Desktop)", "Scale for the mic pill in Desktop mode (0.5-2.0).");
@@ -224,12 +220,6 @@ internal static class Settings
             "Quick Menu Outfit Preset Confirm Mode",
             "Controls whether selecting an outfit preset in Quick Menu requires Confirm: sync (follow Main Menu Auto Apply), on (always confirm), or off (instant apply).");
 
-        _themePreset = CreateHiddenEntry(
-            "ThemePreset",
-            "default",
-            "Menu Theme Preset",
-            "Built-in menu & HUD visual theme preset: default, oled, frost, or contrast.");
-
         _panelOpacity = CreateHiddenEntry(
             "PanelOpacity",
             1.0f,
@@ -241,12 +231,6 @@ internal static class Settings
             true,
             "Menu Cursor Glow",
             "Render the subtle cursor-follow hex-glow shader behind menu cards.");
-
-        _blendPlayerColor = CreateHiddenEntry(
-            "BlendPlayerColor",
-            true,
-            "Blend Player Color into Panels",
-            "Tint menu cards and HUD panels with your Player Color when Colorize Menu is enabled.");
 
         _disclaimerAccepted = CreateHiddenEntry(
             "DisclaimerAccepted",
@@ -305,10 +289,8 @@ internal static class Settings
         _enableRecentHistory.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _qmModTabsIconOnly.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _qmPresetConfirmMode.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _themePreset.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _panelOpacity.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _cursorGlow.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _blendPlayerColor.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _disclaimerAccepted.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _lastSeenVersion.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _dismissedUpdateVersion.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
@@ -448,27 +430,6 @@ internal static class Settings
         }
     }
 
-    private static string NormalizeThemePreset(string preset)
-    {
-        return preset switch
-        {
-            "oled" => "oled",
-            "frost" => "frost",
-            "contrast" => "contrast",
-            _ => "default",
-        };
-    }
-
-    public static void SetThemePreset(string preset)
-    {
-        string normalized = NormalizeThemePreset(preset);
-        if (_themePreset != null && !string.Equals(_themePreset.Value, normalized, StringComparison.Ordinal))
-        {
-            _themePreset.Value = normalized;
-            ScheduleSave();
-        }
-    }
-
     public static void SetPanelOpacity(float opacity)
     {
         float clamped = Mathf.Clamp(opacity, 0.50f, 1.0f);
@@ -484,15 +445,6 @@ internal static class Settings
         if (_cursorGlow != null && _cursorGlow.Value != enabled)
         {
             _cursorGlow.Value = enabled;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetBlendPlayerColor(bool enabled)
-    {
-        if (_blendPlayerColor != null && _blendPlayerColor.Value != enabled)
-        {
-            _blendPlayerColor.Value = enabled;
             ScheduleSave();
         }
     }
@@ -549,7 +501,7 @@ internal static class Settings
     public static void SetHudSpread(bool isVr, float value)
     {
         var entry = isVr ? _hudSpreadVr : _hudSpreadDesktop;
-        float clamped = Mathf.Clamp(value, 0.5f, 1.35f);
+        float clamped = Mathf.Clamp(value, 0.5f, 1.5f);
         if (entry != null && Math.Abs(entry.Value - clamped) > 0.005f)
         {
             entry.Value = clamped;
@@ -560,7 +512,7 @@ internal static class Settings
     public static void SetHudSpreadY(bool isVr, float value)
     {
         var entry = isVr ? _hudSpreadYVr : _hudSpreadYDesktop;
-        float clamped = Mathf.Clamp(value, 0.5f, 1.35f);
+        float clamped = Mathf.Clamp(value, 0.5f, 1.5f);
         if (entry != null && Math.Abs(entry.Value - clamped) > 0.005f)
         {
             entry.Value = clamped;
@@ -570,8 +522,8 @@ internal static class Settings
 
     public static void ResetHudLayout(bool isVr)
     {
-        SetHudSpread(isVr, isVr ? 0.85f : 1.0f);
-        SetHudSpreadY(isVr, isVr ? 0.85f : 1.0f);
+        SetHudSpread(isVr, 1.0f);
+        SetHudSpreadY(isVr, 1.0f);
         SetHudElementScale(isVr, "alerts", 1.0f);
         SetHudElementScale(isVr, "mic", 1.0f);
         SetHudElementScale(isVr, "notifications", 1.0f);

@@ -340,59 +340,36 @@ internal sealed class LumenicHudManager : IDisposable
 
     private void ApplyHudTheme()
     {
-        string preset = Settings.ThemePreset;
         float opacity = Settings.PanelOpacity;
-        bool blendColor = Settings.BlendPlayerColor;
         bool colorize = MetaPort.Instance?.settings != null
             && MetaPort.Instance.settings.GetSettingsBool(PlayerColorsManager.ColourizeMenuSettingKey);
         Color32 p1 = PlayerColorsManager.CurrentColors.PrimaryColor;
-        string key = $"{preset}|{opacity:F2}|{blendColor}|{colorize}|{p1.r},{p1.g},{p1.b}";
+        Color32 p2 = PlayerColorsManager.CurrentColors.SecondaryColor;
+        string key = $"{opacity:F2}|{colorize}|{p1.r},{p1.g},{p1.b}|{p2.r},{p2.g},{p2.b}";
         if (string.Equals(key, _lastThemeKey, StringComparison.Ordinal))
             return;
         _lastThemeKey = key;
 
-        Color glass = preset switch
-        {
-            "oled" => new Color(0.039f, 0.039f, 0.047f, 0.96f),
-            "frost" => new Color(0.141f, 0.165f, 0.212f, 0.78f),
-            "contrast" => new Color(0.055f, 0.055f, 0.063f, 0.98f),
-            _ => new Color(0.133f, 0.133f, 0.133f, 0.91f),
-        };
-        Color chip = preset switch
-        {
-            "oled" => new Color(0.086f, 0.086f, 0.106f, 0.94f),
-            "frost" => new Color(0.188f, 0.220f, 0.282f, 0.77f),
-            "contrast" => new Color(0.118f, 0.118f, 0.141f, 0.97f),
-            _ => new Color(0.165f, 0.165f, 0.165f, 0.92f),
-        };
-        Color border = preset switch
-        {
-            "oled" => new Color(1f, 1f, 1f, 0.11f),
-            "frost" => new Color(1f, 1f, 1f, 0.23f),
-            "contrast" => new Color(1f, 1f, 1f, 0.44f),
-            _ => new Color(1f, 1f, 1f, 0.13f),
-        };
-
+        Color glass = new Color(0.133f, 0.133f, 0.133f, 0.91f);
+        Color chip = new Color(0.165f, 0.165f, 0.165f, 0.92f);
+        Color border = new Color(1f, 1f, 1f, 0.13f);
         Color accent = new Color(0.894f, 0.212f, 0f, 1f);
-        if (colorize && (p1.r | p1.g | p1.b) != 0)
-        {
-            accent = new Color(p1.r / 255f, p1.g / 255f, p1.b / 255f, 1f);
-            if (blendColor)
-            {
-                float glassAmt = preset switch { "oled" => 0f, "frost" => 0.05f, "contrast" => 0f, _ => 0.20f };
-                float chipAmt = preset switch { "oled" => 0.03f, "frost" => 0.05f, "contrast" => 0f, _ => 0.16f };
-                float borderLuma = preset switch { "oled" => 175f, "frost" => 200f, "contrast" => 235f, _ => 185f };
-                float borderAlpha = preset switch { "oled" => 0.19f, "frost" => 0.28f, "contrast" => 0.54f, _ => 0.23f };
 
+        if (colorize)
+        {
+            Color32 accSrc = Math.Max(p2.r, Math.Max(p2.g, p2.b)) >= 16 ? p2 : p1;
+            if (Math.Max(accSrc.r, Math.Max(accSrc.g, accSrc.b)) >= 16)
+                accent = new Color(accSrc.r / 255f, accSrc.g / 255f, accSrc.b / 255f, 1f);
+
+            if (Math.Max(p1.r, Math.Max(p1.g, p1.b)) >= 12)
+            {
                 float luma = 0.299f * p1.r + 0.587f * p1.g + 0.114f * p1.b;
                 float tameScale = luma > 118f ? 118f / luma : 1f;
                 Color tame = new Color((p1.r * tameScale) / 255f, (p1.g * tameScale) / 255f, (p1.b * tameScale) / 255f, 1f);
-                if (glassAmt > 0f)
-                    glass = new Color(Mathf.Lerp(glass.r, tame.r, glassAmt), Mathf.Lerp(glass.g, tame.g, glassAmt), Mathf.Lerp(glass.b, tame.b, glassAmt), glass.a);
-                if (chipAmt > 0f)
-                    chip = new Color(Mathf.Lerp(chip.r, tame.r, chipAmt), Mathf.Lerp(chip.g, tame.g, chipAmt), Mathf.Lerp(chip.b, tame.b, chipAmt), chip.a);
-                float bScale = luma > borderLuma ? borderLuma / luma : 1f;
-                border = new Color((p1.r * bScale) / 255f, (p1.g * bScale) / 255f, (p1.b * bScale) / 255f, borderAlpha);
+                glass = new Color(Mathf.Lerp(glass.r, tame.r, 0.20f), Mathf.Lerp(glass.g, tame.g, 0.20f), Mathf.Lerp(glass.b, tame.b, 0.20f), glass.a);
+                chip = new Color(Mathf.Lerp(chip.r, tame.r, 0.16f), Mathf.Lerp(chip.g, tame.g, 0.16f), Mathf.Lerp(chip.b, tame.b, 0.16f), chip.a);
+                float bScale = luma > 185f ? 185f / luma : 1f;
+                border = new Color((p1.r * bScale) / 255f, (p1.g * bScale) / 255f, (p1.b * bScale) / 255f, 0.23f);
             }
         }
 
@@ -1053,23 +1030,32 @@ internal sealed class LumenicHudManager : IDisposable
         float hudSpreadY = isVr ? Settings.HudSpreadYVr : Settings.HudSpreadYDesktop;
         float scale = frustumH * baseFill / ReferenceHeight / parentScale;
 
+        float vrBaseSpreadX = isVr ? 0.45f : 1.0f;
+        float vrBaseSpreadY = isVr ? 0.65f : 1.0f;
         if (_rootRt != null)
         {
-            float targetW = ReferenceWidth * hudSpreadX;
-            float targetH = ReferenceHeight * hudSpreadY;
+            float targetW = ReferenceWidth * vrBaseSpreadX * hudSpreadX;
+            float targetH = ReferenceHeight * vrBaseSpreadY * hudSpreadY;
             if (Mathf.Abs(_rootRt.sizeDelta.x - targetW) > 0.5f || Mathf.Abs(_rootRt.sizeDelta.y - targetH) > 0.5f)
             {
                 _rootRt.sizeDelta = new Vector2(targetW, targetH);
             }
         }
 
-        float offsetY = isVr ? -0.08f * frustumH : 0f;
+        float offsetY = isVr ? 0.015f * frustumH : 0f;
         _rootGo.transform.localPosition = new Vector3(0f, offsetY, dist) / parentScale;
         _rootGo.transform.localRotation = Quaternion.identity;
         _rootGo.transform.localScale = new Vector3(scale, scale, scale);
 
+        float pxToMeters = frustumH * baseFill / ReferenceHeight;
+        ApplyVrFacing(_toastStackRt, isVr, pxToMeters, offsetY, dist);
+        ApplyVrFacing(_badgesRow != null ? _badgesRow.transform as RectTransform : null, isVr, pxToMeters, offsetY, dist);
+        ApplyVrFacing(_statusClusterRt, isVr, pxToMeters, offsetY, dist);
+        ApplyVrFacing(_propCard != null ? _propCard.transform as RectTransform : null, isVr, pxToMeters, offsetY, dist);
+        ApplyVrFacing(_bottomCenterCard != null ? _bottomCenterCard.transform as RectTransform : null, isVr, pxToMeters, offsetY, dist);
+
         float alertsScale = isVr ? Settings.HudAlertsScaleVr : Settings.HudAlertsScaleDesktop;
-        float micScale = isVr ? Settings.HudMicScaleVr : Settings.HudMicScaleDesktop;
+        float micScale = isVr ? Settings.HudMicScaleVr * 1.55f : Settings.HudMicScaleDesktop;
         bool statusLayoutDirty = false;
         if (Mathf.Abs(_lastAppliedAlertsScale - alertsScale) > 0.002f)
         {
@@ -1159,6 +1145,23 @@ internal sealed class LumenicHudManager : IDisposable
         bool hasActiveToastOrCard = _toasts.Count > 0 || _joinFeed.Count > 0 || _chatOrPortalActive || (_propCard != null && _propCard.activeSelf);
         float targetAlpha = (hasActiveToastOrCard || idleFor < 4.0f) ? _hudOpacity : 0f;
         _rootGroup.alpha = Mathf.MoveTowards(_rootGroup.alpha, targetAlpha, Time.unscaledDeltaTime * 3.5f);
+    }
+
+    private static void ApplyVrFacing(RectTransform rt, bool isVr, float pxToMeters, float offsetY, float dist)
+    {
+        if (rt == null)
+            return;
+        if (!isVr)
+        {
+            if (rt.localRotation != Quaternion.identity)
+                rt.localRotation = Quaternion.identity;
+            return;
+        }
+
+        Vector3 lp = rt.localPosition;
+        Vector3 dir = new Vector3(lp.x * pxToMeters, offsetY + lp.y * pxToMeters, dist);
+        if (dir.sqrMagnitude > 0.0001f)
+            rt.localRotation = Quaternion.LookRotation(dir, Vector3.up);
     }
 
     private static void ApplyElementScale(Transform target, float scale)

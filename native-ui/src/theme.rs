@@ -166,47 +166,11 @@ fn mix_tinted(base: Color, tint: (f32, f32, f32), amount: f32) -> Color {
     Color::rgba(r, g, b, base.a)
 }
 
-fn base_palette_for_preset(preset: &str) -> PanelPalette {
-    match preset {
-        "oled" => PanelPalette {
-            card_bg: Color::rgba(10, 10, 12, 246),
-            card_inner_bg: Color::rgba(16, 16, 20, 242),
-            tile_idle_bg: Color::rgba(22, 22, 27, 238),
-            tile_idle_hover: Color::rgba(34, 34, 42, 248),
-            border_subtle: Color::rgba(255, 255, 255, 28),
-            shadow_card: Color::rgba(0, 0, 0, 190),
-            ..PanelPalette::default()
-        },
-        "frost" => PanelPalette {
-            card_bg: Color::rgba(36, 42, 54, 198),
-            card_inner_bg: Color::rgba(28, 34, 45, 190),
-            tile_idle_bg: Color::rgba(48, 56, 72, 196),
-            tile_idle_hover: Color::rgba(64, 74, 94, 220),
-            border_subtle: Color::rgba(255, 255, 255, 58),
-            shadow_card: Color::rgba(0, 0, 0, 120),
-            ..PanelPalette::default()
-        },
-        "contrast" => PanelPalette {
-            card_bg: Color::rgba(14, 14, 16, 250),
-            card_inner_bg: Color::rgba(20, 20, 24, 248),
-            tile_idle_bg: Color::rgba(30, 30, 36, 248),
-            tile_idle_hover: Color::rgba(48, 48, 58, 255),
-            border_subtle: Color::rgba(255, 255, 255, 112),
-            text_muted: Color::rgb(212, 212, 220),
-            text_dim: Color::rgb(168, 168, 180),
-            shadow_card: Color::rgba(0, 0, 0, 200),
-            ..PanelPalette::default()
-        },
-        _ => PanelPalette::default(),
-    }
-}
-
 /// Computes the frame's panel palette and typography/density tokens from CVR's Colorize Menu setting,
-/// built-in user FontScale, theme preset, and any active `LumenicApi.Theme` overrides.
+/// built-in user FontScale, and any active `LumenicApi.Theme` overrides.
 pub fn begin_frame(state: &AppState) {
-    let preset = state.host.theme_preset.as_str();
-    let base_preset = base_palette_for_preset(preset);
-    let mut palette = if !state.host.colorize_menu || !state.host.blend_player_color {
+    let base_preset = PanelPalette::default();
+    let mut palette = if !state.host.colorize_menu {
         base_preset
     } else {
         let pr = state.host.accent_r as f32;
@@ -215,43 +179,18 @@ pub fn begin_frame(state: &AppState) {
         if pr.max(pg).max(pb) < 12.0 {
             base_preset
         } else {
-            // Per-preset surface tint strengths so OLED/Frost/Contrast keep their identity
-            // while player colors still drive accents and crisp borders without clashing.
-            let (card_amt, inner_amt, tile_amt, hover_amt, border_luma, border_alpha) = match preset
-            {
-                "oled" => (0.0, 0.0, 0.03, 0.08, 175.0, 48u8),
-                "frost" => (0.05, 0.03, 0.05, 0.09, 200.0, 72u8),
-                "contrast" => (0.0, 0.0, 0.0, 0.06, 235.0, 138u8),
-                _ => (0.20, 0.14, 0.16, 0.22, 185.0, 58u8),
-            };
             let tame = clamp_luma_rgb(pr, pg, pb, 118.0);
-            let border_tint = clamp_luma_rgb(pr, pg, pb, border_luma);
+            let border_tint = clamp_luma_rgb(pr, pg, pb, 185.0);
             PanelPalette {
-                card_bg: if card_amt > 0.0 {
-                    mix_tinted(base_preset.card_bg, tame, card_amt)
-                } else {
-                    base_preset.card_bg
-                },
-                card_inner_bg: if inner_amt > 0.0 {
-                    mix_tinted(base_preset.card_inner_bg, tame, inner_amt)
-                } else {
-                    base_preset.card_inner_bg
-                },
-                tile_idle_bg: if tile_amt > 0.0 {
-                    mix_tinted(base_preset.tile_idle_bg, tame, tile_amt)
-                } else {
-                    base_preset.tile_idle_bg
-                },
-                tile_idle_hover: if hover_amt > 0.0 {
-                    mix_tinted(base_preset.tile_idle_hover, tame, hover_amt)
-                } else {
-                    base_preset.tile_idle_hover
-                },
+                card_bg: mix_tinted(base_preset.card_bg, tame, 0.20),
+                card_inner_bg: mix_tinted(base_preset.card_inner_bg, tame, 0.14),
+                tile_idle_bg: mix_tinted(base_preset.tile_idle_bg, tame, 0.16),
+                tile_idle_hover: mix_tinted(base_preset.tile_idle_hover, tame, 0.22),
                 border_subtle: Color::rgba(
                     border_tint.0.clamp(0.0, 255.0) as u8,
                     border_tint.1.clamp(0.0, 255.0) as u8,
                     border_tint.2.clamp(0.0, 255.0) as u8,
-                    border_alpha,
+                    58,
                 ),
                 ..base_preset
             }

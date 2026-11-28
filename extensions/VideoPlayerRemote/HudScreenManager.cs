@@ -103,7 +103,8 @@ namespace VideoPlayerRemote
 
             Vector3 localOffset = new Vector3(Settings.HudOffsetX, Settings.HudOffsetY, Settings.HudDistance);
             Vector3 targetPos = cam.position + cam.rotation * localOffset;
-            Quaternion targetRot = Quaternion.LookRotation(cam.forward, cam.up);
+            Vector3 toScreen = targetPos - cam.position;
+            Quaternion targetRot = Quaternion.LookRotation(toScreen.sqrMagnitude > 0.0001f ? toScreen : cam.forward, cam.up);
 
             if (!_snapped || !Settings.HudSmoothFollow || Vector3.SqrMagnitude(_root.transform.position - targetPos) > 4f)
             {

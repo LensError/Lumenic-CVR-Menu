@@ -26,14 +26,12 @@ internal sealed class ModUpdateService
 {
     public const string BundledChangelog =
         "What's New in LumenicMenu v" + LumenicMenuMod.ModVersion + ":\n\n" +
-        "- Quick Menu Outfit Presets: preview and switch your avatar's outfit presets right from the Quick Menu next to the live 3D avatar preview, with a new QM Outfit Preset Confirm setting (Sync Main, Force On, or Force Off) under Settings -> LumenicMenu.\n" +
-        "- Theme Presets & HUD Sync: choose from built-in themes (CVR Slate, OLED Black, Frost Glass, High Contrast), adjust Panel Opacity, toggle Blend Player Color into Panels, and toggle the Cursor Glow background under Settings -> LumenicMenu. The Lumenic HUD automatically matches your theme, opacity, and player accent color.\n" +
+        "- Better VR HUD Layout & Facing: re-tuned VR HUD spacing and defaults so top notifications sit comfortably in view, the mic icon is easier to read, and corner elements angle inward toward you instead of sitting flat. The HUD also matches your Player Color and Panel Opacity.\n" +
+        "- Unified LumenicMenu Settings: combined all LumenicMenu settings and About/Update info into one LumenicMenu tab organized into General, HUD, and Info sub-tabs, plus new Panel Opacity and Cursor Glow toggles.\n" +
+        "- Quick Menu Outfit Presets: preview and switch your avatar's outfit presets right from the Quick Menu next to the live 3D avatar preview, with a confirm mode option under Settings -> LumenicMenu -> General.\n" +
         "- TotallyWholesome Support: TotallyWholesome now appears directly in the Quick Menu tab bar with its own icon, live status indicators, and cleaner popup text.\n" +
-        "- In-Game Legal Viewer: read ChilloutVR's official legal documents directly inside Main Menu -> Settings -> Legal.\n" +
-        "- Cleaner Content Filter Layout: split Avatar and Prop filter settings into their own sub-tabs to match ChilloutVR's native layout.\n" +
-        "- Less Clutter in Other Mod Menus: LumenicMenu's settings are now hidden from UIExpansionKit, Mowods, and other mod preference lists while continuing to save normally in Quick Menu toggles and Main Menu -> Settings -> LumenicMenu.\n" +
-        "- Quick Tools Extension Support: extensions can now add buttons directly into the Main Menu Quick Tools panel without taking up space on the bottom bar.\n" +
-        "- Extension Images & UI Fixes: fixed remote extension images not loading (with built-in safety limits), fixed clicks not registering on text inside custom extension buttons, and fixed tab labels overflowing their buttons.";
+        "- In-Game Legal Viewer & Cleaner Menus: read ChilloutVR's legal documents under Settings -> Legal, browse split Avatar and Prop filter tabs, and keep LumenicMenu's own settings out of other mod menus (UIX / Mowods).\n" +
+        "- Extension Support & Fixes: added Quick Tools button support for extensions and fixed extension image loading, button clicks, and tab label overflow.";
 
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/LensError/Lumenic-CVR-Menu/releases/latest";
     private const string DefaultReleasePageUrl = "https://github.com/LensError/Lumenic-CVR-Menu/releases/latest";

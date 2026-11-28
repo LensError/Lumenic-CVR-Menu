@@ -324,16 +324,10 @@ pub enum UiAction {
     SetQmPresetConfirmMode {
         mode: String,
     },
-    SetThemePreset {
-        preset: String,
-    },
     SetPanelOpacity {
         opacity: f32,
     },
     SetCursorGlow {
-        enabled: bool,
-    },
-    SetBlendPlayerColor {
         enabled: bool,
     },
     SetDesktopScrollMultiplier {

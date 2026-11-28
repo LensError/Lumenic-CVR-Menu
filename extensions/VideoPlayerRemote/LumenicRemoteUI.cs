@@ -967,10 +967,10 @@ namespace VideoPlayerRemote
                         card.Text("Position Presets", size: 12f, weight: "semibold", fg: "muted");
                         card.Row(r =>
                         {
-                            r.Button("hud_tl", "Top-Left", () => { Settings.HudOffsetX = -0.35f; Settings.HudOffsetY = 0.20f; MarkDirty(); }, style: new ExtStyle { Grow = 1f });
-                            r.Button("hud_tr", "Top-Right", () => { Settings.HudOffsetX = 0.35f; Settings.HudOffsetY = 0.20f; MarkDirty(); }, style: new ExtStyle { Grow = 1f });
-                            r.Button("hud_bl", "Bot-Left", () => { Settings.HudOffsetX = -0.35f; Settings.HudOffsetY = -0.20f; MarkDirty(); }, style: new ExtStyle { Grow = 1f });
-                            r.Button("hud_br", "Bot-Right", () => { Settings.HudOffsetX = 0.35f; Settings.HudOffsetY = -0.20f; MarkDirty(); }, style: new ExtStyle { Grow = 1f });
+                            r.Button("hud_tl", "Top-Left", () => { Settings.HudOffsetX = -1.0f; Settings.HudOffsetY = 0.50f; MarkDirty(); }, style: new ExtStyle { Grow = 1f });
+                            r.Button("hud_tr", "Top-Right", () => { Settings.HudOffsetX = 1.0f; Settings.HudOffsetY = 0.50f; MarkDirty(); }, style: new ExtStyle { Grow = 1f });
+                            r.Button("hud_bl", "Bot-Left", () => { Settings.HudOffsetX = -1.0f; Settings.HudOffsetY = -0.50f; MarkDirty(); }, style: new ExtStyle { Grow = 1f });
+                            r.Button("hud_br", "Bot-Right", () => { Settings.HudOffsetX = 1.0f; Settings.HudOffsetY = -0.50f; MarkDirty(); }, style: new ExtStyle { Grow = 1f });
                         }, new ExtStyle { Gap = 5f });
 
                         card.Row(r =>
@@ -978,13 +978,13 @@ namespace VideoPlayerRemote
                             r.Button("hud_center", "Center", () => { Settings.HudOffsetX = 0f; Settings.HudOffsetY = 0f; MarkDirty(); }, style: new ExtStyle { Grow = 1f });
                             r.Button("hud_reset", "Reset HUD", () =>
                             {
-                                Settings.HudOpacity = 0.9f;
-                                Settings.HudScale = 0.45f;
-                                Settings.HudDistance = 1.2f;
-                                Settings.HudOffsetX = 0.35f;
-                                Settings.HudOffsetY = 0.20f;
+                                Settings.HudOpacity = 1.0f;
+                                Settings.HudScale = 1.25f;
+                                Settings.HudDistance = 0.85f;
+                                Settings.HudOffsetX = -1.0f;
+                                Settings.HudOffsetY = 0.50f;
                                 Settings.HudOverdraw = true;
-                                Settings.HudSmoothFollow = true;
+                                Settings.HudSmoothFollow = false;
                                 HudScreenManager.ApplyVisualSettings();
                                 MarkDirty();
                             }, variant: "danger", style: new ExtStyle { Grow = 1f });
@@ -995,10 +995,10 @@ namespace VideoPlayerRemote
                     {
                         card.Text("Appearance & Placement", size: 12f, weight: "semibold", fg: "muted");
                         card.Slider("hud_op", $"Opacity ({Settings.HudOpacity:0.00})", Settings.HudOpacity, 0.1f, 1.0f, v => { Settings.HudOpacity = v; HudScreenManager.ApplyVisualSettings(); MarkDirty(); }, step: 0.05f, style: new ExtStyle { WFrac = 1f });
-                        card.Slider("hud_sc", $"Scale ({Settings.HudScale:0.00}m)", Settings.HudScale, 0.2f, 1.5f, v => { Settings.HudScale = v; HudScreenManager.ApplyVisualSettings(); MarkDirty(); }, step: 0.05f, style: new ExtStyle { WFrac = 1f });
-                        card.Slider("hud_dist", $"Distance ({Settings.HudDistance:0.00}m)", Settings.HudDistance, 0.5f, 3.0f, v => { Settings.HudDistance = v; MarkDirty(); }, step: 0.05f, style: new ExtStyle { WFrac = 1f });
-                        card.Slider("hud_ox", $"Offset X ({Settings.HudOffsetX:0.00})", Settings.HudOffsetX, -1.0f, 1.0f, v => { Settings.HudOffsetX = v; MarkDirty(); }, step: 0.05f, style: new ExtStyle { WFrac = 1f });
-                        card.Slider("hud_oy", $"Offset Y ({Settings.HudOffsetY:0.00})", Settings.HudOffsetY, -0.8f, 0.8f, v => { Settings.HudOffsetY = v; MarkDirty(); }, step: 0.05f, style: new ExtStyle { WFrac = 1f });
+                        card.Slider("hud_sc", $"Scale ({Settings.HudScale:0.00}m)", Settings.HudScale, 0.3f, 2.5f, v => { Settings.HudScale = v; HudScreenManager.ApplyVisualSettings(); MarkDirty(); }, step: 0.05f, style: new ExtStyle { WFrac = 1f });
+                        card.Slider("hud_dist", $"Distance ({Settings.HudDistance:0.00}m)", Settings.HudDistance, 0.4f, 2.5f, v => { Settings.HudDistance = v; MarkDirty(); }, step: 0.05f, style: new ExtStyle { WFrac = 1f });
+                        card.Slider("hud_ox", $"Offset X ({Settings.HudOffsetX:0.00})", Settings.HudOffsetX, -2.0f, 2.0f, v => { Settings.HudOffsetX = v; MarkDirty(); }, step: 0.05f, style: new ExtStyle { WFrac = 1f });
+                        card.Slider("hud_oy", $"Offset Y ({Settings.HudOffsetY:0.00})", Settings.HudOffsetY, -1.2f, 1.2f, v => { Settings.HudOffsetY = v; MarkDirty(); }, step: 0.05f, style: new ExtStyle { WFrac = 1f });
                     }, new ExtStyle { Gap = 6f, Px = 10f, Py = 8f });
                 }, new ExtStyle { Grow = 1f, Gap = 8f });
             });

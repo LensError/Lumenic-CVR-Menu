@@ -100,14 +100,10 @@ pub struct HostStateSnapshot {
     pub qm_mod_tabs_icon_only: bool,
     #[serde(default = "default_qm_preset_confirm_mode")]
     pub qm_preset_confirm_mode: String,
-    #[serde(default = "default_theme_preset")]
-    pub theme_preset: String,
     #[serde(default = "default_one")]
     pub panel_opacity: f32,
     #[serde(default = "default_true")]
     pub cursor_glow: bool,
-    #[serde(default = "default_true")]
-    pub blend_player_color: bool,
     pub disclaimer_accepted: bool,
     pub show_whats_new: bool,
     pub whats_new_notes: String,
@@ -239,14 +235,10 @@ pub struct CoreStatePatch {
     pub qm_mod_tabs_icon_only: bool,
     #[serde(default = "default_qm_preset_confirm_mode")]
     pub qm_preset_confirm_mode: String,
-    #[serde(default = "default_theme_preset")]
-    pub theme_preset: String,
     #[serde(default = "default_one")]
     pub panel_opacity: f32,
     #[serde(default = "default_true")]
     pub cursor_glow: bool,
-    #[serde(default = "default_true")]
-    pub blend_player_color: bool,
     pub disclaimer_accepted: bool,
     pub show_whats_new: bool,
     pub update_status: UpdateStatusDto,
@@ -344,10 +336,8 @@ impl HostStateSnapshot {
         self.enable_recent_history = patch.enable_recent_history;
         self.qm_mod_tabs_icon_only = patch.qm_mod_tabs_icon_only;
         self.qm_preset_confirm_mode = patch.qm_preset_confirm_mode;
-        self.theme_preset = patch.theme_preset;
         self.panel_opacity = patch.panel_opacity;
         self.cursor_glow = patch.cursor_glow;
-        self.blend_player_color = patch.blend_player_color;
         self.disclaimer_accepted = patch.disclaimer_accepted;
         self.show_whats_new = patch.show_whats_new;
         self.update_status = patch.update_status;
@@ -500,10 +490,8 @@ impl Default for HostStateSnapshot {
             enable_recent_history: true,
             qm_mod_tabs_icon_only: false,
             qm_preset_confirm_mode: default_qm_preset_confirm_mode(),
-            theme_preset: default_theme_preset(),
             panel_opacity: 1.0,
             cursor_glow: true,
-            blend_player_color: true,
             disclaimer_accepted: true,
             show_whats_new: false,
             whats_new_notes: String::new(),
@@ -513,8 +501,8 @@ impl Default for HostStateSnapshot {
             vr_scroll_multiplier: 3.0,
             hud_spread_desktop: 1.0,
             hud_spread_y_desktop: 1.0,
-            hud_spread_vr: 0.85,
-            hud_spread_y_vr: 0.85,
+            hud_spread_vr: 1.0,
+            hud_spread_y_vr: 1.0,
             hud_alerts_scale_desktop: 1.0,
             hud_mic_scale_desktop: 1.0,
             hud_notifications_scale_desktop: 1.0,
@@ -545,10 +533,6 @@ impl Default for HostStateSnapshot {
 
 fn default_qm_preset_confirm_mode() -> String {
     String::from("sync")
-}
-
-fn default_theme_preset() -> String {
-    String::from("default")
 }
 
 fn default_one() -> f32 {
