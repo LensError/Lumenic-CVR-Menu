@@ -7,6 +7,89 @@ use crate::theme::{
     TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 
+fn render_detail_metadata_badges(
+    ui: &mut UiContext,
+    detail: &ContentDetailSnapshot,
+    accent: Color,
+) {
+    ui.row(|ui| {
+        let (vis_lbl, vis_col) = if detail.is_public {
+            ("Public", EMERALD)
+        } else if detail.is_shared {
+            ("Shared", Color::rgb(56, 189, 248))
+        } else {
+            ("Private", TEXT_MUTED)
+        };
+        ui.row(|ui| {
+            ui.txt(vis_lbl)
+                .sz(crate::theme::fs(10.0))
+                .semibold()
+                .fg(vis_col);
+        })
+        .px(8.0)
+        .py(3.5)
+        .bg(tint_alpha(vis_col, 28))
+        .bd(1.0, tint_alpha(vis_col, 130))
+        .bevel_rounded(5.0, 1.2);
+
+        if !detail.file_size_text.is_empty() {
+            ui.row(|ui| {
+                ui.txt(&detail.file_size_text)
+                    .sz(crate::theme::fs(10.0))
+                    .semibold()
+                    .fg(TEXT_PRIMARY);
+            })
+            .px(8.0)
+            .py(3.5)
+            .bg(tile_idle_bg())
+            .bd(1.0, border_subtle())
+            .bevel_rounded(5.0, 1.2);
+        }
+
+        if !detail.uploaded_at.is_empty() {
+            ui.row(|ui| {
+                ui.txt(&format!("Uploaded {}", detail.uploaded_at))
+                    .sz(crate::theme::fs(10.0))
+                    .fg(TEXT_MUTED);
+            })
+            .px(8.0)
+            .py(3.5)
+            .bg(tile_idle_bg())
+            .bd(1.0, border_subtle())
+            .bevel_rounded(5.0, 1.2);
+        }
+
+        if !detail.updated_at.is_empty() && detail.updated_at != detail.uploaded_at {
+            ui.row(|ui| {
+                ui.txt(&format!("Updated {}", detail.updated_at))
+                    .sz(crate::theme::fs(10.0))
+                    .fg(TEXT_MUTED);
+            })
+            .px(8.0)
+            .py(3.5)
+            .bg(tile_idle_bg())
+            .bd(1.0, border_subtle())
+            .bevel_rounded(5.0, 1.2);
+        }
+
+        for plat in detail.platforms.iter().take(2) {
+            ui.row(|ui| {
+                ui.txt(plat)
+                    .sz(crate::theme::fs(10.0))
+                    .semibold()
+                    .fg(accent);
+            })
+            .px(8.0)
+            .py(3.5)
+            .bg(tint_alpha(accent, 24))
+            .bd(1.0, tint_alpha(accent, 110))
+            .bevel_rounded(5.0, 1.2);
+        }
+    })
+    .align_center()
+    .gap(6.0);
+}
+
 pub(super) fn render_detail_view(
     ui: &mut UiContext,
     state: &mut AppState,
@@ -423,76 +506,7 @@ pub(super) fn render_detail_view(
                     }
 
                     // Metadata Badges Row
-                    ui.row(|ui| {
-                        let (vis_lbl, vis_col) = if detail.is_public {
-                            ("Public", EMERALD)
-                        } else if detail.is_shared {
-                            ("Shared", Color::rgb(56, 189, 248))
-                        } else {
-                            ("Private", TEXT_MUTED)
-                        };
-                        ui.row(|ui| {
-                            ui.txt(vis_lbl).sz(crate::theme::fs(10.0)).semibold().fg(vis_col);
-                        })
-                        .px(8.0)
-                        .py(3.5)
-                        .bg(tint_alpha(vis_col, 28))
-                        .bd(1.0, tint_alpha(vis_col, 130))
-                        .bevel_rounded(5.0, 1.2);
-
-                        if !detail.file_size_text.is_empty() {
-                            ui.row(|ui| {
-                                ui.txt(&detail.file_size_text)
-                                    .sz(crate::theme::fs(10.0))
-                                    .semibold()
-                                    .fg(TEXT_PRIMARY);
-                            })
-                            .px(8.0)
-                            .py(3.5)
-                            .bg(tile_idle_bg())
-                            .bd(1.0, border_subtle())
-                            .bevel_rounded(5.0, 1.2);
-                        }
-
-                        if !detail.uploaded_at.is_empty() {
-                            ui.row(|ui| {
-                                ui.txt(&format!("Uploaded {}", detail.uploaded_at))
-                                    .sz(crate::theme::fs(10.0))
-                                    .fg(TEXT_MUTED);
-                            })
-                            .px(8.0)
-                            .py(3.5)
-                            .bg(tile_idle_bg())
-                            .bd(1.0, border_subtle())
-                            .bevel_rounded(5.0, 1.2);
-                        }
-
-                        if !detail.updated_at.is_empty() && detail.updated_at != detail.uploaded_at {
-                            ui.row(|ui| {
-                                ui.txt(&format!("Updated {}", detail.updated_at))
-                                    .sz(crate::theme::fs(10.0))
-                                    .fg(TEXT_MUTED);
-                            })
-                            .px(8.0)
-                            .py(3.5)
-                            .bg(tile_idle_bg())
-                            .bd(1.0, border_subtle())
-                            .bevel_rounded(5.0, 1.2);
-                        }
-
-                        for plat in detail.platforms.iter().take(2) {
-                            ui.row(|ui| {
-                                ui.txt(plat).sz(crate::theme::fs(10.0)).semibold().fg(accent);
-                            })
-                            .px(8.0)
-                            .py(3.5)
-                            .bg(tint_alpha(accent, 24))
-                            .bd(1.0, tint_alpha(accent, 110))
-                            .bevel_rounded(5.0, 1.2);
-                        }
-                    })
-                    .align_center()
-                    .gap(6.0);
+                    render_detail_metadata_badges(ui, detail, accent);
 
                     // Description Card
                     ui.col(|ui| {
@@ -880,6 +894,9 @@ pub(super) fn render_detail_view(
                             });
                         }
                     }
+
+                    // Metadata Badges Row for World (file size, upload/updated dates, visibility, platforms)
+                    render_detail_metadata_badges(ui, detail, accent);
 
                     ui.scroll("mm_det_desc_scroll", |ui| {
                         let desc = if detail.description.trim().is_empty() {

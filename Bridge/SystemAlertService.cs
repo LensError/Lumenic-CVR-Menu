@@ -29,14 +29,26 @@ internal sealed class SystemAlertService
         if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(message))
             return;
 
+        string normTitle = string.IsNullOrWhiteSpace(title) ? "System Notice" : title.Trim();
+        string normMessage = (message ?? string.Empty).Trim();
+
         lock (_lock)
         {
+            foreach (SystemAlertDto existing in _queue)
+            {
+                if (string.Equals(existing.kind, "alert", StringComparison.Ordinal)
+                    && string.Equals(existing.message, normMessage, StringComparison.Ordinal))
+                {
+                    return;
+                }
+            }
+
             _queue.Enqueue(new SystemAlertDto
             {
                 id = _nextId++,
                 kind = "alert",
-                title = string.IsNullOrWhiteSpace(title) ? "System Notice" : title.Trim(),
-                message = (message ?? string.Empty).Trim(),
+                title = normTitle,
+                message = normMessage,
                 confirm_id = string.Empty,
             });
         }

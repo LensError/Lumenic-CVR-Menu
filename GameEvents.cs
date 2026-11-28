@@ -209,11 +209,6 @@ internal static class GameEvents
             AccessTools.Method(typeof(ViewManager), "TriggerConfirm", new[] { typeof(string), typeof(string), typeof(string), typeof(bool), typeof(bool) }),
             postfix: nameof(Postfix_ViewManager_TriggerConfirm));
 
-        PatchSafe(
-            harmony,
-            AccessTools.Method(typeof(ViewManager), "BufferMenuPopup", new[] { typeof(string) }),
-            postfix: nameof(Postfix_ViewManager_BufferMenuPopup));
-
         // Capture dynamic CVR settings dropdown options (Mic, TTS, Face Tracking)
         PatchSafe(harmony, AccessTools.Method(typeof(ViewManager), nameof(ViewManager.SendMicrophoneList), new[] { typeof(System.Collections.Generic.List<UiKeyValue>) }), postfix: nameof(Postfix_ViewManager_SendMicrophoneList));
         PatchSafe(harmony, AccessTools.Method(typeof(ViewManager), nameof(ViewManager.SendTTSModuleList), new[] { typeof(System.Collections.Generic.List<UiKeyValue>) }), postfix: nameof(Postfix_ViewManager_SendTTSModuleList));
@@ -1074,20 +1069,6 @@ internal static class GameEvents
         catch (Exception ex)
         {
             MelonLogger.Warning($"[LumenicMenu] TriggerConfirm hook error: {ex.Message}");
-        }
-    }
-
-    private static void Postfix_ViewManager_BufferMenuPopup(string message)
-    {
-        try
-        {
-            LumenicMenuMod mod = LumenicMenuMod.Instance;
-            if (mod != null && mod.SystemAlerts != null && (Settings.EnableMainMenu || Settings.EnableQuickMenu))
-                mod.SystemAlerts.EnqueueAlert("System Notice", message);
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] BufferMenuPopup hook error: {ex.Message}");
         }
     }
 

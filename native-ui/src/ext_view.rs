@@ -1046,19 +1046,46 @@ pub fn render_ext_node(
             let fill_col = resolve_color_token(&node.fg, accent).unwrap_or(accent);
 
             ui.push_id(&widget_id);
-            let sb = ui
-                .slider(&node.text, &mut v, min_v..=max_v)
-                .fill(fill_col)
-                .no_focus_ring()
-                .track_h(14.0)
-                .track_bg(tile_idle_bg())
-                .track_bd(1.0, border_subtle())
+            let mut changed = false;
+            let mut hovered = false;
+            let col = ui
+                .col(|ui| {
+                    if !node.text.is_empty() {
+                        ui.txt(&node.text)
+                            .sz(fs(11.0))
+                            .semibold()
+                            .fg(if node.disabled {
+                                text_dim()
+                            } else {
+                                text_primary()
+                            })
+                            .ellipsis();
+                    }
+                    let mut resp = ui
+                        .slider("__track", &mut v, min_v..=max_v)
+                        .compact()
+                        .fill(fill_col)
+                        .no_bg()
+                        .borderless()
+                        .no_focus_ring()
+                        .track_h(14.0)
+                        .track_bg(tile_idle_bg())
+                        .track_bd(1.0, border_subtle())
+                        .enabled(!node.disabled)
+                        .w_frac(1.0);
+                    changed = resp.changed();
+                    hovered = resp.hovered();
+                })
+                .px(10.0)
+                .py(7.0)
+                .gap(5.0)
                 .bg(card_inner_bg())
                 .bd(1.0, border_subtle())
-                .bevel(rad(8.0));
-            let mut resp = apply_style(sb, &node.style, accent);
-            let hovered = resp.hovered();
-            if !node.disabled && resp.changed() {
+                .bevel(rad(8.0))
+                .opacity(if node.disabled { 0.48 } else { 1.0 });
+            let mut outer_resp = apply_style(col, &node.style, accent);
+            hovered |= outer_resp.hovered();
+            if !node.disabled && changed {
                 let snapped = if node.step > 0.0 {
                     (((v - min_v) / node.step).round() * node.step + min_v).clamp(min_v, max_v)
                 } else {
