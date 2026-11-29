@@ -1,0 +1,948 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LumenicMenu.Api;
+using UnityEngine;
+
+namespace RelayChat
+{
+    internal sealed class LumenicChatUi : IDisposable
+    {
+        private const string ModId = "com.lenserror.relaychat";
+
+        private static readonly string[] PolicyLabels = { "Friends Only", "Everyone", "Nobody" };
+
+        private readonly ChatService _service;
+        private ExtTabHandle _qmTab;
+        private ExtTabHandle _mmTab;
+
+        // First-time onboarding draft state
+        private ChatRequestPolicy _draftPolicy;
+        private bool _draftPublicRoom;
+        private bool _draftPublicNotifs;
+        private bool _draftPrivateNotifs;
+        private string _draftRelayUrl;
+        private bool _draftAgreed;
+
+        // Runtime UI state
+        private int _qmSubTab;
+        private bool _mmShowSettings;
+        private readonly Dictionary<string, string> _composerByRoom = new Dictionary<string, string>(StringComparer.Ordinal);
+        private string _joinCodeInput = string.Empty;
+        private string _settingsUrlInput = string.Empty;
+        private string _settingsNameInput = string.Empty;
+        private bool _disposed;
+
+        public LumenicChatUi(ChatService service)
+        {
+            _service = service;
+            SyncDraftFromSettings();
+            _service.OnStateChanged += RefreshAll;
+            _service.OnToastRequested += HandleToast;
+        }
+
+        public void Register()
+        {
+            _qmTab = LumenicApi.RegisterQuickMenuTab(ModId, new ExtTabOptions
+            {
+                Id = "relaychat",
+                Title = "RelayChat",
+                Subtitle = "Ephemeral E2EE Chat",
+                Icon = "forum",
+                BadgeText = GetBadgeText,
+                Priority = 20
+            }, BuildQuickMenuPage);
+
+            _mmTab = LumenicApi.RegisterMainMenuTab(ModId, new ExtTabOptions
+            {
+                Id = "relaychat_mm",
+                Title = "RelayChat",
+                Subtitle = "Ephemeral E2EE Cross-Instance Chat",
+                Icon = "forum",
+                BadgeText = GetBadgeText,
+                Priority = 20
+            }, BuildMainMenuPage);
+        }
+
+        public void RefreshAll()
+        {
+            if (_disposed)
+                return;
+            _qmTab?.MarkDirty();
+            _mmTab?.MarkDirty();
+        }
+
+        private string GetBadgeText()
+        {
+            if (!Settings.HasCompletedSetup)
+                return "NEW";
+            int count = _service.GetSnapshot().TotalBadgeCount;
+            return count > 0 ? count.ToString() : null;
+        }
+
+        private void HandleToast(string message, float duration)
+        {
+            if (_disposed || string.IsNullOrWhiteSpace(message))
+                return;
+            LumenicApi.ShowToast(message, duration);
+        }
+
+        private void SyncDraftFromSettings()
+        {
+            _draftPolicy = Settings.RequestPolicy;
+            _draftPublicRoom = Settings.JoinPublicRoom;
+            _draftPublicNotifs = Settings.PublicNotifications;
+            _draftPrivateNotifs = Settings.PrivateNotifications;
+            _draftRelayUrl = Settings.RelayUrl;
+            _settingsUrlInput = Settings.RelayUrl;
+            _settingsNameInput = Settings.DisplayNameOverride;
+        }
+
+        // ====================================================================
+        // Quick Menu (800x800)
+        // ====================================================================
+
+        private void BuildQuickMenuPage(UiBuilder ui)
+        {
+            if (!Settings.HasCompletedSetup)
+            {
+                _service.SetChatViewVisible(isMainMenu: false, visible: false);
+                BuildOnboarding(ui, ExtSurface.QuickMenu);
+                return;
+            }
+
+            ChatServiceSnapshot snap = _service.GetSnapshot();
+
+            // Header bar
+            ui.Card(card =>
+            {
+                card.Row(row =>
+                {
+                    row.Icon("forum", size: 17f, fg: "accent");
+                    row.Col(col =>
+                    {
+                        col.Row(top =>
+                        {
+                            top.Text("RelayChat", size: 13f, weight: "bold");
+                            top.Badge(
+                                snap.PresenceConnected ? "Connected" : snap.ConnectionStatus,
+                                fg: snap.PresenceConnected ? "emerald" : "amber");
+                        }, new ExtStyle { Align = "center", Gap = 6f });
+                        col.Text($"Ephemeral E2EE | {snap.OnlinePeers.Count} online | Zero history", size: 10f, fg: "muted", ellipsis: true);
+                    }, new ExtStyle { Grow = 1f, Gap = 2f });
+
+                    row.IconButton("qm_new_room", "add_comment", () =>
+                    {
+                        _service.CreatePrivateRoom("Private Room", isGroup: false);
+                        _qmSubTab = 0;
+                        RefreshAll();
+                    }, variant: "accent", tooltip: "New E2EE Private Room");
+
+                    row.IconButton("qm_paste_code", "content_paste_go", () => PasteAndJoinCode(),
+                        tooltip: "Paste Room Code from Clipboard");
+                }, new ExtStyle { Align = "center", Gap = 8f });
+            }, new ExtStyle { Px = 10f, Py = 7f });
+
+            // Sub-tab bar
+            int reqCount = snap.IncomingRequests.Count;
+            string peopleLabel = reqCount > 0 ? $"People ({reqCount} req)" : $"People ({snap.OnlinePeers.Count})";
+            ui.Tabs("qm_subtabs", new[] { $"Chats ({snap.Rooms.Count})", peopleLabel, "Settings" }, _qmSubTab, idx =>
+            {
+                _qmSubTab = idx;
+                RefreshAll();
+            });
+
+            if (_qmSubTab == 0)
+            {
+                BuildQmChatsView(ui, snap);
+            }
+            else if (_qmSubTab == 1)
+            {
+                _service.SetChatViewVisible(isMainMenu: false, visible: false);
+                BuildPeopleAndRequestsView(ui, snap, ExtSurface.QuickMenu);
+            }
+            else
+            {
+                _service.SetChatViewVisible(isMainMenu: false, visible: false);
+                BuildSettingsView(ui, ExtSurface.QuickMenu);
+            }
+        }
+
+        private void BuildQmChatsView(UiBuilder ui, ChatServiceSnapshot snap)
+        {
+            if (snap.Rooms.Count == 0)
+            {
+                _service.SetChatViewVisible(isMainMenu: false, visible: false);
+                ui.Card(card =>
+                {
+                    card.Col(col =>
+                    {
+                        col.Icon("lock", size: 28f, fg: "accent");
+                        col.Text("No Active Temporary Chats", size: 13f, weight: "bold", align: "center");
+                        col.Text("Send a chat request from People, create a private E2EE room, or paste a room code.", size: 11f, fg: "muted", align: "center", wrap: true);
+                        col.Row(r =>
+                        {
+                            r.Button("empty_people", "Online People", () => { _qmSubTab = 1; RefreshAll(); }, icon: "group", variant: "accent");
+                            r.Button("empty_new", "New Room", () => { _service.CreatePrivateRoom("Private Room", false); RefreshAll(); }, icon: "add");
+                        }, new ExtStyle { Gap = 8f, Justify = "center" });
+                    }, new ExtStyle { Center = true, Gap = 8f, Py = 18f });
+                }, new ExtStyle { Grow = 1f });
+                return;
+            }
+
+            // Room selector pills
+            ui.HScroll("qm_room_pills", row =>
+            {
+                foreach (RoomSnapshot room in snap.Rooms)
+                {
+                    bool selected = room.RoomId == snap.ActiveRoomId;
+                    string label = room.UnreadCount > 0 ? $"{room.Title} ({room.UnreadCount})" : room.Title;
+                    string icon = room.IsPublic ? "public" : (room.IsGroup ? "groups" : "lock");
+                    string rid = room.RoomId;
+                    row.Button($"rm_pill_{rid}", label, () => _service.SelectRoom(rid),
+                        icon: icon,
+                        variant: selected ? "accent" : "default",
+                        active: selected,
+                        size: 11f);
+                }
+            }, new ExtStyle { Gap = 6f, H = 34f });
+
+            RoomSnapshot active = snap.Rooms.FirstOrDefault(r => r.RoomId == snap.ActiveRoomId) ?? snap.Rooms[0];
+            BuildActiveRoomPanel(ui, snap, active, ExtSurface.QuickMenu);
+        }
+
+        // ====================================================================
+        // Main Menu (1280x720)
+        // ====================================================================
+
+        private void BuildMainMenuPage(UiBuilder ui)
+        {
+            if (!Settings.HasCompletedSetup)
+            {
+                _service.SetChatViewVisible(isMainMenu: true, visible: false);
+                BuildOnboarding(ui, ExtSurface.MainMenu);
+                return;
+            }
+
+            ChatServiceSnapshot snap = _service.GetSnapshot();
+
+            ui.Row(root =>
+            {
+                // Left Sidebar
+                root.Col(left =>
+                {
+                    // Status Card
+                    left.Card(card =>
+                    {
+                        card.Row(r =>
+                        {
+                            r.Icon("forum", size: 18f, fg: "accent");
+                            r.Col(c =>
+                            {
+                                c.Text("RelayChat", size: 14f, weight: "bold");
+                                c.Text(snap.PresenceConnected ? $"Connected | {snap.OnlinePeers.Count} online" : snap.ConnectionStatus,
+                                    size: 10.5f, fg: snap.PresenceConnected ? "emerald" : "amber", ellipsis: true);
+                            }, new ExtStyle { Grow = 1f, Gap = 1f });
+
+                            r.IconButton("mm_settings_btn", "settings", () =>
+                            {
+                                _mmShowSettings = !_mmShowSettings;
+                                RefreshAll();
+                            }, variant: _mmShowSettings ? "accent" : "default", active: _mmShowSettings, tooltip: "Settings");
+                        }, new ExtStyle { Align = "center", Gap = 8f });
+
+                        card.Row(r =>
+                        {
+                            r.Button("mm_new_dm", "New Room", () =>
+                            {
+                                _service.CreatePrivateRoom("Private Room", isGroup: false);
+                                _mmShowSettings = false;
+                                RefreshAll();
+                            }, icon: "add", variant: "accent", style: new ExtStyle { Grow = 1f });
+
+                            r.Button("mm_paste", "Paste Code", () =>
+                            {
+                                PasteAndJoinCode();
+                                _mmShowSettings = false;
+                            }, icon: "content_paste_go", style: new ExtStyle { Grow = 1f });
+                        }, new ExtStyle { Gap = 6f });
+                    }, new ExtStyle { P = 10f, Gap = 8f });
+
+                    // Sidebar scroll: Requests + Active Rooms + Online Users
+                    left.Scroll("mm_sidebar_scroll", list =>
+                    {
+                        if (snap.IncomingRequests.Count > 0)
+                        {
+                            list.Text($"CHAT REQUESTS ({snap.IncomingRequests.Count})", size: 10f, weight: "bold", fg: "amber");
+                            foreach (IncomingChatRequest req in snap.IncomingRequests)
+                            {
+                                string reqId = req.ReqId;
+                                list.Card(rc =>
+                                {
+                                    rc.Row(r =>
+                                    {
+                                        r.Icon(req.IsGroup ? "groups" : "mail", size: 15f, fg: "amber");
+                                        r.Col(c =>
+                                        {
+                                            c.Text(req.FromName, size: 11.5f, weight: "semibold", ellipsis: true);
+                                            c.Text(req.IsGroup ? $"Group: {req.RoomTitle}" : "Encrypted DM request", size: 10f, fg: "muted", ellipsis: true);
+                                        }, new ExtStyle { Grow = 1f, Gap = 1f });
+                                    }, new ExtStyle { Align = "center", Gap = 6f });
+
+                                    rc.Row(btns =>
+                                    {
+                                        btns.Button($"mm_acc_{reqId}", "Accept", () =>
+                                        {
+                                            _service.AcceptRequest(reqId);
+                                            _mmShowSettings = false;
+                                        }, variant: "emerald", style: new ExtStyle { Grow = 1f });
+                                        btns.Button($"mm_dec_{reqId}", "Decline", () => _service.DeclineRequest(reqId),
+                                            variant: "danger", style: new ExtStyle { Grow = 1f });
+                                    }, new ExtStyle { Gap = 6f });
+                                }, new ExtStyle { P = 8f, Gap = 6f });
+                            }
+                        }
+
+                        list.Text($"ACTIVE CHATS ({snap.Rooms.Count})", size: 10f, weight: "bold", fg: "muted");
+                        if (snap.Rooms.Count == 0)
+                        {
+                            list.Text("No active chats yet.", size: 10.5f, fg: "dim", style: new ExtStyle { Px = 6f, Py = 4f });
+                        }
+                        else
+                        {
+                            foreach (RoomSnapshot room in snap.Rooms)
+                            {
+                                string rid = room.RoomId;
+                                bool selected = !_mmShowSettings && room.RoomId == snap.ActiveRoomId;
+                                list.CustomButton($"mm_room_{rid}", c =>
+                                {
+                                    c.Row(r =>
+                                    {
+                                        r.Icon(room.IsPublic ? "public" : (room.IsGroup ? "groups" : "lock"),
+                                            size: 15f, fg: room.IsPublic ? "amber" : "accent");
+                                        r.Col(col =>
+                                        {
+                                            col.Text(room.Title, size: 11.5f, weight: "semibold", ellipsis: true);
+                                            col.Text($"{room.PeerCount} online | {(room.IsPublic ? "Public" : "E2EE")}",
+                                                size: 9.5f, fg: "muted");
+                                        }, new ExtStyle { Grow = 1f, Gap = 1f });
+
+                                        if (room.UnreadCount > 0)
+                                            r.Badge(room.UnreadCount.ToString(), fg: "accent");
+                                    }, new ExtStyle { Align = "center", Gap = 8f });
+                                }, onClick: () =>
+                                {
+                                    _mmShowSettings = false;
+                                    _service.SelectRoom(rid);
+                                }, active: selected, style: new ExtStyle { Px = 8f, Py = 6f, Radius = 6f });
+                            }
+                        }
+
+                        list.Divider();
+                        list.Text($"ONLINE USERS ({snap.OnlinePeers.Count})", size: 10f, weight: "bold", fg: "muted");
+                        if (snap.OnlinePeers.Count == 0)
+                        {
+                            list.Text("No other RelayChat users online.", size: 10.5f, fg: "dim", style: new ExtStyle { Px = 6f, Py = 4f });
+                        }
+                        else
+                        {
+                            foreach (OnlinePeer peer in snap.OnlinePeers)
+                            {
+                                string peerHash = peer.UserHash;
+                                list.Row(r =>
+                                {
+                                    r.Col(c =>
+                                    {
+                                        c.Row(top =>
+                                        {
+                                            top.Text(peer.Name, size: 11f, weight: "semibold", ellipsis: true, style: new ExtStyle { Grow = 1f });
+                                            if (peer.IsFriend)
+                                                top.Badge("Friend", fg: "emerald");
+                                        }, new ExtStyle { Align = "center", Gap = 4f });
+                                    }, new ExtStyle { Grow = 1f });
+
+                                    bool canRequest = CanRequestPeer(peer, out string disabledReason);
+                                    r.IconButton($"mm_msg_{peerHash}", "send", () =>
+                                    {
+                                        if (_service.SendChatRequestToPeer(peerHash, null, out string err))
+                                        {
+                                            _mmShowSettings = false;
+                                            LumenicApi.ShowToast($"Chat request sent to {peer.Name}", 2.5f);
+                                        }
+                                        else if (!string.IsNullOrEmpty(err))
+                                        {
+                                            LumenicApi.ShowToast(err, 2.5f);
+                                        }
+                                    }, variant: "accent", disabled: !canRequest, tooltip: canRequest ? "Send Encrypted Chat Request" : disabledReason);
+
+                                    r.IconButton($"mm_blk_{peerHash}", peer.IsBlocked ? "check_circle" : "block", () =>
+                                    {
+                                        bool nowBlocked = _service.ToggleBlockUser(peerHash);
+                                        LumenicApi.ShowToast(nowBlocked ? $"Blocked {peer.Name}" : $"Unblocked {peer.Name}", 2f);
+                                    }, variant: peer.IsBlocked ? "default" : "danger", tooltip: peer.IsBlocked ? "Unblock User" : "Block & Mute User");
+                                }, new ExtStyle { Align = "center", Gap = 6f, Px = 8f, Py = 5f, Bg = "card_inner", Radius = 6f });
+                            }
+                        }
+                    }, new ExtStyle { Grow = 1f, Gap = 6f });
+                }, new ExtStyle { W = 320f, Gap = 8f });
+
+                // Right Main Pane
+                root.Col(right =>
+                {
+                    if (_mmShowSettings)
+                    {
+                        _service.SetChatViewVisible(isMainMenu: true, visible: false);
+                        BuildSettingsView(right, ExtSurface.MainMenu);
+                    }
+                    else if (snap.Rooms.Count > 0)
+                    {
+                        RoomSnapshot active = snap.Rooms.FirstOrDefault(r => r.RoomId == snap.ActiveRoomId) ?? snap.Rooms[0];
+                        BuildActiveRoomPanel(right, snap, active, ExtSurface.MainMenu);
+                    }
+                    else
+                    {
+                        _service.SetChatViewVisible(isMainMenu: true, visible: false);
+                        right.Card(card =>
+                        {
+                            card.Col(col =>
+                            {
+                                col.Icon("enhanced_encryption", size: 34f, fg: "accent");
+                                col.Text("Ephemeral End-to-End Encrypted Chat", size: 15f, weight: "bold", align: "center");
+                                col.Text("Select an online user on the left to send a chat request, create a private room, or paste a room code. Messages exist only in RAM and disappear when everyone leaves.",
+                                    size: 11.5f, fg: "muted", align: "center", wrap: true);
+                            }, new ExtStyle { Center = true, Gap = 10f, Px = 32f, Py = 36f });
+                        }, new ExtStyle { Grow = 1f, Center = true });
+                    }
+                }, new ExtStyle { Grow = 1f, Gap = 8f });
+            }, new ExtStyle { Grow = 1f, Gap = 10f });
+        }
+
+        // ====================================================================
+        // Shared Components
+        // ====================================================================
+
+        private void BuildOnboarding(UiBuilder ui, ExtSurface surface)
+        {
+            ui.Scroll($"onboard_scroll_{surface}", list =>
+            {
+                list.Card(card =>
+                {
+                    card.Row(r =>
+                    {
+                        r.Icon("enhanced_encryption", size: 24f, fg: "accent");
+                        r.Col(c =>
+                        {
+                            c.Text("Welcome to RelayChat", size: 15f, weight: "bold");
+                            c.Text("Cross-instance ephemeral chat with zero message history.", size: 11f, fg: "muted");
+                        }, new ExtStyle { Grow = 1f, Gap = 2f });
+                    }, new ExtStyle { Align = "center", Gap = 10f });
+
+                    card.Divider();
+                    card.Text("Private DMs and Group Chats are encrypted end-to-end on your device. Even the relay operator cannot read your messages. Nothing is saved to disk.",
+                        size: 11f, fg: "muted", wrap: true);
+                }, new ExtStyle { P = 12f, Gap = 8f });
+
+                // Request policy choice
+                list.Card(card =>
+                {
+                    card.Text("1. Who can send you chat requests?", size: 12.5f, weight: "bold");
+                    card.Text("Choose whether anyone running RelayChat can request a chat with you, or only your CVR friends.", size: 10.5f, fg: "muted", wrap: true);
+                    card.Tabs("ob_policy", PolicyLabels, (int)_draftPolicy, idx =>
+                    {
+                        _draftPolicy = (ChatRequestPolicy)idx;
+                        RefreshAll();
+                    });
+                }, new ExtStyle { P = 12f, Gap = 8f });
+
+                // Opt-in public room + notifications
+                list.Card(card =>
+                {
+                    card.Text("2. Public Room & Notifications", size: 12.5f, weight: "bold");
+                    card.Toggle("ob_pub_join", "Opt in to Public Chat Room (temporary, visible to all opted-in users)",
+                        _draftPublicRoom, v =>
+                        {
+                            _draftPublicRoom = v;
+                            if (!v) _draftPublicNotifs = false;
+                            RefreshAll();
+                        }, icon: "public");
+                    card.Toggle("ob_pub_notif", "Public Room Toast Notifications (default off)",
+                        _draftPublicNotifs, v => { _draftPublicNotifs = v; RefreshAll(); },
+                        icon: _draftPublicNotifs ? "notifications_active" : "notifications_off",
+                        disabled: !_draftPublicRoom);
+                    card.Toggle("ob_priv_notif", "Private DM & Chat Request Notifications",
+                        _draftPrivateNotifs, v => { _draftPrivateNotifs = v; RefreshAll(); }, icon: "notifications_active");
+                }, new ExtStyle { P = 12f, Gap = 8f });
+
+                // Relay URL
+                list.Card(card =>
+                {
+                    card.Text("3. Cloudflare Relay URL", size: 12.5f, weight: "bold");
+                    card.Text("Pre-configured with the default RelayChat relay. Leave as-is unless using a custom server.", size: 10.5f, fg: "muted", wrap: true);
+                    card.Row(r =>
+                    {
+                        r.TextInput("ob_url", _draftRelayUrl, placeholder: Settings.DefaultRelayUrl,
+                            onChange: s => _draftRelayUrl = s,
+                            onSubmit: s => { _draftRelayUrl = s; RefreshAll(); },
+                            style: new ExtStyle { Grow = 1f });
+                        r.IconButton("ob_url_kb", "keyboard", () =>
+                        {
+                            LumenicApi.OpenKeyboard(_draftRelayUrl, s => { _draftRelayUrl = s; RefreshAll(); },
+                                title: "Cloudflare Relay URL", placeholder: Settings.DefaultRelayUrl, surface: surface);
+                        });
+                    }, new ExtStyle { Align = "center", Gap = 6f });
+                }, new ExtStyle { P = 12f, Gap = 8f });
+
+                // Privacy, Network & AS-IS Disclosure + Required Consent
+                list.Card(card =>
+                {
+                    card.Text("4. Privacy & Terms Disclosure", size: 12.5f, weight: "bold");
+                    card.Text("- Data sent: a one-way hash of your CVR User ID, your display name, an ephemeral session public key, and end-to-end encrypted message blobs.", size: 10.2f, fg: "muted", wrap: true);
+                    card.Text("- Server: connects to the configured Cloudflare Workers relay. RelayChat stores zero messages, zero history, and logs zero payloads or IPs. Cloudflare's network edge inherently sees your IP address for TLS routing.", size: 10.2f, fg: "muted", wrap: true);
+                    card.Text("- Unmoderated & AS-IS: provided as-is without warranty. You are solely responsible for what you send. Private rooms are E2EE and unreadable by the operator; the opt-in Public Lounge is visible to anyone opted in. You may disconnect or self-host a relay at any time.", size: 10.2f, fg: "muted", wrap: true);
+                    card.Toggle("ob_agree", "I understand and agree to connect to the relay",
+                        _draftAgreed, v => { _draftAgreed = v; RefreshAll(); }, icon: "verified_user");
+                }, new ExtStyle { P = 12f, Gap = 6f });
+
+                // Complete button
+                list.Row(r =>
+                {
+                    r.Button("ob_save", "Save Preferences & Start RelayChat", () =>
+                    {
+                        Settings.CompleteSetup(
+                            _draftPolicy,
+                            _draftPublicRoom,
+                            _draftPublicNotifs,
+                            _draftPrivateNotifs,
+                            _draftRelayUrl);
+                        SyncDraftFromSettings();
+                        if (!Settings.IsValidRelayUrl(Settings.RelayUrl))
+                            LumenicApi.ShowToast("Saved! Update Relay URL in Settings (wss:// required).", 3.5f);
+                        else
+                            LumenicApi.ShowToast("RelayChat setup saved", 2.5f);
+                        RefreshAll();
+                    }, icon: "check_circle", variant: "accent", disabled: !_draftAgreed, style: new ExtStyle { Grow = 1f, H = 38f });
+                }, new ExtStyle { Pt = 4f });
+            }, new ExtStyle { Grow = 1f, Gap = 8f });
+        }
+
+        private void BuildActiveRoomPanel(UiBuilder ui, ChatServiceSnapshot snap, RoomSnapshot room, ExtSurface surface)
+        {
+            string rid = room.RoomId;
+            _service.SetChatViewVisible(isMainMenu: surface == ExtSurface.MainMenu, visible: true);
+            if (room.UnreadCount > 0)
+                _service.ClearRoomUnreadSilent(rid);
+
+            // Room header
+            ui.Card(card =>
+            {
+                card.Row(r =>
+                {
+                    r.Icon(room.IsPublic ? "public" : (room.IsGroup ? "groups" : "lock"),
+                        size: 16f, fg: room.IsPublic ? "amber" : "emerald");
+                    r.Col(c =>
+                    {
+                        c.Row(top =>
+                        {
+                            top.Text(room.Title, size: 12.5f, weight: "bold", ellipsis: true);
+                            top.Badge(room.IsPublic ? "PUBLIC" : $"E2EE {room.SafetyCode}",
+                                fg: room.IsPublic ? "amber" : "emerald");
+                            top.Badge($"{room.PeerCount} online", fg: room.IsConnected ? "accent" : "red");
+                        }, new ExtStyle { Align = "center", Gap = 6f });
+                    }, new ExtStyle { Grow = 1f });
+
+                    if (!room.IsPublic)
+                    {
+                        r.IconButton($"copy_{rid}", "content_copy", () =>
+                        {
+                            GUIUtility.systemCopyBuffer = "RC1:" + room.RoomCode;
+                            LumenicApi.ShowToast("Room Code copied to clipboard", 2.5f);
+                        }, tooltip: "Copy Room Code");
+
+                        r.IconButton($"invite_{rid}", "person_add", () => OpenInviteModal(room, surface),
+                            tooltip: "Invite Online User (Group Chat)");
+                    }
+
+                    r.IconButton($"clear_{rid}", "cleaning_services", () => _service.ClearRoomMessages(rid),
+                        tooltip: "Clear Local Screen");
+
+                    if (!room.IsPublic)
+                    {
+                        r.IconButton($"leave_{rid}", "logout", () =>
+                        {
+                            _composerByRoom.Remove(rid);
+                            _service.LeaveRoom(rid);
+                        }, variant: "danger", tooltip: "Leave & Wipe Room");
+                    }
+                }, new ExtStyle { Align = "center", Gap = 6f });
+            }, new ExtStyle { Px = 10f, Py = 6f });
+
+            // Message feed
+            ui.Scroll($"feed_{rid}", list =>
+            {
+                if (room.Messages.Count == 0)
+                {
+                    list.Text("No messages yet. Everything here is temporary and disappears on exit.",
+                        size: 11f, fg: "dim", align: "center", wrap: true, style: new ExtStyle { Py = 20f });
+                }
+                else
+                {
+                    foreach (ChatMessageItem msg in room.Messages)
+                    {
+                        if (msg.IsSystem)
+                        {
+                            list.Text($"[{msg.TimeLabel}] {msg.Text}", size: 10f, fg: "muted", wrap: true,
+                                style: new ExtStyle { Px = 6f, Py = 2f });
+                            continue;
+                        }
+
+                        list.Card(mc =>
+                        {
+                            mc.Row(hdr =>
+                            {
+                                hdr.Text(msg.Sender, size: 10.5f, weight: "bold", fg: msg.IsSelf ? "accent" : "primary");
+                                hdr.Spacer(new ExtStyle { Grow = 1f });
+                                hdr.Text(msg.TimeLabel, size: 9.5f, fg: "dim");
+                            }, new ExtStyle { Align = "center", Gap = 6f });
+                            mc.Text(msg.Text, size: 11.5f, fg: "primary", wrap: true);
+                        }, new ExtStyle
+                        {
+                            Px = 9f,
+                            Py = 6f,
+                            Gap = 3f,
+                            Bg = msg.IsSelf ? "accent_soft" : "card_inner",
+                            Radius = 7f
+                        });
+                    }
+                }
+            }, new ExtStyle { Grow = 1f, Gap = 5f });
+
+            // Composer bar (isolated per room so private drafts never leak into Public Lounge)
+            string currentDraft = _composerByRoom.TryGetValue(rid, out string d) ? d : string.Empty;
+            ui.Row(r =>
+            {
+                r.TextInput($"composer_{rid}", currentDraft,
+                    placeholder: room.IsPublic ? "Message Public Lounge..." : "Send encrypted message...",
+                    onChange: s => _composerByRoom[rid] = s ?? string.Empty,
+                    onSubmit: s => SubmitComposer(rid, s),
+                    maxLen: 500,
+                    style: new ExtStyle { Grow = 1f });
+
+                r.Button($"send_{rid}", "Send", () => SubmitComposer(rid, _composerByRoom.TryGetValue(rid, out string cur) ? cur : string.Empty),
+                    icon: "send", variant: "accent");
+            }, new ExtStyle { Align = "center", Gap = 6f });
+        }
+
+        private void BuildPeopleAndRequestsView(UiBuilder ui, ChatServiceSnapshot snap, ExtSurface surface)
+        {
+            ui.Scroll("qm_people_scroll", list =>
+            {
+                // Incoming Requests
+                if (snap.IncomingRequests.Count > 0)
+                {
+                    list.Text($"INCOMING CHAT REQUESTS ({snap.IncomingRequests.Count})", size: 10.5f, weight: "bold", fg: "amber");
+                    foreach (IncomingChatRequest req in snap.IncomingRequests)
+                    {
+                        string reqId = req.ReqId;
+                        list.Card(c =>
+                        {
+                            c.Row(r =>
+                            {
+                                r.Icon(req.IsGroup ? "groups" : "mail", size: 16f, fg: "amber");
+                                r.Col(col =>
+                                {
+                                    col.Text(req.FromName, size: 12f, weight: "bold");
+                                    col.Text(req.IsGroup ? $"Encrypted Group Invite: {req.RoomTitle}" : "Encrypted 1-on-1 DM Request",
+                                        size: 10.5f, fg: "muted");
+                                }, new ExtStyle { Grow = 1f, Gap = 1f });
+
+                                r.Button($"acc_{reqId}", "Accept", () =>
+                                {
+                                    _service.AcceptRequest(reqId);
+                                    _qmSubTab = 0;
+                                }, variant: "emerald");
+
+                                r.Button($"dec_{reqId}", "Decline", () => _service.DeclineRequest(reqId),
+                                    variant: "danger");
+                            }, new ExtStyle { Align = "center", Gap = 6f });
+                        }, new ExtStyle { Px = 10f, Py = 8f });
+                    }
+                }
+
+                // Online Users
+                list.Text($"ONLINE RELAYCHAT USERS ({snap.OnlinePeers.Count})", size: 10.5f, weight: "bold", fg: "muted");
+                if (snap.OnlinePeers.Count == 0)
+                {
+                    list.Card(c => c.Text("No other RelayChat users are currently online on this relay.",
+                        size: 11f, fg: "muted", wrap: true), new ExtStyle { P = 10f });
+                }
+                else
+                {
+                    foreach (OnlinePeer peer in snap.OnlinePeers)
+                    {
+                        string hash = peer.UserHash;
+                        bool canRequest = CanRequestPeer(peer, out string disabledReason);
+                        list.Row(r =>
+                        {
+                            r.Icon("person", size: 16f, fg: peer.IsBlocked ? "red" : (peer.IsFriend ? "emerald" : "muted"));
+                            r.Text(peer.Name, size: 12f, weight: "semibold", ellipsis: true, style: new ExtStyle { Grow = 1f });
+                            if (peer.IsBlocked)
+                                r.Badge("Blocked", fg: "red");
+                            else if (peer.IsFriend)
+                                r.Badge("Friend", fg: "emerald");
+                            r.Button($"req_{hash}", canRequest ? "Request Chat" : disabledReason, () =>
+                            {
+                                if (_service.SendChatRequestToPeer(hash, null, out string err))
+                                {
+                                    _qmSubTab = 0;
+                                    LumenicApi.ShowToast($"Encrypted request sent to {peer.Name}", 2.5f);
+                                }
+                                else if (!string.IsNullOrEmpty(err))
+                                {
+                                    LumenicApi.ShowToast(err, 2.5f);
+                                }
+                            }, icon: "send", variant: "accent", disabled: !canRequest);
+
+                            r.IconButton($"blk_{hash}", peer.IsBlocked ? "check_circle" : "block", () =>
+                            {
+                                bool nowBlocked = _service.ToggleBlockUser(hash);
+                                LumenicApi.ShowToast(nowBlocked ? $"Blocked {peer.Name}" : $"Unblocked {peer.Name}", 2f);
+                            }, variant: peer.IsBlocked ? "default" : "danger", tooltip: peer.IsBlocked ? "Unblock User" : "Block & Mute User");
+                        }, new ExtStyle { Align = "center", Gap = 6f, Px = 10f, Py = 6f, Bg = "card_inner", Radius = 6f });
+                    }
+                }
+
+                // Manual Room Code / Group Creation
+                list.Divider();
+                list.Text("MANUAL E2EE ROOMS & GROUPS", size: 10.5f, weight: "bold", fg: "muted");
+                list.Card(c =>
+                {
+                    c.Row(r =>
+                    {
+                        r.Button("mk_priv", "New Private Room", () =>
+                        {
+                            _service.CreatePrivateRoom("Private Room", isGroup: false);
+                            _qmSubTab = 0;
+                        }, icon: "lock", variant: "accent", style: new ExtStyle { Grow = 1f });
+
+                        r.Button("mk_grp", "New Group Chat", () =>
+                        {
+                            _service.CreatePrivateRoom("Group Chat", isGroup: true);
+                            _qmSubTab = 0;
+                        }, icon: "groups", style: new ExtStyle { Grow = 1f });
+                    }, new ExtStyle { Gap = 6f });
+
+                    c.Row(r =>
+                    {
+                        r.TextInput("join_code_in", _joinCodeInput, placeholder: "Paste RC1:... room code",
+                            onChange: s => _joinCodeInput = s,
+                            onSubmit: s => JoinCodeAndSwitch(s),
+                            style: new ExtStyle { Grow = 1f });
+                        r.Button("join_code_btn", "Join", () => JoinCodeAndSwitch(_joinCodeInput), icon: "login");
+                        r.IconButton("join_paste_btn", "content_paste", () => PasteAndJoinCode(), tooltip: "Paste from Clipboard");
+                    }, new ExtStyle { Align = "center", Gap = 6f });
+                }, new ExtStyle { P = 10f, Gap = 8f });
+            }, new ExtStyle { Grow = 1f, Gap = 6f });
+        }
+
+        private void BuildSettingsView(UiBuilder ui, ExtSurface surface)
+        {
+            ui.Scroll($"settings_scroll_{surface}", list =>
+            {
+                list.Card(c =>
+                {
+                    c.Text("Incoming Chat Requests", size: 12f, weight: "bold");
+                    c.Text("Controls who can send you encrypted DM or Group requests.", size: 10.5f, fg: "muted", wrap: true);
+                    c.Tabs("set_policy", PolicyLabels, (int)Settings.RequestPolicy, idx =>
+                    {
+                        Settings.SetRequestPolicy((ChatRequestPolicy)idx);
+                        RefreshAll();
+                    });
+                }, new ExtStyle { P = 10f, Gap = 6f });
+
+                list.Card(c =>
+                {
+                    c.Text("Public Room & Notifications", size: 12f, weight: "bold");
+                    c.Toggle("set_pub_join", "Join Public Lounge (Opt-In, zero history)",
+                        Settings.JoinPublicRoom, v =>
+                        {
+                            Settings.SetJoinPublicRoom(v);
+                            if (!v && Settings.PublicNotifications)
+                                Settings.SetPublicNotifications(false);
+                        }, icon: "public");
+                    c.Toggle("set_pub_notif", "Public Room Notifications (default off)",
+                        Settings.PublicNotifications, v => Settings.SetPublicNotifications(v),
+                        icon: Settings.PublicNotifications ? "notifications_active" : "notifications_off",
+                        disabled: !Settings.JoinPublicRoom);
+                    c.Toggle("set_priv_notif", "Private DM & Request Notifications",
+                        Settings.PrivateNotifications, v => Settings.SetPrivateNotifications(v), icon: "notifications_active");
+                    c.Toggle("set_pad", "Pad Encrypted Payloads to 256B Buckets",
+                        Settings.PadMessages, v => Settings.SetPadMessages(v), icon: "security");
+                }, new ExtStyle { P = 10f, Gap = 6f });
+
+                list.Card(c =>
+                {
+                    c.Text("Relay & Identity", size: 12f, weight: "bold");
+                    c.Row(r =>
+                    {
+                        r.TextInput("set_url", _settingsUrlInput, placeholder: Settings.DefaultRelayUrl,
+                            onChange: s => _settingsUrlInput = s,
+                            onSubmit: s => { Settings.SetRelayUrl(s); _settingsUrlInput = Settings.RelayUrl; LumenicApi.ShowToast("Relay URL updated", 2f); },
+                            style: new ExtStyle { Grow = 1f });
+                        r.Button("set_url_save", "Save URL", () =>
+                        {
+                            Settings.SetRelayUrl(_settingsUrlInput);
+                            _settingsUrlInput = Settings.RelayUrl;
+                            LumenicApi.ShowToast("Relay URL updated", 2f);
+                        }, variant: "accent");
+                    }, new ExtStyle { Align = "center", Gap = 6f });
+
+                    c.Row(r =>
+                    {
+                        r.TextInput("set_name", _settingsNameInput, placeholder: "Display name override (blank = CVR name)",
+                            onChange: s => _settingsNameInput = s,
+                            onSubmit: s => { Settings.SetDisplayNameOverride(s); _settingsNameInput = Settings.DisplayNameOverride; LumenicApi.ShowToast("Display name saved", 2f); },
+                            maxLen: 28,
+                            style: new ExtStyle { Grow = 1f });
+                        r.Button("set_name_save", "Save Name", () =>
+                        {
+                            Settings.SetDisplayNameOverride(_settingsNameInput);
+                            _settingsNameInput = Settings.DisplayNameOverride;
+                            LumenicApi.ShowToast("Display name saved", 2f);
+                        });
+                    }, new ExtStyle { Align = "center", Gap = 6f });
+
+                    int blockedCount = _service.GetSnapshot().BlockedCount;
+                    if (blockedCount > 0)
+                    {
+                        c.Button("set_unblock_all", $"Clear Blocked Users ({blockedCount})", () =>
+                        {
+                            _service.ClearBlockedUsers();
+                            LumenicApi.ShowToast("Cleared all blocked users", 2f);
+                        }, icon: "person_check", variant: "danger");
+                    }
+                }, new ExtStyle { P = 10f, Gap = 8f });
+            }, new ExtStyle { Grow = 1f, Gap = 8f });
+        }
+
+        private void OpenInviteModal(RoomSnapshot room, ExtSurface surface)
+        {
+            string rid = room.RoomId;
+            LumenicApi.OpenModal(surface, ModId, new ExtModalOptions
+            {
+                Id = "invite_modal",
+                Title = $"Invite to {room.Title}",
+                Width = 420f
+            }, ui =>
+            {
+                ChatServiceSnapshot liveSnap = _service.GetSnapshot();
+                ui.Text("Select an online user to send them an RSA-encrypted invite for this room:", size: 11f, fg: "muted", wrap: true);
+                if (liveSnap.OnlinePeers.Count == 0)
+                {
+                    ui.Text("No other RelayChat users are online right now.", size: 11f, fg: "dim");
+                }
+                else
+                {
+                    ui.Scroll("inv_list", list =>
+                    {
+                        foreach (OnlinePeer peer in liveSnap.OnlinePeers)
+                        {
+                            string hash = peer.UserHash;
+                            bool canRequest = CanRequestPeer(peer, out string disabledReason);
+                            list.Row(r =>
+                            {
+                                r.Text(peer.Name, size: 11.5f, weight: "semibold", ellipsis: true, style: new ExtStyle { Grow = 1f });
+                                if (peer.IsFriend)
+                                    r.Badge("Friend", fg: "emerald");
+                                r.Button($"inv_btn_{hash}", canRequest ? "Invite" : disabledReason, () =>
+                                {
+                                    if (_service.SendChatRequestToPeer(hash, rid, out string err))
+                                    {
+                                        LumenicApi.ShowToast($"Group invite sent to {peer.Name}", 2.5f);
+                                        LumenicApi.CloseModal(surface);
+                                    }
+                                    else if (!string.IsNullOrEmpty(err))
+                                    {
+                                        LumenicApi.ShowToast(err, 2.5f);
+                                    }
+                                }, variant: "accent", disabled: !canRequest);
+                            }, new ExtStyle { Align = "center", Gap = 6f, Px = 8f, Py = 5f, Bg = "card_inner", Radius = 6f });
+                        }
+                    }, new ExtStyle { MaxH = 260f, Gap = 5f });
+                }
+
+                ui.Row(r =>
+                {
+                    r.Button("inv_close", "Close", () => LumenicApi.CloseModal(surface));
+                }, new ExtStyle { Justify = "end", Pt = 6f });
+            });
+        }
+
+        private static bool CanRequestPeer(OnlinePeer peer, out string disabledReason)
+        {
+            if (peer.IsBlocked)
+            {
+                disabledReason = "Blocked";
+                return false;
+            }
+
+            if (peer.AcceptFrom == "none")
+            {
+                disabledReason = "DMs Off";
+                return false;
+            }
+
+            if (peer.AcceptFrom == "friends" && !peer.IsFriend)
+            {
+                disabledReason = "Friends Only";
+                return false;
+            }
+
+            disabledReason = null;
+            return true;
+        }
+
+        private void SubmitComposer(string roomId, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+            _service.SendMessage(roomId, text);
+            _composerByRoom[roomId] = string.Empty;
+            RefreshAll();
+        }
+
+        private void PasteAndJoinCode()
+        {
+            string clip = GUIUtility.systemCopyBuffer;
+            JoinCodeAndSwitch(clip);
+        }
+
+        private void JoinCodeAndSwitch(string code)
+        {
+            if (_service.TryJoinByRoomCode(code, null, out string err))
+            {
+                _joinCodeInput = string.Empty;
+                _qmSubTab = 0;
+                LumenicApi.ShowToast("Joined encrypted room", 2.5f);
+                RefreshAll();
+            }
+            else if (!string.IsNullOrEmpty(err))
+            {
+                LumenicApi.ShowToast(err, 2.5f);
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+
+            _service.OnStateChanged -= RefreshAll;
+            _service.OnToastRequested -= HandleToast;
+
+            try { LumenicApi.UnregisterMod(ModId); } catch { }
+            _qmTab = null;
+            _mmTab = null;
+        }
+    }
+}

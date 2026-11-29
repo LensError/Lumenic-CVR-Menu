@@ -1,0 +1,20 @@
+name = "relaychat-worker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# Optional: uncomment and replace with your Cloudflare domain to bind automatically on deploy
+# routes = [
+#   { pattern = "chat.yourdomain.com", custom_domain = true }
+# ]
+
+[durable_objects]
+bindings = [
+  { name = "PRESENCE", class_name = "PresenceHub" },
+  { name = "ROOMS", class_name = "ChatRoom" }
+]
+
+# SQLite-backed Durable Objects are required for the Cloudflare Workers Free plan.
+# RelayChat never writes any data to Durable Object storage (100% RAM-only, zero history).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PresenceHub", "ChatRoom"]

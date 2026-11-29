@@ -12,3 +12,5 @@ native-ui/Trunk.toml
 native-ui/demo.html
 LumenX/
 .deltadrop*
+node_modules/
+.wrangler/
