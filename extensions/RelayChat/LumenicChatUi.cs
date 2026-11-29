@@ -618,7 +618,7 @@ namespace RelayChat
                             });
                         }
                     }
-                }, new ExtStyle { Grow = 1f, Gap = 2f }, stickToBottom: true);
+                }, new ExtStyle { Grow = 1f, Gap = 2f }, hideScrollbar: true, stickToBottom: true);
             }, new ExtStyle { Grow = 1f, P = 5f });
 
             // Composer bar (isolated per room so private drafts never leak into Public Lounge)

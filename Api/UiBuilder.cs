@@ -194,7 +194,10 @@ public sealed class UiBuilder
     public void Grid(int columns, Action<UiBuilder> content, ExtStyle style = null)
         => AddContainer("grid", null, content, style, n => n.Columns = Math.Max(1, columns));
 
-    public void Scroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true, bool stickToBottom = false)
+    public void Scroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true)
+        => AddContainer("scroll", id, content, style, n => n.HideScrollbar = hideScrollbar);
+
+    public void Scroll(string id, Action<UiBuilder> content, ExtStyle style, bool hideScrollbar, bool stickToBottom)
         => AddContainer("scroll", id, content, style, n => { n.HideScrollbar = hideScrollbar; n.StickToBottom = stickToBottom; });
 
     public void HScroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true)

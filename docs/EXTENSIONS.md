@@ -421,7 +421,7 @@ LumenicApi.Sections.Inject("my.mod", LumenicSections.QmHomeActions, ExtSlotPosit
   - `Card(Action<UiBuilder> content, ExtStyle style = null, string tooltip = null)`
   - `ZStack(Action<UiBuilder> content, ExtStyle style = null)`
   - `Grid(int columns, Action<UiBuilder> content, ExtStyle style = null)`
-  - `Scroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true, bool stickToBottom = false)` (set `stickToBottom: true` for chat/log feeds that should auto-scroll to newest items while near the bottom)
+  - `Scroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true)` and `Scroll(string id, Action<UiBuilder> content, ExtStyle style, bool hideScrollbar, bool stickToBottom)` (pass `stickToBottom: true` for chat/log feeds that should auto-scroll to newest items while near the bottom)
   - `HScroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true)`
   - `Spacer(ExtStyle style = null)`
   - `Divider(string color = null, ExtStyle style = null)`

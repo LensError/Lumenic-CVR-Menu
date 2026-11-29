@@ -53,7 +53,7 @@ internal static class Settings
     public static bool EnableQuickMenu => _enableQuickMenu?.Value ?? true;
     public static bool EnableHud => _enableHud?.Value ?? true;
     public static int MaxRefreshHz => Mathf.Clamp(_maxRefreshHz?.Value ?? 60, 15, 144);
-    public static float UiScale => Mathf.Clamp(_uiScale?.Value ?? 1.0f, 0.5f, 2.0f);
+    public static float UiScale => 1.0f;
     public static float FontScale => Mathf.Clamp(_fontScale?.Value ?? 1.0f, 0.5f, 2.5f);
     public static float DesktopScrollMultiplier => Mathf.Clamp(_desktopScrollMultiplier?.Value ?? 24.0f, 4.0f, 64.0f);
     public static float VrScrollMultiplier => Mathf.Clamp(_vrScrollMultiplier?.Value ?? 3.0f, 0.5f, 12.0f);
@@ -125,7 +125,9 @@ internal static class Settings
             "UiScale",
             1.0f,
             "UI Scale Factor",
-            "DPI scale factor passed to Lumenic surfaces (0.5-2.0).");
+            "Legacy DPI scale factor (deprecated; use Text Size instead).");
+        if (Mathf.Abs(_uiScale.Value - 1.0f) > 0.001f)
+            _uiScale.Value = 1.0f;
 
         _fontScale = CreateHiddenEntry(
             "FontScale",
