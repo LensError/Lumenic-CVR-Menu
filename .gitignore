@@ -14,3 +14,4 @@ LumenX/
 .deltadrop*
 node_modules/
 .wrangler/
+.notes

@@ -33,8 +33,10 @@ internal sealed class LiveEventWiring
 
         CVRGameEventSystem.Microphone.OnMute.AddListener(OnExternalStateEvent);
         CVRGameEventSystem.Microphone.OnUnmute.AddListener(OnExternalStateEvent);
+#pragma warning disable CS0618 // Keep OnLoad/OnReady for Stable compatibility until Nightly promotes to Stable
         CVRGameEventSystem.World.OnLoad.AddListener(OnWorldLoadForHistory);
         CVRGameEventSystem.World.OnReady.AddListener(OnWorldReadyForHistory);
+#pragma warning restore CS0618
         CVRGameEventSystem.Instance.OnConnected.AddListener(OnExternalWorldEvent);
         CVRGameEventSystem.Instance.OnDisconnected.AddListener(OnExternalWorldEvent);
         CVRGameEventSystem.Player.OnJoinEntity.AddListener(OnPlayerJoinedForHistory);
@@ -57,8 +59,10 @@ internal sealed class LiveEventWiring
 
         CVRGameEventSystem.Microphone.OnMute.RemoveListener(OnExternalStateEvent);
         CVRGameEventSystem.Microphone.OnUnmute.RemoveListener(OnExternalStateEvent);
+#pragma warning disable CS0618
         CVRGameEventSystem.World.OnLoad.RemoveListener(OnWorldLoadForHistory);
         CVRGameEventSystem.World.OnReady.RemoveListener(OnWorldReadyForHistory);
+#pragma warning restore CS0618
         CVRGameEventSystem.Instance.OnConnected.RemoveListener(OnExternalWorldEvent);
         CVRGameEventSystem.Instance.OnDisconnected.RemoveListener(OnExternalWorldEvent);
         CVRGameEventSystem.Player.OnJoinEntity.RemoveListener(OnPlayerJoinedForHistory);

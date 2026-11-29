@@ -28,6 +28,17 @@ internal static class CoreActions
 {
     private static readonly MethodInfo OnClickFromCohtmlMethod =
         AccessTools.Method(typeof(UIMessageManager), "OnClickFromCohtml", new[] { typeof(string) });
+
+    // Stable: ABI_RC.Core.AudioEffects.AudioManagement | Nightly: ABI_RC.Systems.Audio.AudioManagement
+    private static readonly MethodInfo ToggleMicrophoneMethod = ResolveToggleMicrophoneMethod();
+
+    private static MethodInfo ResolveToggleMicrophoneMethod()
+    {
+        Assembly asm = typeof(PlayerSetup).Assembly;
+        Type t = asm.GetType("ABI_RC.Systems.Audio.AudioManagement")
+            ?? asm.GetType("ABI_RC.Core.AudioEffects.AudioManagement");
+        return t?.GetMethod("ToggleMicrophone", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+    }
     private static readonly MethodInfo AttemptEatBreadMethod =
         AccessTools.Method(typeof(ViewManager), "AttemptEatBread");
     private static readonly MethodInfo OpenLogsFolderMethod =
@@ -119,7 +130,7 @@ internal static class CoreActions
         map["DummyPing"] = (obj, _) => MelonLogger.Msg(
             $"[LumenicMenu] Rust -> C# DummyPing from {obj.Value<string>("source") ?? "unknown"} (count={obj.Value<int>("count")}).");
 
-        map["ToggleMute"] = (_, mod) => { AudioManagement.ToggleMicrophone(); mod.MarkStateDirty(StateDomain.Core); };
+        map["ToggleMute"] = (_, mod) => { ToggleMicrophoneMethod?.Invoke(null, null); mod.MarkStateDirty(StateDomain.Core); };
         map["ToggleFlight"] = (_, mod) =>
         {
             var cc = PlayerSetup.Instance?.CharacterController;
