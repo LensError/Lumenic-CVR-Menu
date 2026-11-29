@@ -21,6 +21,11 @@ namespace RelayChat
         private static MelonPreferences_Entry<bool> _joinPublicRoom;
         private static MelonPreferences_Entry<bool> _publicNotifications;
         private static MelonPreferences_Entry<bool> _privateNotifications;
+        private static MelonPreferences_Entry<bool> _privateHudIcon;
+        private static MelonPreferences_Entry<bool> _publicHudIcon;
+        private static MelonPreferences_Entry<bool> _privateSound;
+        private static MelonPreferences_Entry<bool> _publicSound;
+        private static MelonPreferences_Entry<float> _soundVolume;
         private static MelonPreferences_Entry<string> _displayNameOverride;
         private static MelonPreferences_Entry<bool> _padMessages;
         private static MelonPreferences_Entry<string> _blockedHashes;
@@ -33,6 +38,11 @@ namespace RelayChat
         public static bool JoinPublicRoom => _joinPublicRoom?.Value ?? false;
         public static bool PublicNotifications => _publicNotifications?.Value ?? false;
         public static bool PrivateNotifications => _privateNotifications?.Value ?? true;
+        public static bool PrivateHudIcon => _privateHudIcon?.Value ?? true;
+        public static bool PublicHudIcon => _publicHudIcon?.Value ?? false;
+        public static bool PrivateSound => _privateSound?.Value ?? true;
+        public static bool PublicSound => _publicSound?.Value ?? false;
+        public static float SoundVolume => Math.Max(0.05f, Math.Min(1.0f, _soundVolume?.Value ?? 0.55f));
         public static string DisplayNameOverride => _displayNameOverride?.Value ?? string.Empty;
         public static bool PadMessages => _padMessages?.Value ?? true;
         public static string BlockedHashesRaw => _blockedHashes?.Value ?? string.Empty;
@@ -54,6 +64,11 @@ namespace RelayChat
             _joinPublicRoom = CreateHiddenEntry("JoinPublicRoom", false, "Opt-In Public Chat Room");
             _publicNotifications = CreateHiddenEntry("PublicNotifications", false, "Public Room Notifications");
             _privateNotifications = CreateHiddenEntry("PrivateNotifications", true, "Private DM & Request Notifications");
+            _privateHudIcon = CreateHiddenEntry("PrivateHudIcon", true, "Private DM & Request HUD Icon");
+            _publicHudIcon = CreateHiddenEntry("PublicHudIcon", false, "Public Lounge HUD Icon");
+            _privateSound = CreateHiddenEntry("PrivateSound", true, "Private DM & Request Sound");
+            _publicSound = CreateHiddenEntry("PublicSound", false, "Public Lounge Sound");
+            _soundVolume = CreateHiddenEntry("SoundVolume", 0.55f, "Notification Sound Volume");
             _displayNameOverride = CreateHiddenEntry("DisplayNameOverride", string.Empty, "Display Name Override (blank = CVR username)");
             _padMessages = CreateHiddenEntry("PadMessages", true, "Pad Encrypted Messages to Fixed Buckets");
             _blockedHashes = CreateHiddenEntry("BlockedUserHashes", string.Empty, "Locally Blocked User Hashes (comma-separated)");
@@ -64,6 +79,11 @@ namespace RelayChat
             bool joinPublicRoom,
             bool publicNotifications,
             bool privateNotifications,
+            bool privateHudIcon,
+            bool publicHudIcon,
+            bool privateSound,
+            bool publicSound,
+            float soundVolume,
             string relayUrl)
         {
             if (_hasCompletedSetup == null)
@@ -71,8 +91,13 @@ namespace RelayChat
 
             _requestPolicy.Value = (int)policy;
             _joinPublicRoom.Value = joinPublicRoom;
-            _publicNotifications.Value = publicNotifications;
+            _publicNotifications.Value = joinPublicRoom && publicNotifications;
             _privateNotifications.Value = privateNotifications;
+            _privateHudIcon.Value = privateHudIcon;
+            _publicHudIcon.Value = joinPublicRoom && publicHudIcon;
+            _privateSound.Value = privateSound;
+            _publicSound.Value = joinPublicRoom && publicSound;
+            _soundVolume.Value = Math.Max(0.05f, Math.Min(1.0f, soundVolume));
             if (!string.IsNullOrWhiteSpace(relayUrl))
                 _relayUrl.Value = NormalizeRelayUrl(relayUrl);
             _hasCompletedSetup.Value = true;
@@ -116,6 +141,46 @@ namespace RelayChat
             if (_privateNotifications == null)
                 return;
             _privateNotifications.Value = enabled;
+            Save();
+        }
+
+        public static void SetPrivateHudIcon(bool enabled)
+        {
+            if (_privateHudIcon == null)
+                return;
+            _privateHudIcon.Value = enabled;
+            Save();
+        }
+
+        public static void SetPublicHudIcon(bool enabled)
+        {
+            if (_publicHudIcon == null)
+                return;
+            _publicHudIcon.Value = enabled;
+            Save();
+        }
+
+        public static void SetPrivateSound(bool enabled)
+        {
+            if (_privateSound == null)
+                return;
+            _privateSound.Value = enabled;
+            Save();
+        }
+
+        public static void SetPublicSound(bool enabled)
+        {
+            if (_publicSound == null)
+                return;
+            _publicSound.Value = enabled;
+            Save();
+        }
+
+        public static void SetSoundVolume(float volume)
+        {
+            if (_soundVolume == null)
+                return;
+            _soundVolume.Value = Math.Max(0.05f, Math.Min(1.0f, volume));
             Save();
         }
 

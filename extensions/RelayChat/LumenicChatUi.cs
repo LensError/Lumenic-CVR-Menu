@@ -13,14 +13,21 @@ namespace RelayChat
         private static readonly string[] PolicyLabels = { "Friends Only", "Everyone", "Nobody" };
 
         private readonly ChatService _service;
+        private readonly NotificationAudio _audio;
         private ExtTabHandle _qmTab;
         private ExtTabHandle _mmTab;
+        private ExtRegistrationHandle _qmNotifSlot;
 
         // First-time onboarding draft state
         private ChatRequestPolicy _draftPolicy;
         private bool _draftPublicRoom;
         private bool _draftPublicNotifs;
         private bool _draftPrivateNotifs;
+        private bool _draftPrivateHudIcon;
+        private bool _draftPublicHudIcon;
+        private bool _draftPrivateSound;
+        private bool _draftPublicSound;
+        private float _draftSoundVolume;
         private string _draftRelayUrl;
         private bool _draftAgreed;
 
@@ -33,12 +40,15 @@ namespace RelayChat
         private string _settingsNameInput = string.Empty;
         private bool _disposed;
 
-        public LumenicChatUi(ChatService service)
+        public LumenicChatUi(ChatService service, NotificationAudio audio)
         {
             _service = service;
+            _audio = audio;
             SyncDraftFromSettings();
             _service.OnStateChanged += RefreshAll;
             _service.OnToastRequested += HandleToast;
+            _service.OnHudNotificationRequested += HandleHudNotification;
+            _service.OnSoundRequested += HandleSound;
         }
 
         public void Register()
@@ -64,14 +74,41 @@ namespace RelayChat
                 HideHeader = true,
                 Priority = 20
             }, BuildMainMenuPage);
+
+            _qmNotifSlot = LumenicApi.Sections.Inject(
+                ModId,
+                LumenicSections.QmHomeNotifications,
+                ExtSlotPosition.InsideStart,
+                BuildQmHomeNotificationSlot,
+                priority: 20);
         }
 
         public void RefreshAll()
         {
             if (_disposed)
                 return;
+            SyncHudBadges();
             _qmTab?.MarkDirty();
             _mmTab?.MarkDirty();
+            _qmNotifSlot?.MarkDirty();
+        }
+
+        private void SyncHudBadges()
+        {
+            if (_disposed)
+                return;
+
+            ChatServiceSnapshot snap = _service.GetSnapshot();
+            bool ready = Settings.HasCompletedSetup;
+            LumenicApi.SetHudBadge(ModId, "private_unread", ready && Settings.PrivateHudIcon && snap.PrivateUnreadCount > 0, icon: "lock", color: "accent");
+            LumenicApi.SetHudBadge(ModId, "public_unread", ready && Settings.PublicHudIcon && snap.PublicUnreadCount > 0, icon: "globe", color: "amber");
+        }
+
+        private void HandleSound(NotificationSoundKind kind)
+        {
+            if (_disposed || _audio == null)
+                return;
+            _audio.Request(kind, Settings.SoundVolume);
         }
 
         private string GetBadgeText()
@@ -89,12 +126,61 @@ namespace RelayChat
             LumenicApi.ShowToast(message, duration);
         }
 
+        private void HandleHudNotification(string category, string headline, string body, float duration)
+        {
+            if (_disposed)
+                return;
+            LumenicApi.ShowHudNotification(category, headline, body, duration);
+        }
+
+        private void BuildQmHomeNotificationSlot(UiBuilder ui)
+        {
+            if (!Settings.HasCompletedSetup)
+                return;
+
+            ChatServiceSnapshot snap = _service.GetSnapshot();
+            if (snap.IncomingRequests.Count == 0)
+                return;
+
+            foreach (IncomingChatRequest req in snap.IncomingRequests)
+            {
+                string reqId = req.ReqId;
+                ui.Row(r =>
+                {
+                    r.Icon(req.IsGroup ? "groups" : "forum", size: 15f, fg: "amber");
+                    r.Col(col =>
+                    {
+                        col.Text(req.FromName, size: 11f, weight: "bold", ellipsis: true);
+                        col.Text(req.IsGroup ? $"RelayChat Group: {req.RoomTitle}" : "RelayChat DM Invite",
+                            size: 9.5f, fg: "muted", ellipsis: true);
+                    }, new ExtStyle { Grow = 1f, Gap = 1f });
+
+                    r.Button($"qm_notif_acc_{reqId}", "Accept", () =>
+                    {
+                        if (_service.AcceptRequest(reqId))
+                        {
+                            _qmSubTab = 0;
+                            _qmTab?.Open();
+                        }
+                    }, variant: "emerald", size: 10f);
+
+                    r.IconButton($"qm_notif_dec_{reqId}", "close", () => _service.DeclineRequest(reqId),
+                        variant: "danger", tooltip: "Decline");
+                }, new ExtStyle { Align = "center", Gap = 6f, Px = 8f, Py = 5f, Bg = "card_inner", Radius = 6f });
+            }
+        }
+
         private void SyncDraftFromSettings()
         {
             _draftPolicy = Settings.RequestPolicy;
             _draftPublicRoom = Settings.JoinPublicRoom;
             _draftPublicNotifs = Settings.PublicNotifications;
             _draftPrivateNotifs = Settings.PrivateNotifications;
+            _draftPrivateHudIcon = Settings.PrivateHudIcon;
+            _draftPublicHudIcon = Settings.PublicHudIcon;
+            _draftPrivateSound = Settings.PrivateSound;
+            _draftPublicSound = Settings.PublicSound;
+            _draftSoundVolume = Settings.SoundVolume;
             _draftRelayUrl = Settings.RelayUrl;
             _settingsUrlInput = Settings.RelayUrl;
             _settingsNameInput = Settings.DisplayNameOverride;
@@ -459,24 +545,58 @@ namespace RelayChat
                     });
                 }, new ExtStyle { P = 12f, Gap = 8f });
 
-                // Opt-in public room + notifications
+                // Opt-in public room + notifications + HUD icons & sounds
                 list.Card(card =>
                 {
-                    card.Text("2. Public Room & Notifications", size: 12.5f, weight: "bold");
+                    card.Text("2. Public Room, HUD Icons & Sounds", size: 12.5f, weight: "bold");
                     card.Toggle("ob_pub_join", "Opt in to Public Chat Room (temporary, visible to all opted-in users)",
                         _draftPublicRoom, v =>
                         {
                             _draftPublicRoom = v;
-                            if (!v) _draftPublicNotifs = false;
+                            if (!v)
+                            {
+                                _draftPublicNotifs = false;
+                                _draftPublicHudIcon = false;
+                                _draftPublicSound = false;
+                            }
                             RefreshAll();
                         }, icon: "public");
-                    card.Toggle("ob_pub_notif", "Public Room Toast Notifications (default off)",
+
+                    card.Divider();
+                    card.Text("Private DMs & Invites", size: 11f, weight: "semibold", fg: "accent");
+                    card.Toggle("ob_priv_notif", "Private DM & Invite Popup Notifications",
+                        _draftPrivateNotifs, v => { _draftPrivateNotifs = v; RefreshAll(); }, icon: "notifications_active");
+                    card.Toggle("ob_priv_hud", "Private Unread HUD Icon (lock badge in HUD corner)",
+                        _draftPrivateHudIcon, v => { _draftPrivateHudIcon = v; RefreshAll(); }, icon: "lock");
+                    card.Toggle("ob_priv_snd", "Private DM & Invite Chime Sound",
+                        _draftPrivateSound, v => { _draftPrivateSound = v; RefreshAll(); }, icon: "volume_up");
+
+                    card.Divider();
+                    card.Text("Global / Public Lounge", size: 11f, weight: "semibold", fg: "amber");
+                    card.Toggle("ob_pub_notif", "Public Room Popup Notifications (default off)",
                         _draftPublicNotifs, v => { _draftPublicNotifs = v; RefreshAll(); },
                         icon: _draftPublicNotifs ? "notifications_active" : "notifications_off",
                         disabled: !_draftPublicRoom);
-                    card.Toggle("ob_priv_notif", "Private DM & Chat Request Notifications",
-                        _draftPrivateNotifs, v => { _draftPrivateNotifs = v; RefreshAll(); }, icon: "notifications_active");
-                }, new ExtStyle { P = 12f, Gap = 8f });
+                    card.Toggle("ob_pub_hud", "Public Unread HUD Icon (globe badge in HUD corner)",
+                        _draftPublicHudIcon, v => { _draftPublicHudIcon = v; RefreshAll(); },
+                        icon: "public",
+                        disabled: !_draftPublicRoom);
+                    card.Toggle("ob_pub_snd", "Public Room Subtle Sound (rate-limited, default off)",
+                        _draftPublicSound, v => { _draftPublicSound = v; RefreshAll(); },
+                        icon: "volume_down",
+                        disabled: !_draftPublicRoom);
+
+                    card.Divider();
+                    card.Slider("ob_snd_vol", $"Chime Volume ({Mathf.RoundToInt(_draftSoundVolume * 100f)}%)",
+                        _draftSoundVolume, 0.05f, 1.0f,
+                        v => { _draftSoundVolume = v; RefreshAll(); }, step: 0.05f);
+                    card.Row(r =>
+                    {
+                        r.Button("ob_test_priv", "Test Private", () => _audio?.Request(NotificationSoundKind.PrivateMessage, _draftSoundVolume, bypassCooldown: true), icon: "play_arrow", size: 10.5f);
+                        r.Button("ob_test_glob", "Test Public", () => _audio?.Request(NotificationSoundKind.GlobalMessage, _draftSoundVolume, bypassCooldown: true), icon: "play_arrow", size: 10.5f);
+                        r.Button("ob_test_inv", "Test Invite", () => _audio?.Request(NotificationSoundKind.Invite, _draftSoundVolume, bypassCooldown: true), icon: "play_arrow", size: 10.5f);
+                    }, new ExtStyle { Gap = 6f });
+                }, new ExtStyle { P = 12f, Gap = 7f });
 
                 // Relay URL
                 list.Card(card =>
@@ -518,6 +638,11 @@ namespace RelayChat
                             _draftPublicRoom,
                             _draftPublicNotifs,
                             _draftPrivateNotifs,
+                            _draftPrivateHudIcon,
+                            _draftPublicHudIcon,
+                            _draftPrivateSound,
+                            _draftPublicSound,
+                            _draftSoundVolume,
                             _draftRelayUrl);
                         SyncDraftFromSettings();
                         if (!Settings.IsValidRelayUrl(Settings.RelayUrl))
@@ -535,7 +660,10 @@ namespace RelayChat
             string rid = room.RoomId;
             _service.SetChatViewVisible(isMainMenu: surface == ExtSurface.MainMenu, visible: true);
             if (room.UnreadCount > 0)
+            {
                 _service.ClearRoomUnreadSilent(rid);
+                SyncHudBadges();
+            }
 
             // Room header
             ui.Card(card =>
@@ -772,20 +900,55 @@ namespace RelayChat
 
                 list.Card(c =>
                 {
-                    c.Text("Public Room & Notifications", size: 12f, weight: "bold");
+                    c.Text("Public Room, HUD Icons & Sounds", size: 12f, weight: "bold");
                     c.Toggle("set_pub_join", "Join Public Lounge (Opt-In, zero history)",
                         Settings.JoinPublicRoom, v =>
                         {
                             Settings.SetJoinPublicRoom(v);
-                            if (!v && Settings.PublicNotifications)
-                                Settings.SetPublicNotifications(false);
+                            if (!v)
+                            {
+                                if (Settings.PublicNotifications) Settings.SetPublicNotifications(false);
+                                if (Settings.PublicHudIcon) Settings.SetPublicHudIcon(false);
+                                if (Settings.PublicSound) Settings.SetPublicSound(false);
+                            }
                         }, icon: "public");
+
+                    c.Divider();
+                    c.Text("Private DMs & Invites", size: 10.5f, weight: "semibold", fg: "accent");
+                    c.Toggle("set_priv_notif", "Private DM & Request Notifications",
+                        Settings.PrivateNotifications, v => Settings.SetPrivateNotifications(v), icon: "notifications_active");
+                    c.Toggle("set_priv_hud", "Private Unread HUD Icon (lock badge)",
+                        Settings.PrivateHudIcon, v => Settings.SetPrivateHudIcon(v), icon: "lock");
+                    c.Toggle("set_priv_snd", "Private DM & Invite Chime Sound",
+                        Settings.PrivateSound, v => Settings.SetPrivateSound(v), icon: "volume_up");
+
+                    c.Divider();
+                    c.Text("Global / Public Lounge", size: 10.5f, weight: "semibold", fg: "amber");
                     c.Toggle("set_pub_notif", "Public Room Notifications (default off)",
                         Settings.PublicNotifications, v => Settings.SetPublicNotifications(v),
                         icon: Settings.PublicNotifications ? "notifications_active" : "notifications_off",
                         disabled: !Settings.JoinPublicRoom);
-                    c.Toggle("set_priv_notif", "Private DM & Request Notifications",
-                        Settings.PrivateNotifications, v => Settings.SetPrivateNotifications(v), icon: "notifications_active");
+                    c.Toggle("set_pub_hud", "Public Unread HUD Icon (globe badge)",
+                        Settings.PublicHudIcon, v => Settings.SetPublicHudIcon(v),
+                        icon: "public",
+                        disabled: !Settings.JoinPublicRoom);
+                    c.Toggle("set_pub_snd", "Public Room Subtle Sound (default off)",
+                        Settings.PublicSound, v => Settings.SetPublicSound(v),
+                        icon: "volume_down",
+                        disabled: !Settings.JoinPublicRoom);
+
+                    c.Divider();
+                    c.Slider("set_snd_vol", $"Chime Volume ({Mathf.RoundToInt(Settings.SoundVolume * 100f)}%)",
+                        Settings.SoundVolume, 0.05f, 1.0f,
+                        v => Settings.SetSoundVolume(v), step: 0.05f);
+                    c.Row(r =>
+                    {
+                        r.Button("set_test_priv", "Test Private", () => _audio?.Request(NotificationSoundKind.PrivateMessage, Settings.SoundVolume, bypassCooldown: true), icon: "play_arrow", size: 10f);
+                        r.Button("set_test_glob", "Test Public", () => _audio?.Request(NotificationSoundKind.GlobalMessage, Settings.SoundVolume, bypassCooldown: true), icon: "play_arrow", size: 10f);
+                        r.Button("set_test_inv", "Test Invite", () => _audio?.Request(NotificationSoundKind.Invite, Settings.SoundVolume, bypassCooldown: true), icon: "play_arrow", size: 10f);
+                    }, new ExtStyle { Gap = 6f });
+
+                    c.Divider();
                     c.Toggle("set_pad", "Pad Encrypted Payloads to 256B Buckets",
                         Settings.PadMessages, v => Settings.SetPadMessages(v), icon: "security");
                 }, new ExtStyle { P = 10f, Gap = 6f });
@@ -950,10 +1113,13 @@ namespace RelayChat
 
             _service.OnStateChanged -= RefreshAll;
             _service.OnToastRequested -= HandleToast;
+            _service.OnHudNotificationRequested -= HandleHudNotification;
+            _service.OnSoundRequested -= HandleSound;
 
             try { LumenicApi.UnregisterMod(ModId); } catch { }
             _qmTab = null;
             _mmTab = null;
+            _qmNotifSlot = null;
         }
     }
 }

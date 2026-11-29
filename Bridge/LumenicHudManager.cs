@@ -62,7 +62,9 @@ internal sealed class LumenicHudManager : IDisposable
         Net,
         Prop,
         Join,
-        Leave
+        Leave,
+        Chat,
+        Globe
     }
 
     private sealed class FeedEntry
@@ -148,6 +150,18 @@ internal sealed class LumenicHudManager : IDisposable
     private GameObject _badgeVotes;
     private GameObject _badgeAlerts;
     private GameObject _badgeInfo;
+
+    private sealed class ExtBadgeEntry
+    {
+        public bool Active;
+        public HudIcon Icon;
+        public string ColorToken;
+        public GameObject Chip;
+        public Image IconImage;
+    }
+
+    private readonly Dictionary<string, ExtBadgeEntry> _extBadges = new Dictionary<string, ExtBadgeEntry>(StringComparer.Ordinal);
+    private bool _extBadgesLayoutDirty;
 
     // Toasts
     private RectTransform _toastStackRt;
@@ -1069,6 +1083,11 @@ internal sealed class LumenicHudManager : IDisposable
             ApplySizedChip(_badgeVotes, 24f, 13f, alertsScale);
             ApplySizedChip(_badgeAlerts, 24f, 13f, alertsScale);
             ApplySizedChip(_badgeInfo, 24f, 13f, alertsScale);
+            foreach (var kv in _extBadges)
+            {
+                if (kv.Value.Chip != null)
+                    ApplySizedChip(kv.Value.Chip, 24f, 13f, alertsScale);
+            }
             if (_badgesRow != null)
             {
                 float box = 24f * alertsScale;
@@ -1082,7 +1101,7 @@ internal sealed class LumenicHudManager : IDisposable
                 var brt = _badgesRow.GetComponent<RectTransform>();
                 if (brt != null)
                 {
-                    float span = 5f * (box + 6f);
+                    float span = (5 + _extBadges.Count) * (box + 6f);
                     brt.anchoredPosition = isVr ? new Vector2(-24f, -24f) : new Vector2(-18f, -18f);
                     brt.sizeDelta = isVr
                         ? new Vector2(Mathf.Max(28f, box + 4f), Mathf.Max(150f, span))
@@ -1472,11 +1491,137 @@ internal sealed class LumenicHudManager : IDisposable
         if (_badgeAlerts != null && _badgeAlerts.activeSelf != a) _badgeAlerts.SetActive(a);
         if (_badgeInfo != null && _badgeInfo.activeSelf != info) _badgeInfo.SetActive(info);
 
+        bool anyExt = false;
+        if (_extBadges.Count > 0 && _badgesRow != null)
+        {
+            float alertsScale = _lastAppliedAlertsScale > 0.01f ? _lastAppliedAlertsScale : 1f;
+            RectTransform rowRt = _badgesRow.transform as RectTransform;
+            foreach (var kv in _extBadges)
+            {
+                ExtBadgeEntry entry = kv.Value;
+                if (entry.Chip == null && rowRt != null)
+                {
+                    Color col = ResolveBadgeColor(entry.ColorToken);
+                    entry.Chip = CreateIconChip($"Ext_{kv.Key}", rowRt, entry.Icon, col, 24f, 13f, out entry.IconImage);
+                    if (string.Equals(entry.ColorToken, "accent", StringComparison.OrdinalIgnoreCase) && entry.IconImage != null)
+                        _accentImages.Add(entry.IconImage);
+                    ApplySizedChip(entry.Chip, 24f, 13f, alertsScale);
+                    _extBadgesLayoutDirty = true;
+                }
+                if (entry.Chip != null && entry.Chip.activeSelf != entry.Active)
+                    entry.Chip.SetActive(entry.Active);
+                if (entry.Active)
+                    anyExt = true;
+            }
+            if (_extBadgesLayoutDirty && rowRt != null)
+            {
+                _extBadgesLayoutDirty = false;
+                float box = 24f * alertsScale;
+                float span = (5 + _extBadges.Count) * (box + 6f);
+                rowRt.sizeDelta = _lastBadgesVr
+                    ? new Vector2(Mathf.Max(28f, box + 4f), Mathf.Max(150f, span))
+                    : new Vector2(Mathf.Max(200f, span), Mathf.Max(28f, box + 4f));
+                LayoutRebuilder.MarkLayoutForRebuild(rowRt);
+            }
+        }
+
         if (_badgesRow != null)
         {
-            bool any = f || inv || v || a || info;
+            bool any = f || inv || v || a || info || anyExt;
             if (_badgesRow.activeSelf != any)
                 _badgesRow.SetActive(any);
+        }
+    }
+
+    public void SetExtensionBadge(string key, bool active, string iconName, string colorToken)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return;
+
+        HudIcon icon = ParseHudIcon(iconName);
+        string tok = string.IsNullOrWhiteSpace(colorToken) ? "accent" : colorToken.Trim().ToLowerInvariant();
+
+        if (!_extBadges.TryGetValue(key, out ExtBadgeEntry entry))
+        {
+            if (!active)
+                return;
+            entry = new ExtBadgeEntry { Active = true, Icon = icon, ColorToken = tok };
+            _extBadges[key] = entry;
+            _extBadgesLayoutDirty = true;
+            return;
+        }
+
+        entry.Active = active;
+        if (entry.Icon != icon)
+        {
+            entry.Icon = icon;
+            if (entry.IconImage != null && _icons.TryGetValue(icon, out Sprite sp))
+                entry.IconImage.sprite = sp;
+        }
+        if (!string.Equals(entry.ColorToken, tok, StringComparison.Ordinal))
+        {
+            entry.ColorToken = tok;
+            if (entry.IconImage != null)
+                entry.IconImage.color = ResolveBadgeColor(tok);
+        }
+    }
+
+    public void ClearExtensionBadgesByPrefix(string prefix)
+    {
+        if (string.IsNullOrWhiteSpace(prefix) || _extBadges.Count == 0)
+            return;
+
+        var toRemove = new List<string>();
+        foreach (var kv in _extBadges)
+        {
+            if (kv.Key.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                if (kv.Value.Chip != null)
+                {
+                    if (kv.Value.IconImage != null)
+                        _accentImages.Remove(kv.Value.IconImage);
+                    UnityEngine.Object.Destroy(kv.Value.Chip);
+                }
+                toRemove.Add(kv.Key);
+            }
+        }
+        for (int i = 0; i < toRemove.Count; i++)
+            _extBadges.Remove(toRemove[i]);
+        if (toRemove.Count > 0)
+            _extBadgesLayoutDirty = true;
+    }
+
+    private static HudIcon ParseHudIcon(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return HudIcon.Chat;
+        switch (name.Trim().ToLowerInvariant())
+        {
+            case "lock": return HudIcon.Lock;
+            case "globe":
+            case "public": return HudIcon.Globe;
+            case "invite":
+            case "mail": return HudIcon.Invite;
+            case "alert": return HudIcon.Alert;
+            case "info": return HudIcon.Info;
+            case "friends": return HudIcon.Friends;
+            default: return HudIcon.Chat;
+        }
+    }
+
+    private Color ResolveBadgeColor(string token)
+    {
+        switch (token)
+        {
+            case "amber":
+            case "warning": return AccentAmber;
+            case "emerald":
+            case "green": return AccentGreen;
+            case "red":
+            case "danger": return AccentRed;
+            case "purple": return AccentPurple;
+            case "muted": return TextMuted;
+            default: return AccentSky;
         }
     }
 
@@ -1729,6 +1874,21 @@ internal sealed class LumenicHudManager : IDisposable
 
         _icons[HudIcon.Leave] = RasterizeIcon(32, p =>
             SdfSegment(p, new Vector2(0.22f, 0.5f), new Vector2(0.78f, 0.5f)) - 0.07f);
+
+        _icons[HudIcon.Chat] = RasterizeIcon(32, p =>
+        {
+            float bubble = SdfBox(p - new Vector2(0.5f, 0.56f), new Vector2(0.32f, 0.22f)) - 0.06f;
+            float tail = SdfSegment(p, new Vector2(0.34f, 0.36f), new Vector2(0.24f, 0.20f)) - 0.055f;
+            return Mathf.Min(bubble, tail);
+        });
+
+        _icons[HudIcon.Globe] = RasterizeIcon(32, p =>
+        {
+            float ring = Mathf.Abs(SdfCircle(p, new Vector2(0.5f, 0.5f), 0.34f)) - 0.045f;
+            float eq = SdfSegment(p, new Vector2(0.18f, 0.5f), new Vector2(0.82f, 0.5f)) - 0.035f;
+            float mer = Mathf.Abs(SdfCircle(new Vector2((p.x - 0.5f) * 1.9f + 0.5f, p.y), new Vector2(0.5f, 0.5f), 0.34f)) - 0.045f;
+            return Mathf.Min(ring, Mathf.Min(eq, mer));
+        });
     }
 
     private static Sprite RasterizeIcon(int size, Func<Vector2, float> sdf)

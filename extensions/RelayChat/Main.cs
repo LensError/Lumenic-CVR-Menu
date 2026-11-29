@@ -17,6 +17,7 @@ namespace RelayChat
     {
         private ChatService _service;
         private LumenicChatUi _ui;
+        private NotificationAudio _audio;
         private bool _cleanedUp;
 
         public override void OnLateInitializeMelon()
@@ -29,8 +30,9 @@ namespace RelayChat
 
             Settings.Init();
 
+            _audio = new NotificationAudio();
             _service = new ChatService();
-            _ui = new LumenicChatUi(_service);
+            _ui = new LumenicChatUi(_service, _audio);
             _ui.Register();
 
             LumenicApi.OnQuickMenuToggled += OnQuickMenuToggled;
@@ -40,6 +42,11 @@ namespace RelayChat
 
             MelonCoroutines.Start(WaitForIdentityAndStart());
             MelonLogger.Msg("[RelayChat] Initialized with LumenicMenu QM & Main Menu UI.");
+        }
+
+        public override void OnUpdate()
+        {
+            _audio?.Tick();
         }
 
         public override void OnDeinitializeMelon()
@@ -105,6 +112,9 @@ namespace RelayChat
 
             try { _service?.Dispose(); } catch (Exception ex) { MelonLogger.Error(ex); }
             _service = null;
+
+            try { _audio?.Dispose(); } catch (Exception ex) { MelonLogger.Error(ex); }
+            _audio = null;
         }
     }
 }

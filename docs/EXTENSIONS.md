@@ -395,7 +395,9 @@ LumenicApi.Sections.Inject("my.mod", LumenicSections.QmHomeActions, ExtSlotPosit
 | Call | Thread Safety | Notes |
 | :--- | :--- | :--- |
 | `handle.MarkDirty()` | **Thread-safe** | Safe from `async Task` / `HttpClient` continuations; rebuilds on next Unity main-thread frame if visible. |
-| `LumenicApi.ShowToast(...)` | **Thread-safe** | Marshaled onto Unity's main thread automatically. |
+| `LumenicApi.ShowToast(...)` | **Thread-safe** | Marshaled onto Unity's main thread automatically (Quick Menu toast). |
+| `LumenicApi.ShowHudNotification(...)` | **Thread-safe** | Marshaled onto Unity's main thread; displays a HUD banner + sound visible even with menus closed. |
+| `LumenicApi.SetHudBadge(...)` | **Thread-safe** | Marshaled onto Unity's main thread; shows/hides a petite icon chip in LumenicMenu's HUD notification corner (`"chat"`, `"lock"`, `"globe"`, `"invite"`, `"alert"`, `"info"`, `"friends"`). |
 | `LumenicApi.OpenKeyboard(...)` | **Thread-safe** | Marshaled onto Unity's main thread automatically; `onSubmit` runs on main thread. |
 | `RegisterImageBytes` / `RegisterImageUrl` / `RegisterRawRgba` | **Thread-safe** | Queued and uploaded on Unity's main thread. |
 | `RegisterTexture2D(...)` | **Main thread only** | Reads Unity `Texture2D.GetPixels32()`. |

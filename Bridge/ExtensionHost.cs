@@ -99,6 +99,9 @@ internal sealed class ExtensionHost
     private readonly ConcurrentQueue<(ExtSurface Surface, string Key, uint W, uint H, byte[] Rgba)> _pendingRgba = new();
     private readonly ConcurrentQueue<(string Family, byte[] Bytes)> _pendingFonts = new();
     private readonly ConcurrentQueue<(string Text, float Duration)> _pendingToasts = new();
+    private readonly ConcurrentQueue<(string Category, string Headline, string Body, float Duration)> _pendingHudNotifications = new();
+    private readonly ConcurrentQueue<(string Key, bool Active, string Icon, string Color)> _pendingHudBadges = new();
+    private readonly ConcurrentQueue<string> _pendingHudBadgePrefixClears = new();
     private readonly ConcurrentQueue<Action> _pendingMainThreadActions = new();
     private string _pendingDefaultFont;
 
@@ -379,6 +382,18 @@ internal sealed class ExtensionHost
         _pendingToasts.Enqueue((text, durationSeconds));
     }
 
+    public void ShowHudNotification(string category, string headline, string body, float durationSeconds)
+    {
+        if (string.IsNullOrWhiteSpace(headline) && string.IsNullOrWhiteSpace(body)) return;
+        _pendingHudNotifications.Enqueue((category ?? string.Empty, headline ?? string.Empty, body ?? string.Empty, durationSeconds));
+    }
+
+    public void SetHudBadge(string modId, string badgeId, bool active, string icon, string color)
+    {
+        if (string.IsNullOrWhiteSpace(modId) || string.IsNullOrWhiteSpace(badgeId)) return;
+        _pendingHudBadges.Enqueue(($"{modId}:{badgeId}", active, icon ?? "chat", color ?? "accent"));
+    }
+
     public void OpenKeyboard(
         string initialText,
         Action<string> onSubmit,
@@ -595,6 +610,7 @@ internal sealed class ExtensionHost
             if (_qmModal?.ModId == modId) _qmModal = null;
             if (_mmModal?.ModId == modId) _mmModal = null;
         }
+        _pendingHudBadgePrefixClears.Enqueue($"{modId}:");
         _dirty = true;
     }
 
@@ -617,6 +633,36 @@ internal sealed class ExtensionHost
         {
             LumenicMenuMod.Instance?.UiLib?.HandleShowAlertToast(toast.Text, Math.Max(1, (int)Math.Round(toast.Duration)));
             LumenicMenuMod.Instance?.MarkStateDirty();
+        }
+
+        while (_pendingHudBadgePrefixClears.TryDequeue(out string prefix))
+        {
+            LumenicMenuMod.Instance?.Hud?.ClearExtensionBadgesByPrefix(prefix);
+        }
+
+        while (_pendingHudBadges.TryDequeue(out var badge))
+        {
+            LumenicMenuMod.Instance?.Hud?.SetExtensionBadge(badge.Key, badge.Active, badge.Icon, badge.Color);
+        }
+
+        while (_pendingHudNotifications.TryDequeue(out var notif))
+        {
+            int secs = Math.Max(2, (int)Math.Round(notif.Duration));
+            try
+            {
+                if (ABI_RC.Core.UI.CohtmlHud.Instance != null)
+                {
+                    ABI_RC.Core.UI.CohtmlHud.Instance.ViewDropText(notif.Category, notif.Headline, notif.Body, secs, true, null, true);
+                }
+                else
+                {
+                    LumenicMenuMod.Instance?.Hud?.PushToast(notif.Category, notif.Headline, notif.Body, secs, true, null);
+                }
+            }
+            catch
+            {
+                LumenicMenuMod.Instance?.Hud?.PushToast(notif.Category, notif.Headline, notif.Body, secs, true, null);
+            }
         }
 
         while (_pendingMainThreadActions.TryDequeue(out var action))
@@ -952,12 +998,14 @@ internal sealed class ExtensionHost
                 callbacks[$"{s.ModId}:{s.SlotId}"] = cb;
                 var children = new List<ExtNodeDto>();
                 SafeBuild(s.ModId, () => s.Build(new UiBuilder(children, cb)));
+                if (children.Count == 0)
+                    return null;
                 return new
                 {
                     ext_id = s.ModId,
                     slot_id = s.SlotId,
                     priority = s.Priority,
-                    root = WrapRoot(children)
+                    root = WrapSlotRoot(children)
                 };
             }
 
@@ -966,10 +1014,10 @@ internal sealed class ExtensionHost
             {
                 style = mergedStyle,
                 replace = replaceSlot != null ? BuildSlotDto(replaceSlot) : null,
-                before = matchingSlots.Where(s => s.Position == ExtSlotPosition.Before).Select(BuildSlotDto).ToList(),
-                after = matchingSlots.Where(s => s.Position == ExtSlotPosition.After).Select(BuildSlotDto).ToList(),
-                inside_start = matchingSlots.Where(s => s.Position == ExtSlotPosition.InsideStart).Select(BuildSlotDto).ToList(),
-                inside_end = matchingSlots.Where(s => s.Position == ExtSlotPosition.InsideEnd).Select(BuildSlotDto).ToList()
+                before = matchingSlots.Where(s => s.Position == ExtSlotPosition.Before).Select(BuildSlotDto).Where(x => x != null).ToList(),
+                after = matchingSlots.Where(s => s.Position == ExtSlotPosition.After).Select(BuildSlotDto).Where(x => x != null).ToList(),
+                inside_start = matchingSlots.Where(s => s.Position == ExtSlotPosition.InsideStart).Select(BuildSlotDto).Where(x => x != null).ToList(),
+                inside_end = matchingSlots.Where(s => s.Position == ExtSlotPosition.InsideEnd).Select(BuildSlotDto).Where(x => x != null).ToList()
             };
         }
 
@@ -994,6 +1042,18 @@ internal sealed class ExtensionHost
             if (!string.IsNullOrEmpty(m.Style.Border)) merged.Border = m.Style.Border;
         }
         return merged;
+    }
+
+    private static ExtNodeDto WrapSlotRoot(List<ExtNodeDto> children)
+    {
+        if (children.Count == 1)
+            return children[0];
+        return new ExtNodeDto
+        {
+            Kind = "col",
+            Style = new ExtStyle { WFrac = 1f, Gap = 5f },
+            Children = children
+        };
     }
 
     private static ExtNodeDto WrapRoot(List<ExtNodeDto> children)

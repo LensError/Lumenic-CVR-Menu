@@ -318,6 +318,21 @@ public static class LumenicApi
         => Host.ShowToast(text, durationSeconds);
 
     /// <summary>
+    /// Thread-safe. Shows a top-of-screen HUD notification banner (with notification sound)
+    /// visible even when Quick Menu and Main Menu are closed.
+    /// </summary>
+    public static void ShowHudNotification(string category, string headline, string body, float durationSeconds = 5.0f)
+        => Host.ShowHudNotification(category, headline, body, durationSeconds);
+
+    /// <summary>
+    /// Thread-safe. Shows or hides a petite icon badge in LumenicMenu's HUD notification corner
+    /// (visible when menus are closed). Supported icons: "chat", "lock", "globe", "invite", "alert", "info", "friends".
+    /// Supported colors: "accent", "amber", "emerald", "red", "purple", "muted".
+    /// </summary>
+    public static void SetHudBadge(string modId, string badgeId, bool active, string icon = "chat", string color = "accent")
+        => Host.SetHudBadge(modId, badgeId, active, icon, color);
+
+    /// <summary>
     /// Thread-safe. Opens ChilloutVR's virtual keyboard (with optional password masking)
     /// and invokes <paramref name="onSubmit"/> on Unity's main thread when confirmed.
     /// </summary>

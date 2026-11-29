@@ -29,14 +29,26 @@ internal static class CoreActions
     private static readonly MethodInfo OnClickFromCohtmlMethod =
         AccessTools.Method(typeof(UIMessageManager), "OnClickFromCohtml", new[] { typeof(string) });
 
-    // Stable: ABI_RC.Core.AudioEffects.AudioManagement | Nightly: ABI_RC.Systems.Audio.AudioManagement
+    // Stable: ABI_RC.Core.AudioManagement | Nightly: ABI_RC.Systems.Audio.AudioManagement
     private static readonly MethodInfo ToggleMicrophoneMethod = ResolveToggleMicrophoneMethod();
 
     private static MethodInfo ResolveToggleMicrophoneMethod()
     {
         Assembly asm = typeof(PlayerSetup).Assembly;
         Type t = asm.GetType("ABI_RC.Systems.Audio.AudioManagement")
+            ?? asm.GetType("ABI_RC.Core.AudioManagement")
             ?? asm.GetType("ABI_RC.Core.AudioEffects.AudioManagement");
+        if (t == null)
+        {
+            foreach (Type candidate in asm.GetTypes())
+            {
+                if (candidate.Name == "AudioManagement")
+                {
+                    t = candidate;
+                    break;
+                }
+            }
+        }
         return t?.GetMethod("ToggleMicrophone", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
     }
     private static readonly MethodInfo AttemptEatBreadMethod =

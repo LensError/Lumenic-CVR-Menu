@@ -298,8 +298,7 @@ namespace RelayChat
 
         public SessionRsaIdentity()
         {
-            _rsa = RSA.Create();
-            _rsa.KeySize = 2048;
+            _rsa = RSA.Create(2048);
 
             RSAParameters pub = _rsa.ExportParameters(false);
             string json = JsonConvert.SerializeObject(new WirePublicKey
@@ -329,8 +328,8 @@ namespace RelayChat
                     Exponent = Convert.FromBase64String(wire.Exponent)
                 };
 
-                // Require RSA-2048 modulus and standard public exponent bounds to reject weak or oversized keys.
-                if (parameters.Modulus.Length != 256 || parameters.Exponent.Length < 1 || parameters.Exponent.Length > 4)
+                // Validate RSA modulus (1024..4096-bit) and public exponent bounds.
+                if (parameters.Modulus.Length < 128 || parameters.Modulus.Length > 512 || parameters.Exponent.Length < 1 || parameters.Exponent.Length > 8)
                     return false;
 
                 using (var peerRsa = RSA.Create())
@@ -342,8 +341,9 @@ namespace RelayChat
                     return true;
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                MelonLoader.MelonLogger.Warning($"[RelayChat] TryEncryptForPeer failed: {ex.GetType().Name}: {ex.Message}");
                 return false;
             }
         }

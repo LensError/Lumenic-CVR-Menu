@@ -12,7 +12,7 @@ fn render_detail_metadata_badges(
     detail: &ContentDetailSnapshot,
     accent: Color,
 ) {
-    ui.row(|ui| {
+    ui.row_wrap(|ui| {
         let (vis_lbl, vis_col) = if detail.is_public {
             ("Public", EMERALD)
         } else if detail.is_shared {
@@ -921,7 +921,7 @@ pub(super) fn render_detail_view(
                     .collect();
 
                     if !user_cats.is_empty() {
-                        ui.row(|ui| {
+                        ui.row_wrap(|ui| {
                             icons::icon(ui, icons::STAR, 12.0).fg(AMBER);
                             for (ckey, cname) in user_cats.iter().take(6) {
                                 let assigned = detail

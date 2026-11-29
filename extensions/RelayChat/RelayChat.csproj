@@ -38,6 +38,11 @@
       <Private>false</Private>
       <SpecificVersion>false</SpecificVersion>
     </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(CVRPath)/ChilloutVR_Data/Managed/UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+      <SpecificVersion>false</SpecificVersion>
+    </Reference>
     <Reference Include="UnityEngine.IMGUIModule">
       <HintPath>$(CVRPath)/ChilloutVR_Data/Managed/UnityEngine.IMGUIModule.dll</HintPath>
       <Private>false</Private>

@@ -69,6 +69,8 @@ namespace RelayChat
         public List<OnlinePeer> OnlinePeers;
         public List<IncomingChatRequest> IncomingRequests;
         public int TotalBadgeCount;
+        public int PrivateUnreadCount;
+        public int PublicUnreadCount;
         public int BlockedCount;
     }
 
@@ -183,6 +185,8 @@ namespace RelayChat
 
         public event Action OnStateChanged;
         public event Action<string, float> OnToastRequested;
+        public event Action<string, string, string, float> OnHudNotificationRequested;
+        public event Action<NotificationSoundKind> OnSoundRequested;
 
         public ChatService()
         {
@@ -392,12 +396,19 @@ namespace RelayChat
         {
             lock (_sync)
             {
+                int privateUnread = _incomingRequests.Count;
+                int publicUnread = 0;
                 int totalUnread = _incomingRequests.Count;
                 var rooms = new List<RoomSnapshot>(_roomOrder.Count);
                 foreach (string id in _roomOrder)
                 {
                     if (!_rooms.TryGetValue(id, out RoomSession r))
                         continue;
+
+                    if (r.IsPublic)
+                        publicUnread += r.UnreadCount;
+                    else
+                        privateUnread += r.UnreadCount;
 
                     if (!r.IsPublic || Settings.PublicNotifications)
                         totalUnread += r.UnreadCount;
@@ -454,6 +465,8 @@ namespace RelayChat
                     OnlinePeers = peers,
                     IncomingRequests = reqs,
                     TotalBadgeCount = totalUnread,
+                    PrivateUnreadCount = privateUnread,
+                    PublicUnreadCount = publicUnread,
                     BlockedCount = _blockedHashes.Count
                 };
             }
@@ -1333,8 +1346,17 @@ namespace RelayChat
 
                 if (Settings.PrivateNotifications)
                 {
-                    string kind = invite.IsGroup != 0 ? "Group invite" : "Chat request";
-                    OnToastRequested?.Invoke($"[RelayChat] {kind} from {fromName}", 3.5f);
+                    bool isGroup = invite.IsGroup != 0;
+                    string kind = isGroup ? "Group Invite" : "Chat Request";
+                    string roomLabel = string.IsNullOrWhiteSpace(invite.RoomTitle) ? fromName : invite.RoomTitle.Trim();
+                    string body = isGroup ? $"{fromName} invited you to {roomLabel}" : $"{fromName} wants to start a private chat";
+                    OnToastRequested?.Invoke($"[RelayChat] {kind} from {fromName}", 4f);
+                    OnHudNotificationRequested?.Invoke("RelayChat", kind, body, 6f);
+                }
+
+                if (Settings.PrivateSound)
+                {
+                    OnSoundRequested?.Invoke(NotificationSoundKind.Invite);
                 }
 
                 NotifyStateChanged();
@@ -1365,7 +1387,10 @@ namespace RelayChat
                     AddSystemMessage(meta.RoomId, msg);
 
                     if (Settings.PrivateNotifications)
+                    {
                         OnToastRequested?.Invoke($"[RelayChat] {msg}", 3f);
+                        OnHudNotificationRequested?.Invoke("RelayChat", accepted ? "Chat Accepted" : "Chat Declined", msg, 4f);
+                    }
                 }
             }
         }
@@ -1474,6 +1499,12 @@ namespace RelayChat
                 {
                     session.UnreadCount += 1;
                     shouldToast = session.IsPublic ? Settings.PublicNotifications : Settings.PrivateNotifications;
+                    if (session.IsPublic ? Settings.PublicSound : Settings.PrivateSound)
+                    {
+                        OnSoundRequested?.Invoke(session.IsPublic
+                            ? NotificationSoundKind.GlobalMessage
+                            : NotificationSoundKind.PrivateMessage);
+                    }
                 }
                 roomTitle = session.Title;
             }
@@ -1482,6 +1513,7 @@ namespace RelayChat
             {
                 string prefix = session.IsPublic ? "[Public]" : $"[{roomTitle}]";
                 OnToastRequested?.Invoke($"{prefix} {sender}: {Truncate(wire.Text, 48)}", 3f);
+                OnHudNotificationRequested?.Invoke("RelayChat", session.IsPublic ? "Public Lounge" : roomTitle, $"{sender}: {Truncate(wire.Text, 64)}", 4f);
             }
 
             NotifyStateChanged();
