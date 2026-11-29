@@ -131,6 +131,7 @@ internal sealed class ExtNodeDto
     [JsonProperty("options", NullValueHandling = NullValueHandling.Ignore)] public List<string> Options { get; set; }
     [JsonProperty("selected_index", DefaultValueHandling = DefaultValueHandling.Ignore)] public int SelectedIndex { get; set; }
     [JsonProperty("hide_scrollbar", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool HideScrollbar { get; set; }
+    [JsonProperty("stick_to_bottom", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool StickToBottom { get; set; }
     [JsonProperty("max_len", DefaultValueHandling = DefaultValueHandling.Ignore)] public int MaxLen { get; set; }
     [JsonProperty("password", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Password { get; set; }
     [JsonProperty("searchable", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Searchable { get; set; }
@@ -193,8 +194,8 @@ public sealed class UiBuilder
     public void Grid(int columns, Action<UiBuilder> content, ExtStyle style = null)
         => AddContainer("grid", null, content, style, n => n.Columns = Math.Max(1, columns));
 
-    public void Scroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true)
-        => AddContainer("scroll", id, content, style, n => n.HideScrollbar = hideScrollbar);
+    public void Scroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true, bool stickToBottom = false)
+        => AddContainer("scroll", id, content, style, n => { n.HideScrollbar = hideScrollbar; n.StickToBottom = stickToBottom; });
 
     public void HScroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true)
         => AddContainer("hscroll", id, content, style, n => n.HideScrollbar = hideScrollbar);

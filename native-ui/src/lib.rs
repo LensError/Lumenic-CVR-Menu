@@ -1333,6 +1333,7 @@ pub unsafe extern "C" fn lumenic_cvr_push_extensions_json(
         let snapshot: crate::ext::ExtensionsSnapshot =
             serde_json::from_slice(bytes).map_err(|e| format!("extensions JSON parse error: {e}"))?;
         hnd.state.extensions = snapshot;
+        hnd.state.extensions_rev = hnd.state.extensions_rev.wrapping_add(1);
         hnd.mark_all_dirty();
         Ok(())
     }));

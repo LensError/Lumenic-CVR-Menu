@@ -421,7 +421,7 @@ LumenicApi.Sections.Inject("my.mod", LumenicSections.QmHomeActions, ExtSlotPosit
   - `Card(Action<UiBuilder> content, ExtStyle style = null, string tooltip = null)`
   - `ZStack(Action<UiBuilder> content, ExtStyle style = null)`
   - `Grid(int columns, Action<UiBuilder> content, ExtStyle style = null)`
-  - `Scroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true)`
+  - `Scroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true, bool stickToBottom = false)` (set `stickToBottom: true` for chat/log feeds that should auto-scroll to newest items while near the bottom)
   - `HScroll(string id, Action<UiBuilder> content, ExtStyle style = null, bool hideScrollbar = true)`
   - `Spacer(ExtStyle style = null)`
   - `Divider(string color = null, ExtStyle style = null)`
@@ -488,3 +488,36 @@ ui.Dropdown(
         FontSize = 11f
     });
 ```
+
+---
+
+## Common Pitfalls & Best Practices
+
+### 1. Transparent Canvas: Always Add Backing to Feeds, Lists, and Bars
+Extension pages in LumenicMenu (both Quick Menu `800x800` and Main Menu `1280x720`) render onto a **transparent canvas** so the 3D world shows through between cards. Layout containers (`Row`, `Col`, `Grid`, `Scroll`, `HScroll`) are also **transparent by default** (`Bg = null`).
+
+If you place `Scroll`, text labels, or input rows directly at the page root without a backing surface, they will float over bright or noisy worlds and become hard to read. Always wrap scrollable feeds, sidebars, and composer/input bars in `ui.Card(...)` (which respects the user's theme and Panel Opacity automatically):
+
+```csharp
+// Good: message feed / list backed by a Card surface
+ui.Card(panel =>
+{
+    panel.Scroll("my_feed", list =>
+    {
+        // items...
+    }, new ExtStyle { Grow = 1f, Gap = 5f });
+}, new ExtStyle { Grow = 1f, P = 8f });
+
+// Good: bottom input / composer bar backed by a Card
+ui.Card(bar =>
+{
+    bar.Row(r =>
+    {
+        r.TextInput("input", _draft, placeholder: "Type a message...", style: new ExtStyle { Grow = 1f });
+        r.Button("send", "Send", OnSend, icon: "send", variant: "accent");
+    }, new ExtStyle { Align = "center", Gap = 6f });
+}, new ExtStyle { Px = 8f, Py = 6f });
+```
+
+### 2. Avoid Duplicate Page Headers
+Registered tabs render a default header card (`Title` + `Subtitle`) at the top of the page. If your extension draws its own custom header/status card, set `HideHeader = true` in `ExtTabOptions` (or `ExtSubPageOptions`) so you do not get two stacked headers.

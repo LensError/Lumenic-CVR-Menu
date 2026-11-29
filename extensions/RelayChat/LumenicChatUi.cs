@@ -50,6 +50,7 @@ namespace RelayChat
                 Subtitle = "Ephemeral E2EE Chat",
                 Icon = "forum",
                 BadgeText = GetBadgeText,
+                HideHeader = true,
                 Priority = 20
             }, BuildQuickMenuPage);
 
@@ -60,6 +61,7 @@ namespace RelayChat
                 Subtitle = "Ephemeral E2EE Cross-Instance Chat",
                 Icon = "forum",
                 BadgeText = GetBadgeText,
+                HideHeader = true,
                 Priority = 20
             }, BuildMainMenuPage);
         }
@@ -203,9 +205,9 @@ namespace RelayChat
                         icon: icon,
                         variant: selected ? "accent" : "default",
                         active: selected,
-                        size: 11f);
+                        size: 10.5f);
                 }
-            }, new ExtStyle { Gap = 6f, H = 34f });
+            }, new ExtStyle { Gap = 5f, H = 28f });
 
             RoomSnapshot active = snap.Rooms.FirstOrDefault(r => r.RoomId == snap.ActiveRoomId) ?? snap.Rooms[0];
             BuildActiveRoomPanel(ui, snap, active, ExtSurface.QuickMenu);
@@ -269,8 +271,10 @@ namespace RelayChat
                     }, new ExtStyle { P = 10f, Gap = 8f });
 
                     // Sidebar scroll: Requests + Active Rooms + Online Users
-                    left.Scroll("mm_sidebar_scroll", list =>
+                    left.Card(sideCard =>
                     {
+                        sideCard.Scroll("mm_sidebar_scroll", list =>
+                        {
                         if (snap.IncomingRequests.Count > 0)
                         {
                             list.Text($"CHAT REQUESTS ({snap.IncomingRequests.Count})", size: 10f, weight: "bold", fg: "amber");
@@ -383,7 +387,8 @@ namespace RelayChat
                                 }, new ExtStyle { Align = "center", Gap = 6f, Px = 8f, Py = 5f, Bg = "card_inner", Radius = 6f });
                             }
                         }
-                    }, new ExtStyle { Grow = 1f, Gap = 6f });
+                        }, new ExtStyle { Grow = 1f, Gap = 6f });
+                    }, new ExtStyle { Grow = 1f, P = 8f });
                 }, new ExtStyle { W = 320f, Gap = 8f });
 
                 // Right Main Pane
@@ -576,66 +581,71 @@ namespace RelayChat
                 }, new ExtStyle { Align = "center", Gap = 6f });
             }, new ExtStyle { Px = 10f, Py = 6f });
 
-            // Message feed
-            ui.Scroll($"feed_{rid}", list =>
+            // Message feed (compact inline rows so 10+ messages fit in QM)
+            ui.Card(feedCard =>
             {
-                if (room.Messages.Count == 0)
+                feedCard.Scroll($"feed_{rid}", list =>
                 {
-                    list.Text("No messages yet. Everything here is temporary and disappears on exit.",
-                        size: 11f, fg: "dim", align: "center", wrap: true, style: new ExtStyle { Py = 20f });
-                }
-                else
-                {
-                    foreach (ChatMessageItem msg in room.Messages)
+                    if (room.Messages.Count == 0)
                     {
-                        if (msg.IsSystem)
-                        {
-                            list.Text($"[{msg.TimeLabel}] {msg.Text}", size: 10f, fg: "muted", wrap: true,
-                                style: new ExtStyle { Px = 6f, Py = 2f });
-                            continue;
-                        }
-
-                        list.Card(mc =>
-                        {
-                            mc.Row(hdr =>
-                            {
-                                hdr.Text(msg.Sender, size: 10.5f, weight: "bold", fg: msg.IsSelf ? "accent" : "primary");
-                                hdr.Spacer(new ExtStyle { Grow = 1f });
-                                hdr.Text(msg.TimeLabel, size: 9.5f, fg: "dim");
-                            }, new ExtStyle { Align = "center", Gap = 6f });
-                            mc.Text(msg.Text, size: 11.5f, fg: "primary", wrap: true);
-                        }, new ExtStyle
-                        {
-                            Px = 9f,
-                            Py = 6f,
-                            Gap = 3f,
-                            Bg = msg.IsSelf ? "accent_soft" : "card_inner",
-                            Radius = 7f
-                        });
+                        list.Text("No messages yet. Everything here is temporary and disappears on exit.",
+                            size: 10.5f, fg: "dim", align: "center", wrap: true, style: new ExtStyle { Py = 14f });
                     }
-                }
-            }, new ExtStyle { Grow = 1f, Gap = 5f });
+                    else
+                    {
+                        foreach (ChatMessageItem msg in room.Messages)
+                        {
+                            if (msg.IsSystem)
+                            {
+                                list.Text($"[{msg.TimeLabel}] {msg.Text}", size: 9.5f, fg: "muted", wrap: true,
+                                    style: new ExtStyle { Px = 5f, Py = 1f });
+                                continue;
+                            }
+
+                            list.Row(row =>
+                            {
+                                row.Text(msg.TimeLabel, size: 9f, fg: "dim");
+                                row.Text($"{msg.Sender}:", size: 10.5f, weight: "bold", fg: msg.IsSelf ? "accent" : "primary");
+                                row.Text(msg.Text, size: 11f, fg: "primary", wrap: true, style: new ExtStyle { Grow = 1f });
+                            }, new ExtStyle
+                            {
+                                Align = "start",
+                                Px = 6f,
+                                Py = 3f,
+                                Gap = 5f,
+                                Bg = msg.IsSelf ? "accent_soft" : "card_inner",
+                                Radius = 5f
+                            });
+                        }
+                    }
+                }, new ExtStyle { Grow = 1f, Gap = 2f }, stickToBottom: true);
+            }, new ExtStyle { Grow = 1f, P = 5f });
 
             // Composer bar (isolated per room so private drafts never leak into Public Lounge)
             string currentDraft = _composerByRoom.TryGetValue(rid, out string d) ? d : string.Empty;
-            ui.Row(r =>
+            ui.Card(bar =>
             {
-                r.TextInput($"composer_{rid}", currentDraft,
-                    placeholder: room.IsPublic ? "Message Public Lounge..." : "Send encrypted message...",
-                    onChange: s => _composerByRoom[rid] = s ?? string.Empty,
-                    onSubmit: s => SubmitComposer(rid, s),
-                    maxLen: 500,
-                    style: new ExtStyle { Grow = 1f });
+                bar.Row(r =>
+                {
+                    r.TextInput($"composer_{rid}", currentDraft,
+                        placeholder: room.IsPublic ? "Message Public Lounge..." : "Send encrypted message...",
+                        onChange: s => _composerByRoom[rid] = s ?? string.Empty,
+                        onSubmit: s => SubmitComposer(rid, s),
+                        maxLen: 500,
+                        style: new ExtStyle { Grow = 1f });
 
-                r.Button($"send_{rid}", "Send", () => SubmitComposer(rid, _composerByRoom.TryGetValue(rid, out string cur) ? cur : string.Empty),
-                    icon: "send", variant: "accent");
-            }, new ExtStyle { Align = "center", Gap = 6f });
+                    r.Button($"send_{rid}", "Send", () => SubmitComposer(rid, _composerByRoom.TryGetValue(rid, out string cur) ? cur : string.Empty),
+                        icon: "send", variant: "accent");
+                }, new ExtStyle { Align = "center", Gap = 6f });
+            }, new ExtStyle { Px = 6f, Py = 5f });
         }
 
         private void BuildPeopleAndRequestsView(UiBuilder ui, ChatServiceSnapshot snap, ExtSurface surface)
         {
-            ui.Scroll("qm_people_scroll", list =>
+            ui.Card(panel =>
             {
+                panel.Scroll("qm_people_scroll", list =>
+                {
                 // Incoming Requests
                 if (snap.IncomingRequests.Count > 0)
                 {
@@ -741,7 +751,8 @@ namespace RelayChat
                         r.IconButton("join_paste_btn", "content_paste", () => PasteAndJoinCode(), tooltip: "Paste from Clipboard");
                     }, new ExtStyle { Align = "center", Gap = 6f });
                 }, new ExtStyle { P = 10f, Gap = 8f });
-            }, new ExtStyle { Grow = 1f, Gap = 6f });
+                }, new ExtStyle { Grow = 1f, Gap = 6f });
+            }, new ExtStyle { Grow = 1f, P = 10f });
         }
 
         private void BuildSettingsView(UiBuilder ui, ExtSurface surface)

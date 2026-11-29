@@ -608,10 +608,10 @@ internal sealed class ExtensionHost
     /// Called on Unity's main thread from LumenicMenuMod.OnLateUpdate to drain pending
     /// texture/font uploads and push extension JSON only when dirty.
     /// </summary>
-    public void Tick(NativeBridge bridge, ImageLoaderService images, bool mainVisible, bool quickVisible)
+    public bool Tick(NativeBridge bridge, ImageLoaderService images, bool mainVisible, bool quickVisible)
     {
         if (bridge == null || !bridge.IsHealthy)
-            return;
+            return false;
 
         while (_pendingToasts.TryDequeue(out var toast))
         {
@@ -662,7 +662,7 @@ internal sealed class ExtensionHost
         }
 
         if (!_dirty)
-            return;
+            return false;
 
         _dirty = false;
         string json = BuildSnapshotJson(mainVisible, quickVisible);
@@ -671,12 +671,14 @@ internal sealed class ExtensionHost
             if (bridge.PushExtensionsJson(json))
             {
                 _lastPushedJson = json;
+                return true;
             }
             else
             {
                 MelonLogger.Error($"[LumenicApi] PushExtensionsJson failed: {bridge.GetLastError()}");
             }
         }
+        return false;
     }
 
     public void DispatchEvent(string extId, string targetId, string nodeId, string kind, string strVal, float floatVal, bool boolVal)

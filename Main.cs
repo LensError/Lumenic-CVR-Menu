@@ -67,6 +67,10 @@ public sealed class LumenicMenuMod : MelonMod
     private bool _loggedTelemetryError;
     private string _pendingVanillaPage;
     private int _pendingVanillaPageFrames;
+    private float _backspaceHoldSecs;
+    private float _backspaceRepeatAccum;
+    private float _deleteHoldSecs;
+    private float _deleteRepeatAccum;
 
     internal uint NavSeq { get; private set; }
     internal uint MmOpenSeq { get; private set; }
@@ -212,7 +216,11 @@ public sealed class LumenicMenuMod : MelonMod
             Api.LumenicApi.NotifyQuickMenuToggled(quickShownNow);
         }
 
-        Api.LumenicApi.Host.Tick(_bridge, _images, mainShownNow, quickShownNow);
+        if (Api.LumenicApi.Host.Tick(_bridge, _images, mainShownNow, quickShownNow))
+        {
+            if (mainShownNow) _mainSurface?.RequestForceRedraw();
+            if (quickShownNow) _quickSurface?.RequestForceRedraw();
+        }
 
         // Push zero-JSON lightweight telemetry at 1 Hz (never dirties Main Menu except on minute tick or Info modal).
         if (anyVisible && (Time.unscaledTime - _lastTelemetryPollTime) >= 1.0f)
@@ -247,7 +255,12 @@ public sealed class LumenicMenuMod : MelonMod
         if (anyVisible)
         {
             EnsureUiRayActive(onOpen: false);
+            TickHeldEditKeyRepeats(mainShownNow, quickShownNow, dt);
             PushStateIfNeeded();
+        }
+        else
+        {
+            ResetHeldEditKeyRepeats();
         }
 
         // Main Menu surface
@@ -485,6 +498,87 @@ public sealed class LumenicMenuMod : MelonMod
         {
             surf.HasDiscreteInput = true;
             _bridge.KeyDown(surfaceId, lumenicKey, modFlags);
+            // Reset hold-repeat timers on fresh OS keydown so single taps never double-fire.
+            if (vkCode == 0x08) { _backspaceHoldSecs = 0f; _backspaceRepeatAccum = 0f; }
+            else if (vkCode == 0x2E) { _deleteHoldSecs = 0f; _deleteRepeatAccum = 0f; }
+        }
+    }
+
+    private void ResetHeldEditKeyRepeats()
+    {
+        _backspaceHoldSecs = 0f;
+        _backspaceRepeatAccum = 0f;
+        _deleteHoldSecs = 0f;
+        _deleteRepeatAccum = 0f;
+    }
+
+    private void TickHeldEditKeyRepeats(bool mainShown, bool quickShown, float dt)
+    {
+        if (KeyboardManager.Instance != null && KeyboardManager.Instance.IsViewShown)
+        {
+            ResetHeldEditKeyRepeats();
+            return;
+        }
+
+        MenuSurfaceHost focusedSurf = null;
+        uint focusedId = 0;
+        if (quickShown && _quickSurface != null && _quickSurface.IsTextFocused)
+        {
+            focusedSurf = _quickSurface;
+            focusedId = NativeBridge.SurfaceQuick;
+        }
+        else if (mainShown && _mainSurface != null && _mainSurface.IsTextFocused)
+        {
+            focusedSurf = _mainSurface;
+            focusedId = NativeBridge.SurfaceMain;
+        }
+
+        if (focusedSurf == null || _bridge == null || !_bridge.IsHealthy)
+        {
+            ResetHeldEditKeyRepeats();
+            return;
+        }
+
+        uint mods = 0u;
+        if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) mods |= VkKeyMapper.ModShift;
+        if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) mods |= VkKeyMapper.ModCtrl;
+        if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)) mods |= VkKeyMapper.ModAlt;
+
+        TickSingleEditKeyRepeat(KeyCode.Backspace, 5u, mods, focusedSurf, focusedId, dt, ref _backspaceHoldSecs, ref _backspaceRepeatAccum);
+        TickSingleEditKeyRepeat(KeyCode.Delete, 6u, mods, focusedSurf, focusedId, dt, ref _deleteHoldSecs, ref _deleteRepeatAccum);
+    }
+
+    private void TickSingleEditKeyRepeat(
+        KeyCode key,
+        uint lumenicKey,
+        uint mods,
+        MenuSurfaceHost surf,
+        uint surfaceId,
+        float dt,
+        ref float holdSecs,
+        ref float accum)
+    {
+        const float initialDelay = 0.28f;
+        if (!Input.GetKey(key))
+        {
+            holdSecs = 0f;
+            accum = 0f;
+            return;
+        }
+
+        holdSecs += dt;
+        if (holdSecs < initialDelay)
+            return;
+
+        float interval = holdSecs >= 1.0f ? 0.018f : 0.032f;
+        accum += dt;
+        int fired = 0;
+        while (accum >= interval && fired < 4)
+        {
+            accum -= interval;
+            surf.HasDiscreteInput = true;
+            _bridge.KeyDown(surfaceId, lumenicKey, mods);
+            fired++;
         }
     }
 

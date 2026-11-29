@@ -265,6 +265,7 @@ pub struct ExtNode {
     pub options: Vec<String>,
     pub selected_index: usize,
     pub hide_scrollbar: bool,
+    pub stick_to_bottom: bool,
     pub max_len: usize,
     pub password: bool,
     pub searchable: bool,

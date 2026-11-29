@@ -274,6 +274,8 @@ pub struct ExtTextInputSlot {
     pub last_host: String,
     pub last_sent: String,
     pub was_focused: bool,
+    pub last_ext_rev: u64,
+    pub awaiting_submit_sync: bool,
 }
 
 impl ExtTextInputSlot {
@@ -283,6 +285,8 @@ impl ExtTextInputSlot {
             last_host: initial.to_owned(),
             last_sent: initial.to_owned(),
             was_focused: false,
+            last_ext_rev: 0,
+            awaiting_submit_sync: false,
         }
     }
 }
@@ -292,11 +296,13 @@ impl ExtTextInputSlot {
 pub struct AppState {
     pub host: HostStateSnapshot,
     pub extensions: crate::ext::ExtensionsSnapshot,
+    pub extensions_rev: u64,
     pub main_menu: MainMenuState,
     pub quick: QuickMenuState,
     pub main_textures: SurfaceTextureCache,
     pub quick_textures: SurfaceTextureCache,
     pub ext_sliders: HashMap<String, (f32, f32, f32)>,
     pub ext_text_inputs: HashMap<String, ExtTextInputSlot>,
+    pub ext_scroll_counts: HashMap<String, usize>,
 }
 

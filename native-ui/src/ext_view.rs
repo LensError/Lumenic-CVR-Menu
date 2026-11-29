@@ -625,6 +625,17 @@ pub fn render_ext_node(
         }
 
         "scroll" => {
+            let child_count = node.children.len();
+            let should_stick = if node.stick_to_bottom {
+                let prev = state.ext_scroll_counts.insert(widget_id.clone(), child_count);
+                let cur_y = ui.scroll_offset(&widget_id);
+                let max_y = ui.scroll_max_y(&widget_id).max(0.0);
+                let near_bottom = max_y <= 1.0 || (max_y - cur_y) <= 48.0;
+                prev.is_none() || (prev != Some(child_count) && near_bottom)
+            } else {
+                false
+            };
+
             let mut sb = ui.scroll(&widget_id, |ui| {
                 for (i, ch) in node.children.iter().enumerate() {
                     render_ext_node(
@@ -644,6 +655,9 @@ pub fn render_ext_node(
                 sb = sb.no_scrollbar();
             }
             let _ = apply_style(sb, &node.style, accent);
+            if should_stick {
+                ui.scroll_to_bottom(&widget_id);
+            }
         }
 
         "hscroll" => {
@@ -1113,15 +1127,29 @@ pub fn render_ext_node(
         }
 
         "input" => {
+            let ext_rev = state.extensions_rev;
             let slot = state
                 .ext_text_inputs
                 .entry(widget_id.clone())
-                .or_insert_with(|| crate::state::ExtTextInputSlot::new(&node.text));
-            if slot.last_host != node.text {
+                .or_insert_with(|| {
+                    let mut s = crate::state::ExtTextInputSlot::new(&node.text);
+                    s.last_ext_rev = ext_rev;
+                    s
+                });
+            let host_text_changed = slot.last_host != node.text;
+            let ext_rev_changed = slot.last_ext_rev != ext_rev;
+            if host_text_changed || ext_rev_changed {
                 slot.last_host = node.text.clone();
-                if (!slot.was_focused || node.text.is_empty()) && slot.edit.text() != node.text {
+                slot.last_ext_rev = ext_rev;
+                let should_sync = !slot.was_focused
+                    || slot.awaiting_submit_sync
+                    || (host_text_changed && node.text.is_empty());
+                if should_sync && slot.edit.text() != node.text {
                     slot.edit.set_text(&node.text);
                     slot.last_sent = node.text.clone();
+                }
+                if ext_rev_changed {
+                    slot.awaiting_submit_sync = false;
                 }
             }
 
@@ -1157,6 +1185,7 @@ pub fn render_ext_node(
 
             if !node.disabled && submitted {
                 slot.last_sent = current_text.clone();
+                slot.awaiting_submit_sync = true;
                 push_ext_event(
                     actions,
                     ext_id,
