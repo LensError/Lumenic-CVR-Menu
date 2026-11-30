@@ -284,6 +284,11 @@ internal static class SettingsBridge
             .Replace("</b>", "")
             .Replace("<i>", "")
             .Replace("</i>", "")
+            .Replace("&nbsp;", " ")
+            .Replace("&nbsp", " ")
+            .Replace("&#160;", " ")
+            .Replace("&#xA0;", " ")
+            .Replace("&#xa0;", " ")
             .Replace("&#10;", "\n")
             .Replace("&#13;", "")
             .Replace("&quot;", "\"")
@@ -686,13 +691,17 @@ internal static class SettingsBridge
         if (HiddenExactKeys.Contains(key))
             return true;
 
-        if (key.EndsWith("-Last", StringComparison.Ordinal)
+        if (key.EndsWith("LastCustom", StringComparison.Ordinal)
+            || key.EndsWith("-Last", StringComparison.Ordinal)
             || key.EndsWith("Last", StringComparison.Ordinal)
             || key.EndsWith("Vr", StringComparison.Ordinal)
             || key.EndsWith("Desktop", StringComparison.Ordinal))
             return true;
 
         return key.StartsWith("Version", StringComparison.Ordinal)
+            || key == "GraphicsFancyTransition"
+            || key == "GraphicsMenuFramerateTarget"
+            || key == "PortalVersion"
             || key.StartsWith("SelfModeration", StringComparison.Ordinal)
             || key.StartsWith("InstanceCreationInitialSetting", StringComparison.Ordinal)
             || key.StartsWith("HomeInstanceCreationSetting", StringComparison.Ordinal)

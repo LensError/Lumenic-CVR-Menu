@@ -357,6 +357,23 @@ pub struct UserGroupItem {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
+pub struct UserContentItem {
+    pub id: String,
+    pub name: String,
+    pub image_key: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct UserContentBucket {
+    pub loading: bool,
+    pub loaded: bool,
+    pub error: String,
+    pub items: Vec<UserContentItem>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
 pub struct UserDetailSnapshot {
     pub id: String,
     pub name: String,
@@ -399,6 +416,9 @@ pub struct UserDetailSnapshot {
     pub badges: Vec<UserBadgeItem>,
     pub groups: Vec<UserGroupItem>,
     pub instance_members: Vec<InstanceMemberItem>,
+    pub content_avatars: UserContentBucket,
+    pub content_worlds: UserContentBucket,
+    pub content_props: UserContentBucket,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

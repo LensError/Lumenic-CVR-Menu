@@ -2359,6 +2359,60 @@ mod tests {
                 );
             }
 
+            {
+                let hnd = &mut *handle;
+                hnd.state.host.social.user_detail = Some(state::UserDetailSnapshot {
+                    id: String::from("user-content-audit"),
+                    name: String::from("Long Profile Name"),
+                    content_avatars: state::UserContentBucket {
+                        loaded: true,
+                        items: (0..6)
+                            .map(|i| state::UserContentItem {
+                                id: format!("avatar-{i}"),
+                                name: format!("Public Avatar {i}"),
+                                image_key: String::new(),
+                            })
+                            .collect(),
+                        ..Default::default()
+                    },
+                    content_worlds: state::UserContentBucket {
+                        loaded: true,
+                        items: (0..6)
+                            .map(|i| state::UserContentItem {
+                                id: format!("world-{i}"),
+                                name: format!("Public World {i}"),
+                                image_key: String::new(),
+                            })
+                            .collect(),
+                        ..Default::default()
+                    },
+                    content_props: state::UserContentBucket {
+                        loaded: true,
+                        items: (0..6)
+                            .map(|i| state::UserContentItem {
+                                id: format!("prop-{i}"),
+                                name: format!("Public Prop {i}"),
+                                image_key: String::new(),
+                            })
+                            .collect(),
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                });
+                hnd.state.main_menu.active_tab = String::from("friends");
+                hnd.state.main_menu.user_detail_tab = 3;
+            }
+            for filter in 0..3 {
+                (&mut *handle).state.main_menu.user_content_tab = filter;
+                let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+                let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+                check_surface(
+                    &format!("MM[user-content-{filter}]"),
+                    (&*handle).host.surface((&*handle).main_surface).unwrap(),
+                    1280.0,
+                );
+            }
+
             lumenic_cvr_destroy(handle);
         }
     }

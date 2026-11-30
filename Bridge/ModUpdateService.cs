@@ -26,12 +26,11 @@ internal sealed class ModUpdateService
 {
     public const string BundledChangelog =
         "What's New in LumenicMenu v" + LumenicMenuMod.ModVersion + ":\n\n" +
-        "- Advanced Avatar Settings Refresh: preset saving and management are easier to use, with larger controls and proper dropdown menus when an avatar has many options.\n" +
-        "- Global Avatar Height: ChilloutVR's saved height setting is now enabled automatically, so your selected height carries across avatar loads when the world allows it.\n" +
-        "- VR Menu Comfort: adjust Main Menu and Quick Menu size and distance, with the VR Keyboard following the active menu.\n" +
-        "- Friend Privacy at a Glance: online friends now show badges such as Public, Friends+, Group, and Invite Only.\n" +
-        "- Quick Menu Polish: opening or closing the Quick Menu with Tab no longer briefly highlights the welcome card.\n" +
-        "- General Fixes: improved extension toggle alignment, mod alert cleanup, friend details, and loading-state reset behavior.";
+        "- Profile Content: browse a user's public avatars, worlds, and props directly from their profile.\n" +
+        "- Create & Drop Portal: create a new instance and place a portal without having to join it first.\n" +
+        "- Better Friends Cards: instance details now have their own clickable card, with larger Join, Invite, and Request Invite buttons.\n" +
+        "- Clearer Instance Actions: Join and Portal buttons are easier to read and use across instance cards.\n" +
+        "- Settings Cleanup: internal cached settings are hidden, and setting names that previously showed broken spacing text are corrected.";
 
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/LensError/Lumenic-CVR-Menu/releases/latest";
     private const string DefaultReleasePageUrl = "https://github.com/LensError/Lumenic-CVR-Menu/releases/latest";

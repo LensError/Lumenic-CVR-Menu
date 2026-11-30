@@ -2206,8 +2206,8 @@ fn render_qm_world_instance_modal(
                                 .wrap();
                         }
 
+                        let busy = state.host.content.creating_instance;
                         ui.row(|ui| {
-                            let busy = state.host.content.creating_instance;
                             if ui
                                 .btn_with("qm_wm_create", |ui| {
                                     ui.txt(if busy {
@@ -2241,9 +2241,50 @@ fn render_qm_world_instance_modal(
                                     } else {
                                         String::new()
                                     },
+                                    drop_portal: false,
                                 });
                             }
 
+                            if ui
+                                .btn_with("qm_wm_portal", |ui| {
+                                    ui.txt(if busy {
+                                        "Creating Instance..."
+                                    } else {
+                                        "Create & Drop Portal"
+                                    })
+                                    .sz(crate::theme::fs(11.0))
+                                    .bold()
+                                    .align(TextAlign::Center)
+                                    .fg(TEXT_PRIMARY)
+                                    .grow(1.0);
+                                })
+                                .grow(1.0)
+                                .py(9.0)
+                                .bg(tint_alpha(accent, 48))
+                                .hover_bg(tint_alpha(accent, 82))
+                                .bd(1.5, tint_alpha(accent, 195))
+                                .bevel_rounded(6.5, 1.3)
+                                .opacity(if busy { 0.6 } else { 1.0 })
+                                .clicked()
+                                && !busy
+                            {
+                                push_click(actions);
+                                actions.push(UiAction::ContentCreateInstance {
+                                    world_id: String::from(world_id),
+                                    privacy: state.quick.qm_world_privacy.clone(),
+                                    region: state.quick.qm_world_region.clone(),
+                                    group_id: if is_group_privacy {
+                                        state.quick.qm_world_group_id.clone()
+                                    } else {
+                                        String::new()
+                                    },
+                                    drop_portal: true,
+                                });
+                            }
+                        })
+                        .gap(8.0);
+
+                        ui.row(|ui| {
                             if ui
                                 .btn_with("qm_wm_details", |ui| {
                                     ui.txt("World Details")

@@ -79,7 +79,8 @@ pub struct MainMenuState {
     pub create_inst_group_id: String,
     pub friends_filter: usize, // 0 = Online, 1 = All, 2 = Offline
     pub friends_search_input: TextEditState,
-    pub user_detail_tab: usize, // 0 = Overview, 1 = Badges, 2 = Groups
+    pub user_detail_tab: usize, // 0 = Overview, 1 = Badges, 2 = Groups, 3 = Content
+    pub user_content_tab: usize, // 0 = Avatars, 1 = Worlds, 2 = Props
     pub user_note_user_id: String,
     pub user_note_input: TextEditState,
     pub profile_edit_user_id: String,
@@ -151,6 +152,7 @@ impl Default for MainMenuState {
             friends_filter: 0,
             friends_search_input: TextEditState::new(),
             user_detail_tab: 0,
+            user_content_tab: 0,
             user_note_user_id: String::new(),
             user_note_input: TextEditState::new(),
             profile_edit_user_id: String::new(),

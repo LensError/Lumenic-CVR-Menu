@@ -76,6 +76,21 @@ internal sealed class SocialService
         public string ImageUrl = string.Empty;
     }
 
+    private sealed class UserContentItemDto
+    {
+        public string Id = string.Empty;
+        public string Name = string.Empty;
+        public string ImageUrl = string.Empty;
+    }
+
+    private sealed class UserContentBucketDto
+    {
+        public bool Loading;
+        public bool Loaded;
+        public string Error = string.Empty;
+        public List<UserContentItemDto> Items = new List<UserContentItemDto>();
+    }
+
     private sealed class UserDetailDto
     {
         public string Id = string.Empty;
@@ -114,6 +129,9 @@ internal sealed class SocialService
         public List<UserBadgeDto> Badges = new List<UserBadgeDto>();
         public List<UserGroupDto> Groups = new List<UserGroupDto>();
         public List<UserInstanceMemberDto> InstanceMembers = new List<UserInstanceMemberDto>();
+        public UserContentBucketDto ContentAvatars = new UserContentBucketDto();
+        public UserContentBucketDto ContentWorlds = new UserContentBucketDto();
+        public UserContentBucketDto ContentProps = new UserContentBucketDto();
     }
 
     private sealed class GroupMemberDto
@@ -387,6 +405,39 @@ internal sealed class SocialService
         Task.Run(() => FetchUserDetailAsync(userId, isLocal, seq));
     }
 
+    public void LoadUserContent(string userId, string kind)
+    {
+        if (!AuthManager.IsAuthenticated
+            || string.IsNullOrWhiteSpace(userId)
+            || string.IsNullOrWhiteSpace(kind))
+            return;
+
+        string safeKind = kind.Trim().ToLowerInvariant();
+        if (safeKind != "avatars" && safeKind != "worlds" && safeKind != "props")
+            return;
+
+        int detailSeq;
+        lock (_lock)
+        {
+            if (_userDetail == null
+                || _userDetail.Loading
+                || !string.Equals(_userDetail.Id, userId, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            UserContentBucketDto bucket = GetUserContentBucket(_userDetail, safeKind);
+            if (bucket == null || bucket.Loading || bucket.Loaded)
+                return;
+
+            bucket.Loading = true;
+            bucket.Error = string.Empty;
+            detailSeq = _userDetailSeq;
+            _qmDirty = true;
+        }
+        _onDirty?.Invoke();
+
+        Task.Run(() => FetchUserContentAsync(userId, safeKind, detailSeq));
+    }
+
     public void CloseUserDetail()
     {
         lock (_lock)
@@ -397,6 +448,52 @@ internal sealed class SocialService
             _groupDetail = null;
         }
         _onDirty?.Invoke();
+    }
+
+    private static UserContentBucketDto GetUserContentBucket(UserDetailDto detail, string kind)
+    {
+        return kind switch
+        {
+            "avatars" => detail.ContentAvatars,
+            "worlds" => detail.ContentWorlds,
+            "props" => detail.ContentProps,
+            _ => null
+        };
+    }
+
+    private static UserContentBucketDto CopyUserContentBucket(UserContentBucketDto source)
+    {
+        if (source == null)
+            return new UserContentBucketDto();
+
+        return new UserContentBucketDto
+        {
+            Loading = source.Loading,
+            Loaded = source.Loaded,
+            Error = source.Error,
+            Items = source.Items.Select(item => new UserContentItemDto
+            {
+                Id = item.Id,
+                Name = item.Name,
+                ImageUrl = item.ImageUrl
+            }).ToList()
+        };
+    }
+
+    private static object BuildUserContentSnapshot(UserContentBucketDto bucket, ImageLoaderService images)
+    {
+        return new
+        {
+            loading = bucket.Loading,
+            loaded = bucket.Loaded,
+            error = bucket.Error,
+            items = bucket.Items.Select(item => (object)new
+            {
+                id = item.Id,
+                name = item.Name,
+                image_key = images != null ? images.RequestThumbnail(NativeBridge.SurfaceMain, item.ImageUrl) : string.Empty
+            }).ToList()
+        };
     }
 
     public void LoadGroupDetail(string groupId)
@@ -1749,6 +1846,9 @@ internal sealed class SocialService
         List<UserBadgeDto> detailBadges = null;
         List<UserGroupDto> detailGroups = null;
         List<UserInstanceMemberDto> detailInstanceMembers = null;
+        UserContentBucketDto detailContentAvatars = null;
+        UserContentBucketDto detailContentWorlds = null;
+        UserContentBucketDto detailContentProps = null;
         lock (_lock)
         {
             detailCopy = _userDetail;
@@ -1757,6 +1857,9 @@ internal sealed class SocialService
                 detailBadges = new List<UserBadgeDto>(detailCopy.Badges);
                 detailGroups = new List<UserGroupDto>(detailCopy.Groups);
                 detailInstanceMembers = new List<UserInstanceMemberDto>(detailCopy.InstanceMembers);
+                detailContentAvatars = CopyUserContentBucket(detailCopy.ContentAvatars);
+                detailContentWorlds = CopyUserContentBucket(detailCopy.ContentWorlds);
+                detailContentProps = CopyUserContentBucket(detailCopy.ContentProps);
             }
         }
 
@@ -1849,7 +1952,10 @@ internal sealed class SocialService
                     member_count = g.MemberCount,
                     is_owner = g.IsOwner,
                     is_featured = g.IsFeatured
-                }).ToList()
+                }).ToList(),
+                content_avatars = BuildUserContentSnapshot(detailContentAvatars, images),
+                content_worlds = BuildUserContentSnapshot(detailContentWorlds, images),
+                content_props = BuildUserContentSnapshot(detailContentProps, images)
             };
 
         GroupDetailDto groupCopy;
@@ -2179,6 +2285,72 @@ internal sealed class SocialService
         }
     }
 
+    private async Task FetchUserContentAsync(string userId, string kind, int detailSeq)
+    {
+        var items = new List<UserContentItemDto>();
+        string error = string.Empty;
+        try
+        {
+            ApiConnection.ApiOperation operation = kind switch
+            {
+                "avatars" => ApiConnection.ApiOperation.UserDetailPublicAvatars,
+                "worlds" => ApiConnection.ApiOperation.UserDetailPublicWorlds,
+                _ => ApiConnection.ApiOperation.UserDetailPublicProps
+            };
+            BaseResponse<IEnumerable<UgcResponse>> response =
+                await ApiConnection.MakeRequest<IEnumerable<UgcResponse>>(
+                    operation,
+                    new { userID = userId });
+
+            if (response?.Data != null)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (UgcResponse item in response.Data)
+                {
+                    if (item == null
+                        || string.IsNullOrWhiteSpace(item.Id)
+                        || !seen.Add(item.Id))
+                        continue;
+
+                    items.Add(new UserContentItemDto
+                    {
+                        Id = item.Id,
+                        Name = string.IsNullOrWhiteSpace(item.Name) ? "Untitled" : item.Name,
+                        ImageUrl = item.ImageUrl ?? string.Empty
+                    });
+                }
+            }
+            else
+            {
+                error = response?.Message ?? $"Failed to load public {kind}.";
+            }
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            MelonLogger.Warning($"[LumenicMenu] LoadUserContent({userId}, {kind}) failed: {ex.Message}");
+        }
+
+        lock (_lock)
+        {
+            if (_userDetailSeq != detailSeq
+                || _userDetail == null
+                || !string.Equals(_userDetail.Id, userId, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            UserContentBucketDto bucket = GetUserContentBucket(_userDetail, kind);
+            if (bucket == null)
+                return;
+
+            bucket.Loading = false;
+            bucket.Loaded = string.IsNullOrEmpty(error);
+            bucket.Error = error;
+            bucket.Items = items;
+            _qmDirty = true;
+        }
+        _onDirty?.Invoke();
+    }
+
     private async Task FetchUserDetailAsync(string userId, bool isLocal, int seq)
     {
         try
@@ -2379,6 +2551,13 @@ internal sealed class SocialService
                 }
                 if (_userDetailSeq == seq)
                 {
+                    if (_userDetail != null
+                        && string.Equals(_userDetail.Id, userId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        next.ContentAvatars = _userDetail.ContentAvatars;
+                        next.ContentWorlds = _userDetail.ContentWorlds;
+                        next.ContentProps = _userDetail.ContentProps;
+                    }
                     _userDetail = next;
                 }
             }

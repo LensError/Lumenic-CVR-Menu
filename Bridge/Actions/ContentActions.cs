@@ -48,7 +48,8 @@ internal static class ContentActions
             obj.Value<string>("world_id") ?? string.Empty,
             obj.Value<string>("privacy") ?? "Friends",
             obj.Value<string>("region") ?? "Eu",
-            obj.Value<string>("group_id") ?? string.Empty);
+            obj.Value<string>("group_id") ?? string.Empty,
+            obj.Value<bool?>("drop_portal") ?? false);
 
         map["ContentResolveGroupModPrompt"] = (obj, mod) => mod.Content?.ResolveGroupModPrompt(
             obj.Value<bool?>("accept") ?? false,

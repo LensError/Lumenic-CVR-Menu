@@ -1326,7 +1326,10 @@ pub(super) fn render_detail_view(
                                         state.main_menu.create_inst_region = String::from(val);
                                     }
                                 }
+                            })
+                            .gap(5.0);
 
+                            ui.row(|ui| {
                                 let creating = state.host.content.creating_instance;
                                 let missing_group = is_group_privacy
                                     && state.main_menu.create_inst_group_id.is_empty();
@@ -1379,6 +1382,59 @@ pub(super) fn render_detail_view(
                                         } else {
                                             String::new()
                                         },
+                                        drop_portal: false,
+                                    });
+                                }
+
+                                if ui
+                                    .btn_with("mm_ci_portal", |ui| {
+                                        ui.txt(if creating {
+                                            "Creating..."
+                                        } else {
+                                            "Create & Drop Portal"
+                                        })
+                                        .sz(crate::theme::fs(11.0))
+                                        .bold()
+                                        .align(TextAlign::Center)
+                                        .fg(TEXT_PRIMARY)
+                                        .grow(1.0);
+                                    })
+                                    .grow(1.0)
+                                    .py(6.0)
+                                    .bg(if creating {
+                                        tint_alpha(AMBER, 45)
+                                    } else {
+                                        tint_alpha(accent, 48)
+                                    })
+                                    .hover_bg(if disabled {
+                                        tint_alpha(AMBER, 45)
+                                    } else {
+                                        tint_alpha(accent, 82)
+                                    })
+                                    .bd(
+                                        1.5,
+                                        if creating {
+                                            tint_alpha(AMBER, 180)
+                                        } else {
+                                            tint_alpha(accent, 195)
+                                        },
+                                    )
+                                    .bevel_rounded(6.0, 1.3)
+                                    .opacity(if disabled { 0.55 } else { 1.0 })
+                                    .clicked()
+                                    && !disabled
+                                {
+                                    push_click(actions);
+                                    actions.push(UiAction::ContentCreateInstance {
+                                        world_id: detail.id.clone(),
+                                        privacy: state.main_menu.create_inst_privacy.clone(),
+                                        region: state.main_menu.create_inst_region.clone(),
+                                        group_id: if is_group_privacy {
+                                            state.main_menu.create_inst_group_id.clone()
+                                        } else {
+                                            String::new()
+                                        },
+                                        drop_portal: true,
                                     });
                                 }
                             })
@@ -1417,7 +1473,7 @@ pub(super) fn render_detail_view(
                             } else {
                                 ui.scroll("mm_det_inst_scroll", |ui| {
                                     for inst in &detail.instances {
-                                        ui.row(|ui| {
+                                        ui.col(|ui| {
                                             // Main clickable card body -> opens Instance Details
                                             if ui
                                                 .btn_with(&format!("mm_det_inst_card_{}", inst.id), |ui| {
@@ -1470,22 +1526,22 @@ pub(super) fn render_detail_view(
                                                 });
                                             }
 
-                                            ui.col(|ui| {
+                                            ui.row(|ui| {
                                                 if ui
                                                     .btn_with(&format!("mm_det_join_{}", inst.id), |ui| {
                                                         ui.txt("Join")
-                                                            .sz(crate::theme::fs(11.0))
+                                                            .sz(crate::theme::fs(11.5))
                                                             .bold()
                                                             .align(TextAlign::Center)
                                                             .fg(TEXT_PRIMARY)
                                                             .grow(1.0);
                                                     })
-                                                    .w(68.0)
-                                                    .py(5.5)
-                                                    .bg(tint_alpha(accent, 52))
-                                                    .hover_bg(tint_alpha(accent, 85))
-                                                    .bd(1.0, tint_alpha(accent, 195))
-                                                    .bevel_rounded(6.0, 1.3)
+                                                    .grow(2.0)
+                                                    .py(7.5)
+                                                    .bg(tint_alpha(EMERALD, 52))
+                                                    .hover_bg(tint_alpha(EMERALD, 85))
+                                                    .bd(1.5, tint_alpha(EMERALD, 195))
+                                                    .bevel_rounded(6.5, 1.3)
                                                     .clicked()
                                                 {
                                                     push_click(actions);
@@ -1497,18 +1553,18 @@ pub(super) fn render_detail_view(
                                                 if ui
                                                     .btn_with(&format!("mm_det_portal_{}", inst.id), |ui| {
                                                         ui.txt("Portal")
-                                                            .sz(crate::theme::fs(10.5))
+                                                            .sz(crate::theme::fs(11.0))
                                                             .semibold()
                                                             .align(TextAlign::Center)
                                                             .fg(TEXT_PRIMARY)
                                                             .grow(1.0);
                                                     })
-                                                    .w(68.0)
-                                                    .py(5.0)
+                                                    .grow(1.0)
+                                                    .py(7.5)
                                                     .bg(tile_idle_bg())
                                                     .hover_bg(tile_idle_hover())
-                                                    .bd(1.0, border_subtle())
-                                                    .bevel_rounded(6.0, 1.3)
+                                                    .bd(1.5, border_subtle())
+                                                    .bevel_rounded(6.5, 1.3)
                                                     .clicked()
                                                 {
                                                     push_click(actions);
@@ -1517,12 +1573,13 @@ pub(super) fn render_detail_view(
                                                     });
                                                 }
                                             })
-                                            .gap(5.0);
+                                            .w_frac(1.0)
+                                            .px(5.0)
+                                            .pb(5.0)
+                                            .gap(7.0);
                                         })
-                                        .align_center()
                                         .p(4.0)
-                                        .pr(8.0)
-                                        .gap(6.0)
+                                        .gap(1.0)
                                         .bg(card_inner_bg())
                                         .bd(1.0, border_subtle())
                                         .bevel_rounded(7.0, 1.3);
@@ -1659,7 +1716,7 @@ fn instance_privacy_color(privacy: &str, accent: Color) -> Color {
     }
 }
 
-pub(super) fn render_instance_detail_view(
+pub(crate) fn render_instance_detail_view(
     ui: &mut UiContext,
     state: &mut AppState,
     inst: &InstanceDetailSnapshot,

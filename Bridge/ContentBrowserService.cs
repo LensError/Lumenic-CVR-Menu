@@ -192,7 +192,8 @@ internal sealed class ContentBrowserService
     private List<CardDto> _discoverWorlds = new List<CardDto>();
     private List<CardDto> _discoverAvatars = new List<CardDto>();
     private List<CardDto> _discoverProps = new List<CardDto>();
-    private string _pendingJoinInstanceId;
+    private string _pendingCreatedInstanceId;
+    private bool _pendingCreatedInstanceDropPortal;
 
     public ContentBrowserService(
         Action onDirty,
@@ -878,15 +879,25 @@ internal sealed class ContentBrowserService
 
     public void FlushMainThreadActions()
     {
-        string joinId;
+        string instanceId;
+        bool dropPortal;
         lock (_lock)
         {
-            joinId = _pendingJoinInstanceId;
-            _pendingJoinInstanceId = null;
+            instanceId = _pendingCreatedInstanceId;
+            dropPortal = _pendingCreatedInstanceDropPortal;
+            _pendingCreatedInstanceId = null;
+            _pendingCreatedInstanceDropPortal = false;
         }
-        if (!string.IsNullOrEmpty(joinId))
+        if (string.IsNullOrEmpty(instanceId))
+            return;
+
+        if (dropPortal)
         {
-            Instances.TryJoinInstance(joinId, Instances.JoinInstanceSource.Mod);
+            PlayerSetup.Instance?.DropPortal(instanceId);
+        }
+        else
+        {
+            Instances.TryJoinInstance(instanceId, Instances.JoinInstanceSource.Mod);
         }
     }
 
@@ -903,7 +914,7 @@ internal sealed class ContentBrowserService
         return 0;
     }
 
-    public void CreateInstance(string worldId, string privacy, string region, string groupId = null)
+    public void CreateInstance(string worldId, string privacy, string region, string groupId, bool dropPortal)
     {
         if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(worldId))
             return;
@@ -998,7 +1009,8 @@ internal sealed class ContentBrowserService
                     if (ready)
                     {
                         _createInstanceError = string.Empty;
-                        _pendingJoinInstanceId = newId;
+                        _pendingCreatedInstanceId = newId;
+                        _pendingCreatedInstanceDropPortal = dropPortal;
                         if (_detail != null && _detail.Kind == "world" && string.Equals(_detail.Id, worldId, StringComparison.OrdinalIgnoreCase))
                         {
                             if (!_detail.Instances.Any(i => string.Equals(i.Id, newId, StringComparison.OrdinalIgnoreCase)))

@@ -14,6 +14,14 @@ pub fn current_nav_entry(state: &AppState) -> MainNavEntry {
     let tab = state.main_menu.active_tab.clone();
     match tab.as_str() {
         "friends" | "currentInstance" | "messages" => {
+            if let Some(inst) = &state.host.content.instance_detail {
+                if !inst.id.is_empty() {
+                    return MainNavEntry::InstanceDetail {
+                        tab,
+                        instance_id: inst.id.clone(),
+                    };
+                }
+            }
             if let Some(gd) = &state.host.social.group_detail {
                 if !gd.id.is_empty() {
                     return MainNavEntry::GroupDetail {
@@ -199,7 +207,20 @@ pub fn nav_go_back(state: &mut AppState, fallback_tab: &str, actions: &mut Vec<U
                 .as_ref()
                 .is_some_and(|u| u.id == user_id);
             if !already_loaded {
-                actions.push(UiAction::SocialLoadUserDetail { user_id });
+                actions.push(UiAction::SocialLoadUserDetail {
+                    user_id: user_id.clone(),
+                });
+            }
+            if detail_tab == 3 {
+                let kind = match state.main_menu.user_content_tab.min(2) {
+                    0 => "avatars",
+                    1 => "worlds",
+                    _ => "props",
+                };
+                actions.push(UiAction::SocialLoadUserContent {
+                    user_id,
+                    kind: String::from(kind),
+                });
             }
         }
         Some(MainNavEntry::GroupDetail { tab, group_id }) => {
@@ -782,26 +803,23 @@ fn render_home_dashboard(
                     }
                 }
 
-                // Native Profile / Badges / Groups quick-nav pills
+                // Native Profile / Badges / Groups / Content quick-nav pills
                 ui.row(|ui| {
-                    for (tab_idx, btn_id, ic, lbl) in [
-                        (0usize, "mm_btn_my_profile", icons::AVATAR, "Profile"),
-                        (1usize, "mm_btn_badges", icons::STAR, "Badges"),
-                        (2usize, "mm_btn_groups", icons::PLAYERS, "Groups"),
+                    for (tab_idx, btn_id, lbl) in [
+                        (0usize, "mm_btn_my_profile", "Profile"),
+                        (1usize, "mm_btn_badges", "Badges"),
+                        (2usize, "mm_btn_groups", "Groups"),
+                        (3usize, "mm_btn_content", "Content"),
                     ] {
                         if ui
                             .btn_with(btn_id, |ui| {
-                                ui.row(|ui| {
-                                    icons::icon(ui, ic, 11.5).fg(accent);
-                                    ui.txt(lbl)
-                                        .sz(crate::theme::fs(10.5).min(13.5))
-                                        .semibold()
-                                        .fg(TEXT_PRIMARY)
-                                        .ellipsis();
-                                })
-                                .center()
-                                .grow(1.0)
-                                .gap(3.0);
+                                ui.txt(lbl)
+                                    .sz(crate::theme::fs(10.5).min(13.5))
+                                    .semibold()
+                                    .align(TextAlign::Center)
+                                    .fg(TEXT_PRIMARY)
+                                    .ellipsis()
+                                    .grow(1.0);
                             })
                             .grow(1.0)
                             .px(4.0)

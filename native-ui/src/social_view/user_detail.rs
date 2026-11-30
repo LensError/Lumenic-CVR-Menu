@@ -1,13 +1,242 @@
 use lumenic::{Color, ImageFit, TextAlign, UiContext};
 
 use crate::icons;
-use crate::state::{AppState, UiAction, UserDetailSnapshot};
+use crate::state::{AppState, UiAction, UserContentBucket, UserDetailSnapshot};
 use crate::theme::{
     push_click, tint_alpha, AMBER, border_subtle, card_bg, card_inner_bg, EMERALD, RED,
     SHADOW_CARD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 
 use super::render_group_detail_view;
+
+fn render_user_content_tab(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    detail: &UserDetailSnapshot,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let selected = state.main_menu.user_content_tab.min(2);
+    let (kind, fallback_icon) = match selected {
+        0 => ("avatars", icons::AVATAR),
+        1 => ("worlds", icons::WORLD),
+        _ => ("props", icons::CUBE),
+    };
+    let bucket: &UserContentBucket = match selected {
+        0 => &detail.content_avatars,
+        1 => &detail.content_worlds,
+        _ => &detail.content_props,
+    };
+
+    ui.col(|ui| {
+        ui.row(|ui| {
+            for (idx, label, icon) in [
+                (0usize, "Avatars", icons::AVATAR),
+                (1usize, "Worlds", icons::WORLD),
+                (2usize, "Props", icons::CUBE),
+            ] {
+                let active = selected == idx;
+                if ui
+                    .btn_with(&format!("mm_ud_content_{idx}"), |ui| {
+                        ui.row(|ui| {
+                            icons::icon(ui, icon, 12.5)
+                                .fg(if active { accent } else { TEXT_DIM });
+                            ui.txt(label)
+                                .sz(crate::theme::fs(10.5))
+                                .semibold()
+                                .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
+                        })
+                        .center()
+                        .gap(5.0)
+                        .grow(1.0);
+                    })
+                    .grow(1.0)
+                    .py(6.0)
+                    .bg(if active {
+                        tint_alpha(accent, 48)
+                    } else {
+                        tile_idle_bg()
+                    })
+                    .hover_bg(tile_idle_hover())
+                    .bd(
+                        1.0,
+                        if active {
+                            tint_alpha(accent, 190)
+                        } else {
+                            border_subtle()
+                        },
+                    )
+                    .bevel_rounded(6.0, 1.3)
+                    .clicked()
+                {
+                    push_click(actions);
+                    state.main_menu.user_content_tab = idx;
+                }
+            }
+        })
+        .gap(6.0);
+
+        ui.col(|ui| {
+            if bucket.loading {
+                ui.col(|ui| {
+                    icons::icon(ui, fallback_icon, 28.0).fg(accent);
+                    ui.txt("Loading public content...")
+                        .sz(crate::theme::fs(12.5))
+                        .semibold()
+                        .fg(TEXT_MUTED);
+                })
+                .center()
+                .grow(1.0)
+                .gap(7.0);
+            } else if !bucket.error.is_empty() {
+                ui.col(|ui| {
+                    ui.txt(&bucket.error)
+                        .sz(crate::theme::fs(12.0))
+                        .fg(AMBER)
+                        .wrap();
+                    if ui
+                        .btn_with("mm_ud_content_retry", |ui| {
+                            ui.txt("Retry")
+                                .sz(crate::theme::fs(11.0))
+                                .semibold()
+                                .fg(TEXT_PRIMARY);
+                        })
+                        .px(14.0)
+                        .py(6.0)
+                        .bg(tint_alpha(accent, 48))
+                        .hover_bg(tint_alpha(accent, 82))
+                        .bd(1.0, tint_alpha(accent, 180))
+                        .bevel_rounded(6.0, 1.3)
+                        .clicked()
+                    {
+                        push_click(actions);
+                        actions.push(UiAction::SocialLoadUserContent {
+                            user_id: detail.id.clone(),
+                            kind: String::from(kind),
+                        });
+                    }
+                })
+                .center()
+                .grow(1.0)
+                .gap(9.0);
+            } else if bucket.items.is_empty() {
+                if bucket.loaded {
+                    ui.col(|ui| {
+                        icons::icon(ui, fallback_icon, 28.0).fg(TEXT_DIM);
+                        ui.txt("No public content found.")
+                            .sz(crate::theme::fs(12.5))
+                            .semibold()
+                            .fg(TEXT_MUTED);
+                    })
+                    .center()
+                    .grow(1.0)
+                    .gap(7.0);
+                } else {
+                    actions.push(UiAction::SocialLoadUserContent {
+                        user_id: detail.id.clone(),
+                        kind: String::from(kind),
+                    });
+                    ui.col(|ui| {
+                        icons::icon(ui, fallback_icon, 28.0).fg(accent);
+                        ui.txt("Loading public content...")
+                            .sz(crate::theme::fs(12.5))
+                            .semibold()
+                            .fg(TEXT_MUTED);
+                    })
+                    .center()
+                    .grow(1.0)
+                    .gap(7.0);
+                }
+            } else {
+                ui.scroll("mm_ud_content_scroll", |ui| {
+                    for chunk in bucket.items.chunks(4) {
+                        ui.row(|ui| {
+                            for item in chunk {
+                                if ui
+                                    .btn_with(&format!("mm_udc_{kind}_{}", item.id), |ui| {
+                                        ui.col(|ui| {
+                                            if let Some(tex) =
+                                                state.main_textures.get(&item.image_key)
+                                            {
+                                                ui.img(tex)
+                                                    .w_frac(1.0)
+                                                    .h(88.0)
+                                                    .fit(ImageFit::Cover)
+                                                    .bevel_rounded(6.0, 1.3);
+                                            } else {
+                                                ui.col(|ui| {
+                                                    icons::icon(ui, fallback_icon, 26.0)
+                                                        .fg(Color::rgba(148, 163, 184, 75));
+                                                })
+                                                .center()
+                                                .w_frac(1.0)
+                                                .h(88.0)
+                                                .bg(Color::rgba(12, 16, 24, 210))
+                                                .bevel_rounded(6.0, 1.3);
+                                            }
+
+                                            ui.txt(&item.name)
+                                                .sz(crate::theme::fs(11.5))
+                                                .semibold()
+                                                .fg(TEXT_PRIMARY)
+                                                .ellipsis()
+                                                .w_frac(1.0);
+                                        })
+                                        .gap(6.0)
+                                        .grow(1.0);
+                                    })
+                                    .grow(1.0)
+                                    .p(7.0)
+                                    .bg(card_inner_bg())
+                                    .hover_bg(tile_idle_hover())
+                                    .bd(1.0, border_subtle())
+                                    .bevel_rounded(8.0, 1.3)
+                                    .clicked()
+                                {
+                                    push_click(actions);
+                                    let (detail_kind, active_tab) = match selected {
+                                        0 => ("avatar", "avatars"),
+                                        1 => ("world", "worlds"),
+                                        _ => ("prop", "props"),
+                                    };
+                                    crate::main_menu::push_nav_history(state);
+                                    state.main_menu.active_tab = String::from(active_tab);
+                                    crate::main_menu::close_all_detail_overlays(actions);
+                                    actions.push(UiAction::ContentLoadDetail {
+                                        kind: String::from(detail_kind),
+                                        id: item.id.clone(),
+                                    });
+                                }
+                            }
+                            if chunk.len() < 4 {
+                                for _ in chunk.len()..4 {
+                                    ui.col(|_| {}).grow(1.0);
+                                }
+                            }
+                        })
+                        .gap(8.0);
+                    }
+                })
+                .grow(1.0)
+                .gap(8.0)
+                .no_scrollbar();
+            }
+        })
+        .grow(1.0)
+        .p(10.0)
+        .gap(8.0)
+        .bg(card_inner_bg())
+        .bd(1.0, border_subtle())
+        .bevel_rounded(8.0, 1.3);
+    })
+    .grow(1.0)
+    .p(10.0)
+    .gap(8.0)
+    .bg(card_bg())
+    .bd(1.0, border_subtle())
+    .bevel_rounded(10.5, 2.0)
+    .shadow(14.0, SHADOW_CARD);
+}
 
 pub fn render_user_detail_view(
     ui: &mut UiContext,
@@ -22,7 +251,7 @@ pub fn render_user_detail_view(
         return;
     }
     ui.col(|ui| {
-        // Header bar with Back button, User name, Rank pill, and Overview / Badges / Groups sub-tabs
+        // Header bar with Back button, User name, Rank pill, and profile section sub-tabs
         ui.row(|ui| {
             if ui
                 .btn_with("mm_ud_back", |ui| {
@@ -102,6 +331,7 @@ pub fn render_user_detail_view(
                     (0usize, icons::AVATAR, "Overview"),
                     (1usize, icons::STAR, badges_lbl.as_str()),
                     (2usize, icons::PLAYERS, groups_lbl.as_str()),
+                    (3usize, icons::CUBE, "Content"),
                 ] {
                     let active = state.main_menu.user_detail_tab == tab_idx;
                     if ui
@@ -151,7 +381,9 @@ pub fn render_user_detail_view(
             .bevel_rounded(9.0, 1.8)
             .shadow(10.0, SHADOW_CARD);
 
-            if state.main_menu.user_detail_tab == 1 {
+            if state.main_menu.user_detail_tab == 3 {
+                render_user_content_tab(ui, state, detail, accent, actions);
+            } else if state.main_menu.user_detail_tab == 1 {
             // =================================================================
             // BADGES SUB-TAB
             // =================================================================

@@ -14,6 +14,9 @@ internal static class SocialActions
         map["SocialRefreshFriends"] = (_, mod) => mod.Social?.RefreshFriends();
         map["SocialEnsureHomeFeeds"] = (_, mod) => mod.Social?.EnsureHomeFeedsLoaded();
         map["SocialLoadUserDetail"] = (obj, mod) => mod.Social?.LoadUserDetail(obj.Value<string>("user_id") ?? string.Empty);
+        map["SocialLoadUserContent"] = (obj, mod) => mod.Social?.LoadUserContent(
+            obj.Value<string>("user_id") ?? string.Empty,
+            obj.Value<string>("kind") ?? string.Empty);
         map["SocialCloseUserDetail"] = (_, mod) => mod.Social?.CloseUserDetail();
         map["SocialSaveUserNote"] = (obj, mod) => mod.Social?.SaveUserNote(
             obj.Value<string>("user_id") ?? string.Empty,

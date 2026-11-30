@@ -150,6 +150,7 @@ pub enum UiAction {
         privacy: String,
         region: String,
         group_id: String,
+        drop_portal: bool,
     },
     ContentResolveGroupModPrompt {
         accept: bool,
@@ -174,6 +175,10 @@ pub enum UiAction {
     SocialRefreshFriends,
     SocialLoadUserDetail {
         user_id: String,
+    },
+    SocialLoadUserContent {
+        user_id: String,
+        kind: String,
     },
     SocialSaveUserNote {
         user_id: String,

@@ -6,6 +6,7 @@ pub use user_detail::render_user_detail_view;
 
 use lumenic::{Color, ImageFit, TextAlign, UiContext};
 
+use crate::content_browser::render_instance_detail_view;
 use crate::icons;
 use crate::state::{AppState, FriendEntryItem, RecentUserEntryItem, UiAction};
 use crate::theme::{
@@ -20,6 +21,11 @@ pub fn render_friends_page(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    if let Some(inst) = state.host.content.instance_detail.take() {
+        render_instance_detail_view(ui, state, &inst, accent, actions);
+        state.host.content.instance_detail = Some(inst);
+        return;
+    }
     if let Some(gd) = state.host.social.group_detail.take() {
         render_group_detail_view(ui, state, &gd, accent, actions);
         state.host.social.group_detail = Some(gd);
@@ -487,36 +493,13 @@ fn render_friend_card(
                                 .fg(TEXT_PRIMARY)
                                 .ellipsis()
                                 .grow(1.0);
-                            if fr.is_online && !fr.instance_privacy.is_empty() {
-                                let pcol = privacy_badge_color(&fr.instance_privacy, accent);
-                                ui.txt(&fr.instance_privacy)
-                                    .sz(crate::theme::fs(8.8))
-                                    .semibold()
-                                    .fg(pcol)
-                                    .px(5.5)
-                                    .py(1.5)
-                                    .bg(tint_alpha(pcol, 24))
-                                    .bd(1.0, tint_alpha(pcol, 115))
-                                    .bevel_rounded(4.0, 1.0);
-                            }
+                            ui.txt(if fr.is_online { "Online" } else { "Offline" })
+                                .sz(crate::theme::fs(9.0))
+                                .semibold()
+                                .fg(status_col);
                         })
                         .align_center()
                         .gap(5.0);
-                        let loc = if !fr.is_online {
-                            "Offline"
-                        } else if !fr.instance_name.is_empty() {
-                            &fr.instance_name
-                        } else if fr.is_connected {
-                            "Private Instance"
-                        } else {
-                            "Online"
-                        };
-                        ui.txt(loc).sz(crate::theme::fs(10.5)).fg(if fr.is_online {
-                            TEXT_MUTED
-                        } else {
-                            TEXT_DIM
-                        })
-                        .ellipsis();
                     })
                     .gap(2.0)
                     .grow(1.0);
@@ -541,6 +524,64 @@ fn render_friend_card(
         }
 
         if fr.is_online {
+            let has_instance = !fr.instance_id.is_empty();
+            let loc = if !fr.instance_name.is_empty() {
+                fr.instance_name.as_str()
+            } else if fr.is_connected {
+                "Private Instance"
+            } else {
+                "Online"
+            };
+            let pcol = privacy_badge_color(&fr.instance_privacy, accent);
+            if ui
+                .btn_with(&format!("mm_fr_inst_{}", fr.id), |ui| {
+                    ui.row(|ui| {
+                        icons::icon(ui, icons::INSTANCE, 12.5).fg(accent);
+                        ui.txt(loc)
+                            .sz(crate::theme::fs(10.5))
+                            .semibold()
+                            .fg(TEXT_PRIMARY)
+                            .ellipsis()
+                            .grow(1.0);
+                        if !fr.instance_privacy.is_empty() {
+                            ui.txt(&fr.instance_privacy)
+                                .sz(crate::theme::fs(9.0))
+                                .semibold()
+                                .fg(pcol)
+                                .px(6.0)
+                                .py(2.0)
+                                .bg(tint_alpha(pcol, 24))
+                                .bd(1.0, tint_alpha(pcol, 115))
+                                .bevel_rounded(4.0, 1.0);
+                        }
+                        if has_instance {
+                            icons::icon(ui, icons::CHEVRON_RIGHT, 13.0).fg(TEXT_MUTED);
+                        }
+                    })
+                    .align_center()
+                    .gap(6.0)
+                    .grow(1.0);
+                })
+                .w_frac(1.0)
+                .p(6.5)
+                .bg(tile_idle_bg())
+                .hover_bg(if has_instance {
+                    tile_idle_hover()
+                } else {
+                    tile_idle_bg()
+                })
+                .bd(1.0, border_subtle())
+                .bevel_rounded(6.0, 1.3)
+                .clicked()
+                && has_instance
+            {
+                push_click(actions);
+                crate::main_menu::push_nav_history(state);
+                actions.push(UiAction::ContentLoadInstanceDetail {
+                    instance_id: fr.instance_id.clone(),
+                });
+            }
+
             ui.row(|ui| {
                 if !fr.instance_id.is_empty()
                     && ui
@@ -552,11 +593,11 @@ fn render_friend_card(
                                 .fg(TEXT_PRIMARY)
                                 .grow(1.0);
                         })
-                        .grow(1.0)
-                        .py(4.5)
+                        .grow(2.0)
+                        .py(6.0)
                         .bg(tint_alpha(EMERALD, 45))
                         .hover_bg(tint_alpha(EMERALD, 75))
-                        .bd(1.0, tint_alpha(EMERALD, 180))
+                        .bd(1.5, tint_alpha(EMERALD, 180))
                         .bevel_rounded(5.0, 1.3)
                         .clicked()
                 {
@@ -576,7 +617,7 @@ fn render_friend_card(
                             .grow(1.0);
                     })
                     .grow(1.0)
-                    .py(4.5)
+                    .py(6.0)
                     .bg(tile_idle_bg())
                     .hover_bg(tile_idle_hover())
                     .bd(1.0, tint_alpha(accent, 130))
@@ -599,7 +640,7 @@ fn render_friend_card(
                             .grow(1.0);
                     })
                     .grow(1.0)
-                    .py(4.5)
+                    .py(6.0)
                     .bg(tile_idle_bg())
                     .hover_bg(tile_idle_hover())
                     .bd(1.0, border_subtle())
