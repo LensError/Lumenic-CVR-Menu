@@ -99,6 +99,10 @@ internal static class CoreActions
         map["SetQmPresetConfirmMode"] = (obj, mod) => { Settings.SetQmPresetConfirmMode(obj.Value<string>("mode") ?? "sync"); mod.MarkStateDirty(StateDomain.Core); };
         map["SetPanelOpacity"] = (obj, mod) => { Settings.SetPanelOpacity(obj.Value<float>("opacity")); mod.MarkStateDirty(StateDomain.Core); };
         map["SetCursorGlow"] = (obj, mod) => { Settings.SetCursorGlow(obj.Value<bool>("enabled")); mod.MarkStateDirty(StateDomain.Core); };
+        map["SetVrMainMenuScale"] = (obj, mod) => { Settings.SetVrMainMenuScale(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); mod.MarkStateDirty(StateDomain.Core); };
+        map["SetVrMainMenuDistance"] = (obj, mod) => { Settings.SetVrMainMenuDistance(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); mod.MarkStateDirty(StateDomain.Core); };
+        map["SetVrQuickMenuScale"] = (obj, mod) => { Settings.SetVrQuickMenuScale(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); mod.MarkStateDirty(StateDomain.Core); };
+        map["ResetVrMenuLayout"] = (_, mod) => { Settings.ResetVrMenuLayout(); VrMenuLayoutHelper.ApplyAll(forceReposition: true); mod.MarkStateDirty(StateDomain.Core); };
         map["SetDesktopScrollMultiplier"] = (obj, mod) => { Settings.SetDesktopScrollMultiplier(obj.Value<float>("value")); mod.MarkStateDirty(StateDomain.Core); };
         map["SetVrScrollMultiplier"] = (obj, mod) => { Settings.SetVrScrollMultiplier(obj.Value<float>("value")); mod.MarkStateDirty(StateDomain.Core); };
         map["SetHudSpread"] = (obj, mod) => { Settings.SetHudSpread(obj.Value<bool>("is_vr"), obj.Value<float>("value")); mod.Hud?.TriggerLayoutPreview(); mod.MarkStateDirty(StateDomain.Core); };

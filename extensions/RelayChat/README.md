@@ -4,7 +4,7 @@ Ephemeral, end-to-end encrypted cross-instance text chat for ChilloutVR, built f
 
 ## Features
 - **Cross-Instance Private DMs & Group Chats**: Encrypted end-to-end on your device with AES-256-CBC + HMAC-SHA256 (Encrypt-then-MAC), per-message replay protection (message ID deduplication + timestamp skew check), and optional 256-byte bucket padding.
-- **Request-to-Message**: Send and accept encrypted DM or Group Chat requests directly in-game via ephemeral in-RAM RSA-2048 OAEP-SHA256 key exchange (strict 2048-bit modulus validation), or share `RC1:...` Room Codes out-of-band.
+- **Request-to-Message**: Send and accept encrypted DM or Group Chat requests directly in-game via ephemeral in-RAM RSA-2048 OAEP-SHA1 key exchange, or share `RC1:...` Room Codes out-of-band.
 - **Zero History**: Messages exist only in RAM on both client and relay. Leaving a room or closing ChilloutVR wipes keys and messages completely.
 - **First-Time Privacy Onboarding**: Nothing connects over the network until you review the disclosure, choose your request policy (`Friends Only`, `Everyone`, or `Nobody`), configure Public Lounge opt-in, and explicitly agree.
 - **Opt-In Public Lounge**: Disabled by default, with Public Room notifications disabled by default.

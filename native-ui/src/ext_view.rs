@@ -991,6 +991,8 @@ pub fn render_ext_node(
                         })
                         .w(50.0)
                         .h(22.0)
+                        .p(0.0)
+                        .center()
                         .bg(if node.active {
                             tint_alpha(EMERALD, 45)
                         } else {

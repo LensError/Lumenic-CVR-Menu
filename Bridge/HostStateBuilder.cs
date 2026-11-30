@@ -172,6 +172,9 @@ internal sealed class HostStateBuilder
         public string qm_preset_confirm_mode;
         public float panel_opacity;
         public bool cursor_glow;
+        public float vr_main_menu_scale;
+        public float vr_main_menu_distance;
+        public float vr_quick_menu_scale;
         public bool disclaimer_accepted;
         public bool show_whats_new;
         public UpdateStatusDto update_status;
@@ -598,6 +601,9 @@ internal sealed class HostStateBuilder
             qm_preset_confirm_mode = Settings.QmPresetConfirmMode,
             panel_opacity = Settings.PanelOpacity,
             cursor_glow = Settings.CursorGlow,
+            vr_main_menu_scale = Settings.VrMainMenuScale,
+            vr_main_menu_distance = Settings.VrMainMenuDistance,
+            vr_quick_menu_scale = Settings.VrQuickMenuScale,
             disclaimer_accepted = Settings.DisclaimerAccepted,
             show_whats_new = !string.Equals(Settings.LastSeenVersion, LumenicMenuMod.ModVersion, StringComparison.OrdinalIgnoreCase),
             update_status = mod.Updates?.BuildSnapshot() ?? new UpdateStatusDto { current_version = LumenicMenuMod.ModVersion },

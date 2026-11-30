@@ -100,6 +100,7 @@ pub fn nav_reset_to_tab(state: &mut AppState, tab: &str, actions: &mut Vec<UiAct
     state.main_menu.quit_confirm = false;
     state.main_menu.go_home_confirm = false;
     state.main_menu.aas_profile_edit_mode = false;
+    state.main_menu.aas_profile_editor_target.clear();
     state.main_menu.profile_editing = false;
     state.main_menu.safety_confirm_action.clear();
     state.main_menu.group_edit_id.clear();
@@ -141,6 +142,7 @@ pub fn nav_reset_to_tab(state: &mut AppState, tab: &str, actions: &mut Vec<UiAct
 
 pub fn nav_go_back(state: &mut AppState, fallback_tab: &str, actions: &mut Vec<UiAction>) {
     state.main_menu.aas_profile_edit_mode = false;
+    state.main_menu.aas_profile_editor_target.clear();
     state.main_menu.profile_editing = false;
     state.main_menu.safety_confirm_action.clear();
     state.main_menu.group_edit_id.clear();

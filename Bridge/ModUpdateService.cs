@@ -26,12 +26,12 @@ internal sealed class ModUpdateService
 {
     public const string BundledChangelog =
         "What's New in LumenicMenu v" + LumenicMenuMod.ModVersion + ":\n\n" +
-        "- Better VR HUD Layout & Facing: re-tuned VR HUD spacing and defaults so top notifications sit comfortably in view, the mic icon is easier to read, and corner elements angle inward toward you instead of sitting flat. The HUD also matches your Player Color and Panel Opacity.\n" +
-        "- Unified LumenicMenu Settings: combined all LumenicMenu settings and About/Update info into one LumenicMenu tab organized into General, HUD, and Info sub-tabs, plus new Panel Opacity and Cursor Glow toggles.\n" +
-        "- Quick Menu Outfit Presets: preview and switch your avatar's outfit presets right from the Quick Menu next to the live 3D avatar preview, with a confirm mode option under Settings -> LumenicMenu -> General.\n" +
-        "- TotallyWholesome Support: TotallyWholesome now appears directly in the Quick Menu tab bar with its own icon, live status indicators, and cleaner popup text.\n" +
-        "- In-Game Legal Viewer & Cleaner Menus: read ChilloutVR's legal documents under Settings -> Legal, browse split Avatar and Prop filter tabs, and keep LumenicMenu's own settings out of other mod menus (UIX / Mowods).\n" +
-        "- Extension Support & Fixes: added Quick Tools button support for extensions and fixed extension image loading, button clicks, and tab label overflow.";
+        "- Advanced Avatar Settings Refresh: preset saving and management are easier to use, with larger controls and proper dropdown menus when an avatar has many options.\n" +
+        "- Global Avatar Height: ChilloutVR's saved height setting is now enabled automatically, so your selected height carries across avatar loads when the world allows it.\n" +
+        "- VR Menu Comfort: adjust Main Menu and Quick Menu size and distance, with the VR Keyboard following the active menu.\n" +
+        "- Friend Privacy at a Glance: online friends now show badges such as Public, Friends+, Group, and Invite Only.\n" +
+        "- Quick Menu Polish: opening or closing the Quick Menu with Tab no longer briefly highlights the welcome card.\n" +
+        "- General Fixes: improved extension toggle alignment, mod alert cleanup, friend details, and loading-state reset behavior.";
 
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/LensError/Lumenic-CVR-Menu/releases/latest";
     private const string DefaultReleasePageUrl = "https://github.com/LensError/Lumenic-CVR-Menu/releases/latest";

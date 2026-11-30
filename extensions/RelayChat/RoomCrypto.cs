@@ -336,7 +336,7 @@ namespace RelayChat
                 {
                     peerRsa.ImportParameters(parameters);
                     byte[] data = Encoding.UTF8.GetBytes(plaintextJson);
-                    byte[] encrypted = peerRsa.Encrypt(data, RSAEncryptionPadding.OaepSHA256);
+                    byte[] encrypted = peerRsa.Encrypt(data, RSAEncryptionPadding.OaepSHA1);
                     encryptedBase64 = Convert.ToBase64String(encrypted);
                     return true;
                 }
@@ -357,7 +357,7 @@ namespace RelayChat
             try
             {
                 byte[] cipher = Convert.FromBase64String(encryptedBase64);
-                byte[] plain = _rsa.Decrypt(cipher, RSAEncryptionPadding.OaepSHA256);
+                byte[] plain = _rsa.Decrypt(cipher, RSAEncryptionPadding.OaepSHA1);
                 plaintextJson = Encoding.UTF8.GetString(plain);
                 return true;
             }

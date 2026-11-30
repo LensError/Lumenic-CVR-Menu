@@ -330,6 +330,16 @@ pub enum UiAction {
     SetCursorGlow {
         enabled: bool,
     },
+    SetVrMainMenuScale {
+        value: f32,
+    },
+    SetVrMainMenuDistance {
+        value: f32,
+    },
+    SetVrQuickMenuScale {
+        value: f32,
+    },
+    ResetVrMenuLayout,
     SetDesktopScrollMultiplier {
         value: f32,
     },

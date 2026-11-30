@@ -37,6 +37,9 @@ internal static class Settings
     private static MelonPreferences_Entry<string> _qmPresetConfirmMode;
     private static MelonPreferences_Entry<float> _panelOpacity;
     private static MelonPreferences_Entry<bool> _cursorGlow;
+    private static MelonPreferences_Entry<float> _vrMainMenuScale;
+    private static MelonPreferences_Entry<float> _vrMainMenuDistance;
+    private static MelonPreferences_Entry<float> _vrQuickMenuScale;
     private static MelonPreferences_Entry<bool> _disclaimerAccepted;
     private static MelonPreferences_Entry<string> _lastSeenVersion;
     private static MelonPreferences_Entry<string> _dismissedUpdateVersion;
@@ -78,6 +81,9 @@ internal static class Settings
     public static string QmPresetConfirmMode => NormalizePresetConfirmMode(_qmPresetConfirmMode?.Value);
     public static float PanelOpacity => Mathf.Clamp(_panelOpacity?.Value ?? 1.0f, 0.50f, 1.0f);
     public static bool CursorGlow => _cursorGlow?.Value ?? true;
+    public static float VrMainMenuScale => Mathf.Clamp(_vrMainMenuScale?.Value ?? 1.0f, 0.70f, 1.50f);
+    public static float VrMainMenuDistance => Mathf.Clamp(_vrMainMenuDistance?.Value ?? 1.0f, 0.70f, 1.60f);
+    public static float VrQuickMenuScale => Mathf.Clamp(_vrQuickMenuScale?.Value ?? 1.0f, 0.70f, 1.50f);
     public static bool DisclaimerAccepted => _disclaimerAccepted?.Value ?? false;
     public static string LastSeenVersion => _lastSeenVersion?.Value ?? string.Empty;
     public static string DismissedUpdateVersion => _dismissedUpdateVersion?.Value ?? string.Empty;
@@ -234,6 +240,24 @@ internal static class Settings
             "Menu Cursor Glow",
             "Render the subtle cursor-follow hex-glow shader behind menu cards.");
 
+        _vrMainMenuScale = CreateHiddenEntry(
+            "VrMainMenuScale",
+            1.0f,
+            "VR Main Menu Scale",
+            "Scale multiplier for Main Menu and its Virtual Keyboard in VR (0.70-1.50).");
+
+        _vrMainMenuDistance = CreateHiddenEntry(
+            "VrMainMenuDistance",
+            1.0f,
+            "VR Main Menu Distance",
+            "Distance multiplier for Main Menu and its Virtual Keyboard in VR (0.70-1.60).");
+
+        _vrQuickMenuScale = CreateHiddenEntry(
+            "VrQuickMenuScale",
+            1.0f,
+            "VR Quick Menu Scale",
+            "Scale multiplier for Quick Menu and its Virtual Keyboard in VR (0.70-1.50).");
+
         _disclaimerAccepted = CreateHiddenEntry(
             "DisclaimerAccepted",
             false,
@@ -293,6 +317,9 @@ internal static class Settings
         _qmPresetConfirmMode.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _panelOpacity.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _cursorGlow.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
+        _vrMainMenuScale.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
+        _vrMainMenuDistance.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
+        _vrQuickMenuScale.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _disclaimerAccepted.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _lastSeenVersion.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
         _dismissedUpdateVersion.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
@@ -449,6 +476,44 @@ internal static class Settings
             _cursorGlow.Value = enabled;
             ScheduleSave();
         }
+    }
+
+    public static void SetVrMainMenuScale(float value)
+    {
+        float clamped = Mathf.Clamp(Mathf.Round(value * 20f) / 20f, 0.7f, 1.5f);
+        if (_vrMainMenuScale != null && Mathf.Abs(_vrMainMenuScale.Value - clamped) > 0.001f)
+        {
+            _vrMainMenuScale.Value = clamped;
+            ScheduleSave();
+        }
+    }
+
+    public static void SetVrMainMenuDistance(float value)
+    {
+        float clamped = Mathf.Clamp(Mathf.Round(value * 20f) / 20f, 0.7f, 1.6f);
+        if (_vrMainMenuDistance != null && Mathf.Abs(_vrMainMenuDistance.Value - clamped) > 0.001f)
+        {
+            _vrMainMenuDistance.Value = clamped;
+            ScheduleSave();
+        }
+    }
+
+    public static void SetVrQuickMenuScale(float value)
+    {
+        float clamped = Mathf.Clamp(Mathf.Round(value * 20f) / 20f, 0.7f, 1.5f);
+        if (_vrQuickMenuScale != null && Mathf.Abs(_vrQuickMenuScale.Value - clamped) > 0.001f)
+        {
+            _vrQuickMenuScale.Value = clamped;
+            ScheduleSave();
+        }
+    }
+
+    public static void ResetVrMenuLayout()
+    {
+        if (_vrMainMenuScale != null) _vrMainMenuScale.Value = 1.0f;
+        if (_vrMainMenuDistance != null) _vrMainMenuDistance.Value = 1.0f;
+        if (_vrQuickMenuScale != null) _vrQuickMenuScale.Value = 1.0f;
+        ScheduleSave();
     }
 
     public static void SetDisclaimerAccepted(bool value)

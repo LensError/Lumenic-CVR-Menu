@@ -104,6 +104,12 @@ pub struct HostStateSnapshot {
     pub panel_opacity: f32,
     #[serde(default = "default_true")]
     pub cursor_glow: bool,
+    #[serde(default = "default_one")]
+    pub vr_main_menu_scale: f32,
+    #[serde(default = "default_one")]
+    pub vr_main_menu_distance: f32,
+    #[serde(default = "default_one")]
+    pub vr_quick_menu_scale: f32,
     pub disclaimer_accepted: bool,
     pub show_whats_new: bool,
     pub whats_new_notes: String,
@@ -239,6 +245,12 @@ pub struct CoreStatePatch {
     pub panel_opacity: f32,
     #[serde(default = "default_true")]
     pub cursor_glow: bool,
+    #[serde(default = "default_one")]
+    pub vr_main_menu_scale: f32,
+    #[serde(default = "default_one")]
+    pub vr_main_menu_distance: f32,
+    #[serde(default = "default_one")]
+    pub vr_quick_menu_scale: f32,
     pub disclaimer_accepted: bool,
     pub show_whats_new: bool,
     pub update_status: UpdateStatusDto,
@@ -338,6 +350,9 @@ impl HostStateSnapshot {
         self.qm_preset_confirm_mode = patch.qm_preset_confirm_mode;
         self.panel_opacity = patch.panel_opacity;
         self.cursor_glow = patch.cursor_glow;
+        self.vr_main_menu_scale = patch.vr_main_menu_scale;
+        self.vr_main_menu_distance = patch.vr_main_menu_distance;
+        self.vr_quick_menu_scale = patch.vr_quick_menu_scale;
         self.disclaimer_accepted = patch.disclaimer_accepted;
         self.show_whats_new = patch.show_whats_new;
         self.update_status = patch.update_status;
@@ -492,6 +507,9 @@ impl Default for HostStateSnapshot {
             qm_preset_confirm_mode: default_qm_preset_confirm_mode(),
             panel_opacity: 1.0,
             cursor_glow: true,
+            vr_main_menu_scale: 1.0,
+            vr_main_menu_distance: 1.0,
+            vr_quick_menu_scale: 1.0,
             disclaimer_accepted: true,
             show_whats_new: false,
             whats_new_notes: String::new(),

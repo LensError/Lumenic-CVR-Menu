@@ -1673,7 +1673,10 @@ internal sealed class SocialService
                     bool connected = st != null && st.IsConnected;
                     string instName = st?.Instance?.Name ?? string.Empty;
                     string instId = st?.Instance?.Id ?? string.Empty;
-                    return (Friend: f, Online: online, Connected: connected, InstName: instName, InstId: instId);
+                    string instPrivacy = st?.Instance != null
+                        ? FormatInstancePrivacy(st.Instance.Privacy)
+                        : string.Empty;
+                    return (Friend: f, Online: online, Connected: connected, InstName: instName, InstId: instId, InstPrivacy: instPrivacy);
                 })
                 .OrderByDescending(x => x.Online)
                 .ThenBy(x => x.Friend.UserName, StringComparer.OrdinalIgnoreCase)
@@ -1694,7 +1697,8 @@ internal sealed class SocialService
                     is_online = x.Online,
                     is_connected = x.Connected,
                     instance_id = x.InstId,
-                    instance_name = x.InstName
+                    instance_name = x.InstName,
+                    instance_privacy = x.InstPrivacy
                 });
             }
         }
@@ -2002,6 +2006,22 @@ internal sealed class SocialService
                 // Non-fatal.
             }
         });
+    }
+
+    private static string FormatInstancePrivacy(ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType privacy)
+    {
+        return privacy switch
+        {
+            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.Public => "Public",
+            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.FriendsOfFriends => "Friends+",
+            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.Friends => "Friends",
+            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.Group => "Group",
+            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.GroupPlus => "Group+",
+            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.GroupPublic => "Group Public",
+            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.EveryoneCanInvite => "Invite+",
+            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.OwnerMustInvite => "Invite Only",
+            _ => string.Empty
+        };
     }
 
     private static Dictionary<string, UserOnlineChangeCohtml> GetOnlineStateMap()

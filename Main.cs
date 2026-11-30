@@ -20,7 +20,7 @@ namespace LumenicMenu;
 
 public sealed class LumenicMenuMod : MelonMod
 {
-    public const string ModVersion = "0.3.9";
+    public const string ModVersion = "0.3.10";
     private const string InputLockReason = "LumenicMenu";
 
     public static LumenicMenuMod Instance { get; private set; }
@@ -52,6 +52,8 @@ public sealed class LumenicMenuMod : MelonMod
     private bool _prevQuickEnabled;
     private bool _prevMainShown;
     private bool _prevQuickShown;
+    private bool _prevKeyboardShown;
+    private bool _prevHadActiveToast;
     private bool _bridgeInitAttempted;
     private bool _notifiedApiReady;
     private float _lastTelemetryPollTime = -10f;
@@ -112,12 +114,14 @@ public sealed class LumenicMenuMod : MelonMod
         GameEvents.ApplyPatches(HarmonyInstance);
         GameEvents.SubscribeGameEvents();
         _liveEvents.Subscribe();
+        AvatarSettingsBridge.ForceNativeHeightPersistence();
 
         MelonLogger.Msg("[LumenicMenu] Initialized.");
     }
 
     public override void OnLateInitializeMelon()
     {
+        AvatarSettingsBridge.ForceNativeHeightPersistence();
         QuickMenuUI.Build();
         QuickMenuUI.SyncToggles();
         if (!_notifiedApiReady)
@@ -206,14 +210,30 @@ public sealed class LumenicMenuMod : MelonMod
         if (mainShownNow != _prevMainShown)
         {
             _prevMainShown = mainShownNow;
-            if (mainShownNow) Api.LumenicApi.Host.MarkDirty();
+            if (mainShownNow)
+            {
+                Api.LumenicApi.Host.MarkDirty();
+                VrMenuLayoutHelper.ApplyAll(forceReposition: false);
+            }
             Api.LumenicApi.NotifyMainMenuToggled(mainShownNow);
         }
         if (quickShownNow != _prevQuickShown)
         {
             _prevQuickShown = quickShownNow;
-            if (quickShownNow) Api.LumenicApi.Host.MarkDirty();
+            if (quickShownNow)
+            {
+                Api.LumenicApi.Host.MarkDirty();
+                VrMenuLayoutHelper.ApplyAll(forceReposition: false);
+            }
             Api.LumenicApi.NotifyQuickMenuToggled(quickShownNow);
+        }
+
+        bool kbShownNow = KeyboardManager.Instance != null && KeyboardManager.Instance.IsViewShown;
+        if (kbShownNow != _prevKeyboardShown)
+        {
+            _prevKeyboardShown = kbShownNow;
+            if (kbShownNow)
+                VrMenuLayoutHelper.ApplyKeyboard(forceReposition: true);
         }
 
         if (Api.LumenicApi.Host.Tick(_bridge, _images, mainShownNow, quickShownNow))
@@ -229,9 +249,21 @@ public sealed class LumenicMenuMod : MelonMod
         }
 
         // Poll dynamic BTKUILib mod pages / active toast at 4 Hz so third-party mutations stay live
-        // without rebuilding or dirtying Main Menu domains.
+        // without rebuilding or dirtying Main Menu domains. Also push one final update when a toast expires.
+        bool hasActiveToast = UiLib != null && UiLib.HasActiveToast;
+        if (!hasActiveToast && _prevHadActiveToast)
+        {
+            _prevHadActiveToast = false;
+            MarkStateDirty(StateDomain.UiLib);
+            if (quickShownNow) _quickSurface?.RequestForceRedraw();
+        }
+        else if (hasActiveToast)
+        {
+            _prevHadActiveToast = true;
+        }
+
         if (quickShownNow
-            && (UiLib.IsViewingUiLibPage || UiLib.HasActiveToast)
+            && ((UiLib != null && UiLib.IsViewingUiLibPage) || hasActiveToast)
             && (Time.unscaledTime - _lastDynamicUiPollTime) >= 0.25f)
         {
             _lastDynamicUiPollTime = Time.unscaledTime;
@@ -673,6 +705,8 @@ public sealed class LumenicMenuMod : MelonMod
 
     internal void OnVrModeSwitched(bool isVr)
     {
+        if (isVr)
+            VrMenuLayoutHelper.ApplyAll(forceReposition: false);
         _mainSurface?.RequestForceRedraw();
         _quickSurface?.RequestForceRedraw();
         MarkStateDirty(StateDomain.Core);

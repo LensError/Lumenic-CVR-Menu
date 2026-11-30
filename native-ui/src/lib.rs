@@ -885,6 +885,10 @@ pub unsafe extern "C" fn lumenic_cvr_key_down(
             return;
         };
         if let Some(surf) = hnd.host.surface_mut(sid) {
+            // CVR uses Tab to toggle Quick Menu; forwarding it focuses the first card as the menu closes.
+            if surface_id == SURFACE_QUICK && key == Key::Tab {
+                return;
+            }
             // Prevent Escape lockout when C# InputLock blocks CVR's Escape handler.
             if key == Key::Escape && surf.ui().is_text_input_focused() {
                 surf.ui_mut().clear_focus();

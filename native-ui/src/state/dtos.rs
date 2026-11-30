@@ -318,6 +318,7 @@ pub struct FriendEntryItem {
     pub is_connected: bool,
     pub instance_id: String,
     pub instance_name: String,
+    pub instance_privacy: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

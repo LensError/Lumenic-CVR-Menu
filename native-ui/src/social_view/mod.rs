@@ -236,7 +236,8 @@ pub fn render_friends_page(
                         };
                         let match_q = q.is_empty()
                             || f.name.to_ascii_lowercase().contains(&q)
-                            || f.instance_name.to_ascii_lowercase().contains(&q);
+                            || f.instance_name.to_ascii_lowercase().contains(&q)
+                            || f.instance_privacy.to_ascii_lowercase().contains(&q);
                         match_status && match_q
                     })
                     .cloned()
@@ -479,11 +480,28 @@ fn render_friend_card(
                     }
 
                     ui.col(|ui| {
-                        ui.txt(&fr.name)
-                            .sz(crate::theme::fs(12.5))
-                            .semibold()
-                            .fg(TEXT_PRIMARY)
-                            .ellipsis();
+                        ui.row(|ui| {
+                            ui.txt(&fr.name)
+                                .sz(crate::theme::fs(12.5))
+                                .semibold()
+                                .fg(TEXT_PRIMARY)
+                                .ellipsis()
+                                .grow(1.0);
+                            if fr.is_online && !fr.instance_privacy.is_empty() {
+                                let pcol = privacy_badge_color(&fr.instance_privacy, accent);
+                                ui.txt(&fr.instance_privacy)
+                                    .sz(crate::theme::fs(8.8))
+                                    .semibold()
+                                    .fg(pcol)
+                                    .px(5.5)
+                                    .py(1.5)
+                                    .bg(tint_alpha(pcol, 24))
+                                    .bd(1.0, tint_alpha(pcol, 115))
+                                    .bevel_rounded(4.0, 1.0);
+                            }
+                        })
+                        .align_center()
+                        .gap(5.0);
                         let loc = if !fr.is_online {
                             "Offline"
                         } else if !fr.instance_name.is_empty() {

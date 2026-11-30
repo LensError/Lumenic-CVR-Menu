@@ -107,6 +107,8 @@ fn compact_toggle_cell(
                 })
                 .w(crate::theme::text_box(50.0))
                 .h(crate::theme::text_box(22.0))
+                .p(0.0)
+                .center()
                 .bg(if active {
                     tint_alpha(EMERALD, 45)
                 } else {
@@ -1143,6 +1145,132 @@ fn render_lumenic_settings(
                 });
             }
         }
+        });
+    }
+
+    let show_vr_menu_layout = in_general
+        && m(
+            "VR Menu Scale & Distance",
+            "vr menu scale distance size main quick keyboard layout",
+        );
+    if show_vr_menu_layout {
+        hits += 1;
+        render_subcat_card(ui, "VR Menu Scale & Distance", None, accent, |_| {}, |ui| {
+            ui.txt("Adjust VR menu size and distance. The VR Keyboard automatically follows the active menu so it stays in front without clipping.")
+                .sz(crate::theme::fs(10.5))
+                .fg(TEXT_MUTED)
+                .wrap();
+
+            let mut render_vr_slider = |key: &str,
+                                        widget_id: &str,
+                                        label: &str,
+                                        tooltip: &str,
+                                        current: f32,
+                                        min_pct: f32,
+                                        max_pct: f32|
+             -> Option<f32> {
+                let pct = (current * 100.0).round().clamp(min_pct, max_pct) as i32;
+                let slot = state
+                    .main_menu
+                    .settings_sliders
+                    .entry(String::from(key))
+                    .or_insert((pct as f32, pct));
+                if slot.1 != pct {
+                    slot.0 = pct as f32;
+                    slot.1 = pct;
+                }
+                let (cur_f, last_i) = (&mut slot.0, &mut slot.1);
+                let mut emitted: Option<f32> = None;
+                let mut row_resp = ui
+                    .col(|ui| {
+                        let sl = crate::widgets::styled_slider(
+                            ui,
+                            widget_id,
+                            label,
+                            &format!("{:.2}x", pct as f32 / 100.0),
+                            cur_f,
+                            min_pct..=max_pct,
+                            accent,
+                            true,
+                            false,
+                        );
+                        if sl.changed {
+                            let snapped = (((*cur_f) / 5.0).round() * 5.0).clamp(min_pct, max_pct) as i32;
+                            *cur_f = snapped as f32;
+                            if snapped != *last_i {
+                                *last_i = snapped;
+                                emitted = Some(snapped as f32 / 100.0);
+                            }
+                        }
+                    })
+                    .px(8.0)
+                    .py(6.0)
+                    .bg(card_inner_bg())
+                    .bd(1.0, border_subtle())
+                    .bevel_rounded(6.0, 1.3);
+                if row_resp.hovered() {
+                    state.main_menu.hovered_tooltip = String::from(tooltip);
+                }
+                emitted
+            };
+
+            if let Some(v) = render_vr_slider(
+                "lm_vr_mm_scale",
+                "mm_set_lm_vr_mm_scale",
+                "VR Main Menu Scale",
+                "Scale multiplier for Main Menu and its Virtual Keyboard in VR (0.70x - 1.50x).",
+                state.host.vr_main_menu_scale,
+                70.0,
+                150.0,
+            ) {
+                actions.push(UiAction::SetVrMainMenuScale { value: v });
+            }
+
+            if let Some(v) = render_vr_slider(
+                "lm_vr_mm_dist",
+                "mm_set_lm_vr_mm_dist",
+                "VR Main Menu Distance",
+                "Distance multiplier for Main Menu and its Virtual Keyboard in VR (0.70x - 1.60x).",
+                state.host.vr_main_menu_distance,
+                70.0,
+                160.0,
+            ) {
+                actions.push(UiAction::SetVrMainMenuDistance { value: v });
+            }
+
+            if let Some(v) = render_vr_slider(
+                "lm_vr_qm_scale",
+                "mm_set_lm_vr_qm_scale",
+                "VR Quick Menu Scale",
+                "Scale multiplier for Quick Menu and its Virtual Keyboard in VR (0.70x - 1.50x).",
+                state.host.vr_quick_menu_scale,
+                70.0,
+                150.0,
+            ) {
+                actions.push(UiAction::SetVrQuickMenuScale { value: v });
+            }
+
+            ui.row(|ui| {
+                ui.txt("").grow(1.0);
+                if ui
+                    .btn_with("mm_set_lm_vr_layout_reset", |ui| {
+                        ui.txt("Reset VR Menu Layout")
+                            .sz(crate::theme::fs(10.5))
+                            .semibold()
+                            .fg(TEXT_PRIMARY);
+                    })
+                    .px(10.0)
+                    .py(5.0)
+                    .bg(tile_idle_bg())
+                    .hover_bg(tile_idle_hover())
+                    .bd(1.0, border_subtle())
+                    .bevel_rounded(6.0, 1.3)
+                    .clicked()
+                {
+                    push_click(actions);
+                    actions.push(UiAction::ResetVrMenuLayout);
+                }
+            });
         });
     }
 

@@ -353,8 +353,24 @@ pub fn render_avatar_settings_page(
         // COLUMN 2: PROFILES PANEL (DEFAULT + SAVED + EDIT/REORDER + ADD NEW)
         // =====================================================================
         let edit_mode = state.main_menu.aas_profile_edit_mode;
+        if edit_mode {
+            let target = profiles
+                .iter()
+                .find(|profile| **profile == state.main_menu.aas_profile_editor_target)
+                .cloned()
+                .or_else(|| {
+                    profiles
+                        .iter()
+                        .find(|profile| **profile == active_profile_display)
+                        .cloned()
+                })
+                .or_else(|| profiles.first().cloned())
+                .unwrap_or_default();
+            if state.main_menu.aas_profile_editor_target != target {
+                state.main_menu.aas_profile_editor_target = target;
+            }
+        }
         ui.col(|ui| {
-            // Header: Profiles + Edit Mode Toggle
             ui.row(|ui| {
                 ui.txt("Profiles")
                     .sz(crate::theme::fs(13.0))
@@ -368,15 +384,15 @@ pub fn render_avatar_settings_page(
                             icons::icon(ui, icons::EDIT, 13.0)
                                 .fg(if edit_mode { accent } else { TEXT_MUTED });
                             ui.txt(if edit_mode { "Done" } else { "Edit" })
-                                .sz(crate::theme::fs(10.0))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(if edit_mode { TEXT_PRIMARY } else { TEXT_MUTED });
                         })
                         .center()
                         .gap(4.0);
                     })
-                    .px(8.0)
-                    .py(4.0)
+                    .px(10.0)
+                    .py(6.0)
                     .bg(if edit_mode {
                         tint_alpha(accent, 48)
                     } else {
@@ -395,15 +411,22 @@ pub fn render_avatar_settings_page(
                     .clicked()
                 {
                     push_click(actions);
-                    state.main_menu.aas_profile_edit_mode = !edit_mode;
+                    let next_edit_mode = !edit_mode;
+                    state.main_menu.aas_profile_edit_mode = next_edit_mode;
+                    if next_edit_mode {
+                        state.main_menu.aas_profile_editor_target =
+                            if profiles.iter().any(|profile| profile == &active_profile_display) {
+                                active_profile_display.to_owned()
+                            } else {
+                                profiles.first().cloned().unwrap_or_default()
+                            };
+                    }
                 }
             })
             .align_center()
             .gap(6.0);
 
-            // Scrollable profile list
             ui.scroll("mm_aas_profiles_scroll", |ui| {
-                // Default profile row
                 let default_selected = active_profile_display.eq_ignore_ascii_case("default");
                 if ui
                     .btn_with("mm_aas_prof_default", |ui| {
@@ -437,7 +460,7 @@ pub fn render_avatar_settings_page(
                         .grow(1.0);
                     })
                     .px(9.0)
-                    .py(6.5)
+                    .py(8.0)
                     .bg(if default_selected {
                         tint_alpha(accent, 42)
                     } else {
@@ -463,19 +486,25 @@ pub fn render_avatar_settings_page(
                     });
                 }
 
-                // Saved user profiles
                 for (idx, prof) in profiles.iter().enumerate() {
                     let is_selected = active_profile_display == prof.as_str();
                     let is_staged_this = !staged_profile.is_empty() && staged_profile == *prof;
+                    let editor_selected =
+                        edit_mode && state.main_menu.aas_profile_editor_target == *prof;
+                    let highlighted = if edit_mode {
+                        editor_selected
+                    } else {
+                        is_selected
+                    };
 
-                    ui.row(|ui| {
-                        if ui
-                            .btn_with(&format!("mm_aas_prof_item_{idx}"), |ui| {
+                    if ui
+                        .btn_with(&format!("mm_aas_prof_item_{idx}"), |ui| {
+                            ui.col(|ui| {
                                 ui.row(|ui| {
                                     ui.txt(prof)
-                                        .sz(crate::theme::fs(11.0))
+                                        .sz(crate::theme::fs(11.5))
                                         .semibold()
-                                        .fg(if is_selected {
+                                        .fg(if highlighted {
                                             TEXT_PRIMARY
                                         } else {
                                             TEXT_MUTED
@@ -490,51 +519,138 @@ pub fn render_avatar_settings_page(
                                     }
                                 })
                                 .align_center()
-                                .gap(4.0)
+                                .gap(5.0)
                                 .grow(1.0);
+
+                                if edit_mode && editor_selected {
+                                    ui.txt("Selected for editing")
+                                        .sz(crate::theme::fs(9.0))
+                                        .fg(accent);
+                                }
                             })
-                            .grow(1.0)
-                            .min_w(0.0)
-                            .px(9.0)
-                            .py(6.5)
-                            .bg(if is_selected {
-                                tint_alpha(accent, 42)
+                            .gap(2.0)
+                            .grow(1.0);
+                        })
+                        .w_frac(1.0)
+                        .px(10.0)
+                        .py(7.0)
+                        .bg(if highlighted {
+                            tint_alpha(accent, 42)
+                        } else {
+                            card_inner_bg()
+                        })
+                        .hover_bg(tile_idle_hover())
+                        .bd(
+                            1.0,
+                            if highlighted {
+                                tint_alpha(accent, 190)
                             } else {
-                                card_inner_bg()
-                            })
-                            .hover_bg(tile_idle_hover())
-                            .bd(
-                                1.0,
-                                if is_selected {
-                                    tint_alpha(accent, 190)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
-                            .bevel_rounded(6.0, 1.3)
-                            .clicked()
-                            && !edit_mode
-                        {
-                            push_click(actions);
+                                border_subtle()
+                            },
+                        )
+                        .bevel_rounded(6.5, 1.3)
+                        .clicked()
+                    {
+                        push_click(actions);
+                        if edit_mode {
+                            state.main_menu.aas_profile_editor_target = prof.clone();
+                        } else {
                             actions.push(UiAction::AvatarLoadProfile {
                                 profile: prof.clone(),
                                 mode: String::new(),
                             });
                         }
+                    }
+                }
+            })
+            .grow(1.0)
+            .gap(5.0);
 
-                        if edit_mode {
-                            // Reorder Up
-                            if idx > 0
-                                && ui
-                                    .btn_with(&format!("mm_aas_prof_up_{idx}"), |ui| {
-                                        icons::icon(ui, icons::ARROW_UP, 13.0).fg(TEXT_PRIMARY);
+            if edit_mode {
+                let selected = profiles
+                    .iter()
+                    .position(|profile| profile == &state.main_menu.aas_profile_editor_target)
+                    .or_else(|| {
+                        profiles
+                            .iter()
+                            .position(|profile| profile == &active_profile_display)
+                    })
+                    .or_else(|| (!profiles.is_empty()).then_some(0));
+
+                ui.col(|ui| {
+                    ui.row(|ui| {
+                        ui.txt("Selected Preset")
+                            .sz(crate::theme::fs(10.5))
+                            .bold()
+                            .fg(TEXT_MUTED)
+                            .grow(1.0);
+                    })
+                    .align_center()
+                    .gap(5.0);
+
+                    if let Some(idx) = selected {
+                        let profile = profiles[idx].as_str();
+                        ui.txt(profile)
+                            .sz(crate::theme::fs(12.0))
+                            .bold()
+                            .fg(TEXT_PRIMARY)
+                            .ellipsis();
+
+                        if ui
+                            .btn_with("mm_aas_prof_save_selected", |ui| {
+                                ui.row(|ui| {
+                                    icons::icon(ui, icons::SAVE, 14.0).fg(EMERALD);
+                                    ui.col(|ui| {
+                                        ui.txt("Save Current to Preset")
+                                            .sz(crate::theme::fs(11.0))
+                                            .semibold()
+                                            .fg(TEXT_PRIMARY);
+                                        ui.txt("Updates the current avatar settings")
+                                            .sz(crate::theme::fs(8.8))
+                                            .fg(TEXT_MUTED);
                                     })
-                                    .p(4.0)
-                                    .bg(tile_idle_bg())
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(1.0, border_subtle())
-                                    .bevel_rounded(4.5, 1.2)
-                                    .clicked()
+                                    .gap(1.0)
+                                    .grow(1.0);
+                                })
+                                .align_center()
+                                .gap(7.0)
+                                .grow(1.0);
+                            })
+                            .w_frac(1.0)
+                            .px(9.0)
+                            .py(8.0)
+                            .bg(tint_alpha(EMERALD, 38))
+                            .hover_bg(tint_alpha(EMERALD, 68))
+                            .bd(1.0, tint_alpha(EMERALD, 165))
+                            .bevel_rounded(6.5, 1.3)
+                            .clicked()
+                        {
+                            push_click(actions);
+                            actions.push(UiAction::AvatarSaveProfile {
+                                profile: profiles[idx].clone(),
+                            });
+                        }
+
+                        ui.row(|ui| {
+                            let up_enabled = idx > 0;
+                            if ui
+                                .btn_with("mm_aas_prof_move_up", |ui| {
+                                    ui.txt("Move Up")
+                                        .sz(crate::theme::fs(10.5))
+                                        .semibold()
+                                        .align(TextAlign::Center)
+                                        .fg(if up_enabled { TEXT_PRIMARY } else { TEXT_DIM })
+                                        .grow(1.0);
+                                })
+                                .grow(1.0)
+                                .py(7.0)
+                                .bg(tile_idle_bg())
+                                .hover_bg(tile_idle_hover())
+                                .bd(1.0, border_subtle())
+                                .bevel_rounded(5.5, 1.3)
+                                .opacity(if up_enabled { 1.0 } else { 0.5 })
+                                .clicked()
+                                && up_enabled
                             {
                                 push_click(actions);
                                 let mut reordered = profiles.clone();
@@ -543,18 +659,30 @@ pub fn render_avatar_settings_page(
                                     profiles: reordered,
                                 });
                             }
-                            // Reorder Down
-                            if idx + 1 < profiles.len()
-                                && ui
-                                    .btn_with(&format!("mm_aas_prof_dn_{idx}"), |ui| {
-                                        icons::icon(ui, icons::ARROW_DOWN, 13.0).fg(TEXT_PRIMARY);
-                                    })
-                                    .p(4.0)
-                                    .bg(tile_idle_bg())
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(1.0, border_subtle())
-                                    .bevel_rounded(4.5, 1.2)
-                                    .clicked()
+
+                            let down_enabled = idx + 1 < profiles.len();
+                            if ui
+                                .btn_with("mm_aas_prof_move_down", |ui| {
+                                    ui.txt("Move Down")
+                                        .sz(crate::theme::fs(10.5))
+                                        .semibold()
+                                        .align(TextAlign::Center)
+                                        .fg(if down_enabled {
+                                            TEXT_PRIMARY
+                                        } else {
+                                            TEXT_DIM
+                                        })
+                                        .grow(1.0);
+                                })
+                                .grow(1.0)
+                                .py(7.0)
+                                .bg(tile_idle_bg())
+                                .hover_bg(tile_idle_hover())
+                                .bd(1.0, border_subtle())
+                                .bevel_rounded(5.5, 1.3)
+                                .opacity(if down_enabled { 1.0 } else { 0.5 })
+                                .clicked()
+                                && down_enabled
                             {
                                 push_click(actions);
                                 let mut reordered = profiles.clone();
@@ -563,131 +691,148 @@ pub fn render_avatar_settings_page(
                                     profiles: reordered,
                                 });
                             }
-                            // Save / Overwrite
-                            if ui
-                                .btn_with(&format!("mm_aas_prof_save_{idx}"), |ui| {
-                                    icons::icon(ui, icons::SAVE, 13.0).fg(EMERALD);
-                                })
-                                .p(4.0)
-                                .bg(tint_alpha(EMERALD, 36))
-                                .hover_bg(tint_alpha(EMERALD, 65))
-                                .bd(1.0, tint_alpha(EMERALD, 150))
-                                .bevel_rounded(4.5, 1.2)
-                                .clicked()
-                            {
-                                push_click(actions);
-                                actions.push(UiAction::AvatarSaveProfile {
-                                    profile: prof.clone(),
-                                });
-                            }
-                            // Delete
-                            if ui
-                                .btn_with(&format!("mm_aas_prof_del_{idx}"), |ui| {
-                                    icons::icon(ui, icons::TRASH, 13.0).fg(RED);
-                                })
-                                .p(4.0)
-                                .bg(tint_alpha(RED, 36))
-                                .hover_bg(tint_alpha(RED, 65))
-                                .bd(1.0, tint_alpha(RED, 150))
-                                .bevel_rounded(4.5, 1.2)
-                                .clicked()
-                            {
-                                push_click(actions);
-                                actions.push(UiAction::AvatarDeleteProfile {
-                                    profile: prof.clone(),
-                                });
-                            }
-                        }
-                    })
-                    .align_center()
-                    .gap(3.0);
-                }
-            })
-            .grow(1.0)
-            .gap(5.0);
-
-            // Add New Profile row (max 12 chars matching CVR vanilla)
-            ui.col(|ui| {
-                let mut inp_resp = ui
-                    .input(
-                        "mm_aas_new_profile",
-                        &mut state.main_menu.aas_new_profile_input,
-                    )
-                    .placeholder("New profile (max 12)")
-                    .w_frac(1.0)
-                    .px(8.0)
-                    .py(5.5)
-                    .bg(card_inner_bg())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(5.5, 1.2);
-
-                if is_vr && inp_resp.clicked() {
-                    actions.push(UiAction::OpenVirtualKeyboard {
-                        surface_id: 0,
-                        field_id: String::from("mm_aas_new_profile"),
-                        initial_text: state.main_menu.aas_new_profile_input.text().to_owned(),
-                        title: String::from("New Avatar Profile"),
-                        placeholder: String::from("Profile name..."),
-                        max_len: 12,
-                        hidden: false,
-                    });
-                }
-
-                let draft: String = state
-                    .main_menu
-                    .aas_new_profile_input
-                    .text()
-                    .trim()
-                    .chars()
-                    .take(12)
-                    .collect();
-                let can_save = !draft.is_empty() && !draft.eq_ignore_ascii_case("default");
-                if ui
-                    .btn_with("mm_aas_prof_add", |ui| {
-                        ui.row(|ui| {
-                            icons::icon(ui, icons::ADD, 14.0)
-                                .fg(if can_save { accent } else { TEXT_DIM });
-                            ui.txt("Save New Profile")
-                                .sz(crate::theme::fs(10.5))
-                                .semibold()
-                                .fg(if can_save { TEXT_PRIMARY } else { TEXT_MUTED });
                         })
-                        .center()
-                        .gap(4.0)
-                        .grow(1.0);
-                    })
-                    .w_frac(1.0)
-                    .py(6.0)
-                    .bg(if can_save {
-                        tint_alpha(accent, 42)
+                        .gap(5.0);
+
+                        if ui
+                            .btn_with("mm_aas_prof_delete_selected", |ui| {
+                                ui.row(|ui| {
+                                    icons::icon(ui, icons::TRASH, 13.0).fg(RED);
+                                    ui.txt("Delete Preset")
+                                        .sz(crate::theme::fs(10.5))
+                                        .semibold()
+                                        .fg(RED)
+                                        .grow(1.0);
+                                })
+                                .align_center()
+                                .gap(6.0)
+                                .grow(1.0);
+                            })
+                            .w_frac(1.0)
+                            .px(8.0)
+                            .py(7.0)
+                            .bg(tint_alpha(RED, 28))
+                            .hover_bg(tint_alpha(RED, 52))
+                            .bd(1.0, tint_alpha(RED, 135))
+                            .bevel_rounded(5.5, 1.3)
+                            .clicked()
+                        {
+                            push_click(actions);
+                            actions.push(UiAction::AvatarDeleteProfile {
+                                profile: profiles[idx].clone(),
+                            });
+                            state.main_menu.aas_profile_editor_target.clear();
+                        }
                     } else {
-                        tile_idle_bg()
-                    })
-                    .hover_bg(if can_save {
-                        tint_alpha(accent, 72)
-                    } else {
-                        tile_idle_hover()
-                    })
-                    .bd(
-                        1.0,
-                        if can_save {
-                            tint_alpha(accent, 170)
+                        ui.txt("Create a preset below, then select it here to save, reorder, or delete.")
+                            .sz(crate::theme::fs(10.0))
+                            .fg(TEXT_MUTED)
+                            .wrap();
+                    }
+                })
+                .w_frac(1.0)
+                .p(9.0)
+                .gap(7.0)
+                .bg(card_inner_bg())
+                .bd(1.0, border_subtle())
+                .bevel_rounded(7.0, 1.3);
+            } else {
+                ui.col(|ui| {
+                    ui.txt("Save a new preset")
+                        .sz(crate::theme::fs(10.5))
+                        .bold()
+                        .fg(TEXT_PRIMARY);
+                    ui.txt("Captures the current avatar settings.")
+                        .sz(crate::theme::fs(8.8))
+                        .fg(TEXT_MUTED)
+                        .wrap();
+
+                    let mut inp_resp = ui
+                        .input(
+                            "mm_aas_new_profile",
+                            &mut state.main_menu.aas_new_profile_input,
+                        )
+                        .placeholder("Preset name (max 12)")
+                        .w_frac(1.0)
+                        .px(9.0)
+                        .py(7.0)
+                        .bg(card_inner_bg())
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(6.0, 1.2);
+
+                    if is_vr && inp_resp.clicked() {
+                        actions.push(UiAction::OpenVirtualKeyboard {
+                            surface_id: 0,
+                            field_id: String::from("mm_aas_new_profile"),
+                            initial_text: state.main_menu.aas_new_profile_input.text().to_owned(),
+                            title: String::from("New Avatar Profile"),
+                            placeholder: String::from("Profile name..."),
+                            max_len: 12,
+                            hidden: false,
+                        });
+                    }
+
+                    let draft: String = state
+                        .main_menu
+                        .aas_new_profile_input
+                        .text()
+                        .trim()
+                        .chars()
+                        .take(12)
+                        .collect();
+                    let can_save = !draft.is_empty() && !draft.eq_ignore_ascii_case("default");
+                    if ui
+                        .btn_with("mm_aas_prof_add", |ui| {
+                            ui.row(|ui| {
+                                icons::icon(ui, icons::ADD, 14.0)
+                                    .fg(if can_save { accent } else { TEXT_DIM });
+                                ui.txt("Save Preset")
+                                    .sz(crate::theme::fs(11.0))
+                                    .semibold()
+                                    .fg(if can_save { TEXT_PRIMARY } else { TEXT_MUTED });
+                            })
+                            .center()
+                            .gap(5.0)
+                            .grow(1.0);
+                        })
+                        .w_frac(1.0)
+                        .py(9.0)
+                        .bg(if can_save {
+                            tint_alpha(accent, 42)
                         } else {
-                            border_subtle()
-                        },
-                    )
-                    .bevel_rounded(5.5, 1.3)
-                    .clicked()
-                    && can_save
-                {
-                    push_click(actions);
-                    actions.push(UiAction::AvatarSaveProfile { profile: draft });
-                    state.main_menu.aas_new_profile_input = lumenic::TextEditState::new();
-                }
-            })
-            .gap(5.0);
+                            tile_idle_bg()
+                        })
+                        .hover_bg(if can_save {
+                            tint_alpha(accent, 72)
+                        } else {
+                            tile_idle_hover()
+                        })
+                        .bd(
+                            1.0,
+                            if can_save {
+                                tint_alpha(accent, 170)
+                            } else {
+                                border_subtle()
+                            },
+                        )
+                        .bevel_rounded(6.0, 1.3)
+                        .clicked()
+                        && can_save
+                    {
+                        push_click(actions);
+                        actions.push(UiAction::AvatarSaveProfile { profile: draft });
+                        state.main_menu.aas_new_profile_input = lumenic::TextEditState::new();
+                    }
+                })
+                .w_frac(1.0)
+                .p(9.0)
+                .gap(6.0)
+                .bg(card_inner_bg())
+                .bd(1.0, border_subtle())
+                .bevel_rounded(7.0, 1.3);
+            }
         })
-        .w(218.0)
+        .w(264.0)
         .p(10.0)
         .gap(8.0)
         .bg(card_bg())
@@ -742,7 +887,7 @@ pub fn render_avatar_settings_page(
             .align_center()
             .gap(7.0);
 
-            // Pinned full-width Global Avatar Scale bar (GS2 UniversalScaling)
+            // Pinned full-width Global Avatar Height bar (GS2 UniversalScaling)
             {
                 let cur_h = state.host.avatar_settings.avatar_height.max(0.05);
                 let init_h = state.host.avatar_settings.initial_height.max(0.05);
@@ -754,7 +899,7 @@ pub fn render_avatar_settings_page(
                 ui.col(|ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::AVATAR, 14.0).fg(if allowed { accent } else { AMBER });
-                        ui.txt("Global Avatar Scale")
+                        ui.txt("Global Avatar Height")
                             .sz(crate::theme::fs(11.5))
                             .bold()
                             .fg(TEXT_PRIMARY)
@@ -852,6 +997,11 @@ pub fn render_avatar_settings_page(
                     },
                 )
                 .bevel_rounded(7.5, 1.4);
+
+                ui.txt("Persisted globally by ChilloutVR. Worlds can still lock or clamp this range.")
+                    .sz(crate::theme::fs(8.8))
+                    .fg(TEXT_MUTED)
+                    .px(2.0);
             }
 
             // Parameter grid
@@ -999,45 +1149,55 @@ fn render_param_card(
                 .semibold()
                 .fg(TEXT_PRIMARY)
                 .ellipsis();
-            let cur_idx = entry.val_x.round() as i32;
-            ui.row(|ui| {
-                for (i, opt) in entry.options.iter().enumerate() {
-                    let active = cur_idx == i as i32;
-                    if ui
-                        .btn_with(&format!("mm_aas_dd_{}_{i}", entry.param), |ui| {
-                            ui.txt(opt)
-                                .sz(crate::theme::fs(10.0))
-                                .semibold()
-                                .align(TextAlign::Center)
-                                .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                                .ellipsis()
-                                .grow(1.0);
-                        })
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .py(5.0)
-                        .bg(if active { tint_alpha(accent, 52) } else { tile_idle_bg() })
-                        .hover_bg(tile_idle_hover())
-                        .bd(
-                            1.0,
-                            if active {
-                                tint_alpha(accent, 190)
-                            } else {
-                                border_subtle()
-                            },
-                        )
-                        .bevel_rounded(5.0, 1.3)
-                        .clicked()
-                    {
-                        push_click(actions);
-                        actions.push(UiAction::AvatarSetParam {
+            let cur_idx = entry.val_x.round().max(0.0) as usize;
+            let selected_label = entry
+                .options
+                .get(cur_idx)
+                .map(String::as_str)
+                .unwrap_or("Select an option");
+            if ui
+                .btn_with(&format!("mm_aas_dd_{}", entry.param), |ui| {
+                    ui.row(|ui| {
+                        ui.txt(selected_label)
+                            .sz(crate::theme::fs(10.5))
+                            .semibold()
+                            .fg(TEXT_PRIMARY)
+                            .ellipsis()
+                            .grow(1.0);
+                        icons::icon(ui, icons::CHEVRON_DOWN, 14.0).fg(accent);
+                    })
+                    .align_center()
+                    .gap(6.0)
+                    .grow(1.0);
+                })
+                .w_frac(1.0)
+                .px(9.0)
+                .py(7.0)
+                .bg(tint_alpha(accent, 32))
+                .hover_bg(tint_alpha(accent, 58))
+                .bd(1.0, tint_alpha(accent, 145))
+                .bevel_rounded(6.0, 1.3)
+                .clicked()
+            {
+                push_click(actions);
+                let options = entry
+                    .options
+                    .iter()
+                    .enumerate()
+                    .map(|(idx, label)| crate::state::DropdownOption {
+                        label: label.clone(),
+                        action: UiAction::AvatarSetParam {
                             param: entry.param.clone(),
-                            value: i as f32,
-                        });
-                    }
-                }
-            })
-            .gap(4.0);
+                            value: idx as f32,
+                        },
+                        selected: idx == cur_idx,
+                    })
+                    .collect();
+                state.main_menu.active_dropdown = Some(crate::state::ActiveDropdown {
+                    title: entry.name.clone(),
+                    options,
+                });
+            }
         }
         "colorpicker" => {
             let swatch = Color::rgb(
