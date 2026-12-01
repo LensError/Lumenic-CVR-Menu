@@ -2,8 +2,10 @@ pub mod avatar_settings_view;
 pub mod content_browser;
 pub mod ext;
 pub mod ext_view;
+pub mod i18n;
 pub mod icons;
 pub mod main_menu;
+pub mod onboarding;
 pub mod quick_menu;
 pub mod settings_view;
 pub mod social_view;
@@ -14,7 +16,7 @@ pub mod uix_view;
 pub mod virtual_keyboard;
 pub mod widgets;
 
-pub const ABI_VERSION: u32 = 8;
+pub const ABI_VERSION: u32 = 9;
 
 pub const SURFACE_MAIN: u32 = 0;
 pub const SURFACE_QUICK: u32 = 1;
@@ -1212,6 +1214,7 @@ pub unsafe extern "C" fn lumenic_cvr_push_domain_json(
                 hnd.state.host.player_color_presets = catalog.player_color_presets;
                 hnd.state.host.player_color_swatches = catalog.player_color_swatches;
                 hnd.state.host.whats_new_notes = catalog.whats_new_notes;
+                hnd.state.host.available_locales = catalog.available_locales;
                 hnd.mark_surface_dirty(SURFACE_MAIN);
             }
             DOMAIN_UILIB => {
@@ -1351,6 +1354,52 @@ pub unsafe extern "C" fn lumenic_cvr_push_extensions_json(
             serde_json::from_slice(bytes).map_err(|e| format!("extensions JSON parse error: {e}"))?;
         hnd.state.extensions = snapshot;
         hnd.state.extensions_rev = hnd.state.extensions_rev.wrapping_add(1);
+        hnd.mark_all_dirty();
+        Ok(())
+    }));
+
+    match res {
+        Ok(Ok(())) => true,
+        Ok(Err(err)) => {
+            set_last_error(err);
+            false
+        }
+        Err(payload) => {
+            set_last_error(panic_payload_to_string(payload));
+            false
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lumenic_cvr_set_locale_override(
+    handle: *mut HostHandle,
+    code_ptr: *const u8,
+    code_len: usize,
+    json_ptr: *const u8,
+    json_len: usize,
+) -> bool {
+    clear_last_error();
+    let Some(hnd) = (unsafe { handle.as_mut() }) else {
+        set_last_error("lumenic_cvr_set_locale_override: null handle");
+        return false;
+    };
+    let res = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
+        let code = if code_ptr.is_null() || code_len == 0 {
+            "en"
+        } else {
+            let code_bytes = unsafe { checked_slice(code_ptr, code_len)? };
+            std::str::from_utf8(code_bytes).map_err(|e| format!("invalid locale code utf8: {e}"))?
+        };
+        let json_opt = if json_ptr.is_null() || json_len == 0 {
+            None
+        } else {
+            let json_bytes = unsafe { checked_slice(json_ptr, json_len)? };
+            let s = std::str::from_utf8(json_bytes)
+                .map_err(|e| format!("invalid locale override utf8: {e}"))?;
+            Some(s)
+        };
+        crate::i18n::set_locale_override_json(code, json_opt)?;
         hnd.mark_all_dirty();
         Ok(())
     }));
@@ -3210,6 +3259,156 @@ mod tests {
                 dc_json.contains("\"kind\":\"double_click\""),
                 "expected double_click ExtEvent, got: {dc_json}"
             );
+
+            lumenic_cvr_destroy(handle);
+        }
+    }
+
+    #[test]
+    fn ffi_audit_multi_locale_bounds() {
+        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        assert!(!handle.is_null());
+
+        unsafe {
+            for meta in crate::i18n::BUILTIN_LOCALES {
+                {
+                    let hnd = &mut *handle;
+                    hnd.state.host.ui_language = String::from(meta.code);
+                    hnd.state.host.font_scale = 1.5;
+                    hnd.state.host.onboarding_completed = true;
+                    hnd.state.host.disclaimer_accepted = true;
+                    hnd.state.main_menu.active_tab = String::from("home");
+                }
+                let mm_home = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+                assert_eq!(mm_home & STEP_FLAG_ERROR_OR_PANIC, 0, "main home panic in {}", meta.code);
+                assert_ne!(mm_home & STEP_FLAG_RENDERED, 0, "main home not rendered in {}", meta.code);
+
+                {
+                    let hnd = &mut *handle;
+                    hnd.state.main_menu.active_tab = String::from("settings");
+                    hnd.state.main_menu.settings_tab = 0;
+                }
+                let mm_set = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+                assert_eq!(mm_set & STEP_FLAG_ERROR_OR_PANIC, 0, "main settings panic in {}", meta.code);
+
+                let qm = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
+                assert_eq!(qm & STEP_FLAG_ERROR_OR_PANIC, 0, "quick menu panic in {}", meta.code);
+                assert_ne!(qm & STEP_FLAG_RENDERED, 0, "quick menu not rendered in {}", meta.code);
+            }
+
+            lumenic_cvr_destroy(handle);
+        }
+    }
+
+    #[test]
+    fn ffi_onboarding_flow_and_spotlight_tour() {
+        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        assert!(!handle.is_null());
+
+        unsafe {
+            let click_label = |h: *mut HostHandle, surface: u32, label: &str| {
+                let _ = lumenic_cvr_step(h, surface, 0.016, true);
+                let rect = {
+                    let hnd = &*h;
+                    let sid = if surface == SURFACE_MAIN {
+                        hnd.main_surface
+                    } else {
+                        hnd.quick_surface
+                    };
+                    hnd.host
+                        .surface(sid)
+                        .unwrap()
+                        .ui()
+                        .semantics()
+                        .iter()
+                        .find(|n| n.label == label)
+                        .map(|n| n.bounds)
+                        .unwrap_or_else(|| panic!("expected button with label '{label}' on surface {surface}"))
+                };
+                let cx = rect.x + rect.w * 0.5;
+                let cy = rect.y + rect.h * 0.5;
+                lumenic_cvr_pointer_move(h, surface, cx, cy);
+                let _ = lumenic_cvr_step(h, surface, 0.016, false);
+                lumenic_cvr_pointer_down(h, surface, 0);
+                let _ = lumenic_cvr_step(h, surface, 0.016, false);
+                lumenic_cvr_pointer_up(h, surface, 0);
+                let _ = lumenic_cvr_step(h, surface, 0.016, false);
+            };
+
+            {
+                let hnd = &mut *handle;
+                hnd.state.host.onboarding_completed = false;
+                hnd.state.host.disclaimer_accepted = false;
+                hnd.state.host.ui_language = String::from("en");
+            }
+
+            // 1. Auto-starts at Language Picker.
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+            assert_eq!(
+                (*handle).state.main_menu.onboarding_stage,
+                crate::state::OnboardingStage::Language
+            );
+
+            // 2. Continue -> WelcomeDisclaimer (since disclaimer_accepted == false).
+            click_label(handle, SURFACE_MAIN, "Continue");
+            assert_eq!(
+                (*handle).state.main_menu.onboarding_stage,
+                crate::state::OnboardingStage::WelcomeDisclaimer
+            );
+
+            // 3. Accept disclaimer -> QuickSettings page 0 -> page 1 -> TourOffer.
+            click_label(handle, SURFACE_MAIN, "I Understand, Continue");
+            assert_eq!(
+                (*handle).state.main_menu.onboarding_stage,
+                crate::state::OnboardingStage::QuickSettings
+            );
+            click_label(handle, SURFACE_MAIN, "Next");
+            assert_eq!((*handle).state.main_menu.onboarding_quick_page, 1);
+            click_label(handle, SURFACE_MAIN, "Next");
+            assert_eq!(
+                (*handle).state.main_menu.onboarding_stage,
+                crate::state::OnboardingStage::TourOffer
+            );
+
+            // 4. Start Guided Tour -> step through all 10 stops (6 MM + 4 QM).
+            click_label(handle, SURFACE_MAIN, "Start Guided Tour");
+            assert_eq!(
+                (*handle).state.main_menu.onboarding_stage,
+                crate::state::OnboardingStage::SpotlightTour(0)
+            );
+
+            let total = crate::onboarding::tour_step_count();
+            let mut saw_switch_to_quick = false;
+            for step in 0..total {
+                let surface = if crate::onboarding::is_quick_tour_active(&(*handle).state) {
+                    SURFACE_QUICK
+                } else {
+                    SURFACE_MAIN
+                };
+                // First frame populates spotlight_rects after any tab/surface switch.
+                let _ = lumenic_cvr_step(handle, surface, 0.016, true);
+                let btn_lbl = if step + 1 == total { "Finish" } else { "Next" };
+                click_label(handle, surface, btn_lbl);
+
+                let mut out_ptr = std::ptr::null();
+                let mut out_len = 0usize;
+                if lumenic_cvr_poll_actions_json(handle, &mut out_ptr, &mut out_len) {
+                    let actions_json =
+                        std::str::from_utf8(slice::from_raw_parts(out_ptr, out_len)).unwrap();
+                    if actions_json.contains("\"type\":\"SwitchTourSurface\"")
+                        && actions_json.contains("\"surface\":\"quick\"")
+                    {
+                        saw_switch_to_quick = true;
+                    }
+                }
+            }
+
+            assert!(saw_switch_to_quick, "expected tour to auto-switch to Quick Menu");
+            assert_eq!(
+                (*handle).state.main_menu.onboarding_stage,
+                crate::state::OnboardingStage::Inactive
+            );
+            assert!((*handle).state.host.onboarding_completed);
 
             lumenic_cvr_destroy(handle);
         }

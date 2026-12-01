@@ -94,6 +94,7 @@ internal sealed class HostStateBuilder
         public List<ColorPresetDto> player_color_presets;
         public List<ColorSwatchDto> player_color_swatches;
         public string whats_new_notes;
+        public List<LocaleInfoDto> available_locales;
     }
 
     private sealed class SocialDomainDto
@@ -167,6 +168,7 @@ internal sealed class HostStateBuilder
         public string[] qm_quick_actions_order;
         public string[] mm_quick_tools_order;
         public bool ui_click_sounds;
+        public float ui_click_volume;
         public string ui_sound_pack;
         public bool enable_recent_history;
         public bool qm_mod_tabs_icon_only;
@@ -177,6 +179,8 @@ internal sealed class HostStateBuilder
         public float vr_main_menu_distance;
         public float vr_quick_menu_scale;
         public bool disclaimer_accepted;
+        public bool onboarding_completed;
+        public string ui_language;
         public bool show_whats_new;
         public UpdateStatusDto update_status;
         public SystemAlertDto system_alert;
@@ -272,7 +276,8 @@ internal sealed class HostStateBuilder
             {
                 player_color_presets = _cachedColorPresets,
                 player_color_swatches = _cachedColorSwatches,
-                whats_new_notes = ModUpdateService.BundledChangelog
+                whats_new_notes = ModUpdateService.BundledChangelog,
+                available_locales = LocaleLoader.DiscoverAvailableLocales()
             });
             if (bridge.PushDomainJson(NativeBridge.DomainStaticCatalog, catalogJson))
             {
@@ -594,6 +599,7 @@ internal sealed class HostStateBuilder
             qm_quick_actions_order = ParseOrderCsv(Settings.QmQuickActionsOrder),
             mm_quick_tools_order = ParseOrderCsv(Settings.MmQuickToolsOrder),
             ui_click_sounds = Settings.UiClickSounds,
+            ui_click_volume = Settings.UiClickVolume,
             ui_sound_pack = Settings.UiSoundPack,
             enable_recent_history = Settings.EnableRecentHistory,
             qm_mod_tabs_icon_only = Settings.QmModTabsIconOnly,
@@ -604,6 +610,8 @@ internal sealed class HostStateBuilder
             vr_main_menu_distance = Settings.VrMainMenuDistance,
             vr_quick_menu_scale = Settings.VrQuickMenuScale,
             disclaimer_accepted = Settings.DisclaimerAccepted,
+            onboarding_completed = Settings.OnboardingCompleted,
+            ui_language = Settings.UiLanguage,
             show_whats_new = !string.Equals(Settings.LastSeenVersion, LumenicMenuMod.ModVersion, StringComparison.OrdinalIgnoreCase),
             update_status = mod.Updates?.BuildSnapshot() ?? new UpdateStatusDto { current_version = LumenicMenuMod.ModVersion },
             system_alert = mod.SystemAlerts?.PeekActive(),

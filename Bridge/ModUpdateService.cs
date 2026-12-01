@@ -26,11 +26,12 @@ internal sealed class ModUpdateService
 {
     public const string BundledChangelog =
         "What's New in LumenicMenu v" + LumenicMenuMod.ModVersion + ":\n\n" +
-        "- Hold-to-Confirm Actions: hold Exit to disconnect from your instance, hold Props to toggle Prop Delete Mode, and hold Go Home, Leave Group, Remove All Avatars/Props, or destructive Settings actions to prevent accidental taps.\n" +
-        "- Long-Press Audio & Haptics: subtle hold-start and completion sound effects for both Glass and SoftSub packs, plus light VR controller haptics.\n" +
-        "- Join & Leave Groups: join public groups, send join requests, or hold to leave directly from Group Detail pages.\n" +
-        "- Quick Audio Mute & Restore: one-tap mute/restore buttons next to Master, Player Voices, and Video Player sliders.\n" +
-        "- Faster Browsing & VR Scrolling: Copy ID buttons on detail pages, Messages unread counter, inline search clear buttons, scroll-to-top buttons, shimmer loaders, and smoother VR drag-scrolling across Avatar Settings, sliders, and long dropdowns.";
+        "- Guided Onboarding & Interactive Tour: First-time setup lets you pick your language, adjust text size, opacity, colors, and click sounds with live preview, and take a quick interactive tour across both Main Menu and Quick Menu. Replay anytime in Settings -> LumenicMenu.\n" +
+        "- Multi-Language Support (Work in Progress): Choose between English, Suomi (Finnish), Japanese, and Simplified Chinese, or add custom .json language packs in UserData/LumenicMenu/locales/. Note: LumenicMenu is not yet 100% translated and some parts may still appear in English.\n" +
+        "- UI Click Volume: Adjust the volume of menu hover and click sounds in Settings -> LumenicMenu and during onboarding.\n" +
+        "- Hold-to-Confirm Safety Shortcuts: Hold Exit to disconnect (or tap twice to quit), hold Props for Prop Delete Mode, and hold Go Home, Leave Group, or destructive actions so you never trigger them by accident.\n" +
+        "- Join & Leave Groups + Quick Audio Mute: Join or leave groups directly from Group Detail pages, and mute/restore Master, Player Voices, and Video Player channels in one tap.\n" +
+        "- Smoother Browsing & VR Controls: Unread counter on Messages, inline search clear buttons, scroll-to-top buttons, smoother VR drag-scrolling, and fixes for Mowods mod settings and wrapped tile labels.";
 
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/LensError/Lumenic-CVR-Menu/releases/latest";
     private const string DefaultReleasePageUrl = "https://github.com/LensError/Lumenic-CVR-Menu/releases/latest";

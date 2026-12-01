@@ -672,7 +672,7 @@ pub fn render_uix_mod_settings(
                 .btn_with("mm_uix_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
-                        ui.txt(crate::main_menu::back_button_label(state, "Home"))
+                        ui.txt(&crate::main_menu::back_button_label(state, "dock.home"))
                             .sz(crate::theme::fs(11.5))
                             .semibold()
                             .fg(TEXT_PRIMARY);

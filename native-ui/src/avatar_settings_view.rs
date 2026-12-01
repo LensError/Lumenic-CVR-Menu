@@ -22,6 +22,7 @@ pub fn render_avatar_turntable_stage(
 ) {
     let [vw, vh] = ui.viewport_size();
     let effective_status = if !state.host.disclaimer_accepted
+        || crate::onboarding::is_active(state)
         || state.host.show_whats_new
         || state.host.update_status.show_modal
         || state.host.system_alert.is_some()
@@ -189,7 +190,8 @@ pub fn render_avatar_settings_page(
                     .btn_with("mm_aas_back", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
-                            ui.txt("Back").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
+                            let b = crate::i18n::t("common.back");
+                            ui.txt(b.as_ref()).sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
                         })
                         .center()
                         .gap(3.0);
@@ -206,7 +208,8 @@ pub fn render_avatar_settings_page(
                     crate::main_menu::nav_go_back(state, "home", actions);
                 }
 
-                ui.txt("Avatar Preview")
+                let ap = crate::i18n::t("aas.avatar_preview");
+                ui.txt(ap.as_ref())
                     .sz(crate::theme::fs(12.0))
                     .bold()
                     .fg(TEXT_PRIMARY)
@@ -297,12 +300,18 @@ pub fn render_avatar_settings_page(
             if ui
                 .btn_with("mm_aas_auto_apply", |ui| {
                     ui.row(|ui| {
-                        ui.txt("Auto Apply Changes")
+                        let aa = crate::i18n::t("aas.auto_apply");
+                        ui.txt(aa.as_ref())
                             .sz(crate::theme::fs(10.5))
                             .semibold()
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
-                        ui.txt(if auto_apply { "ON" } else { "OFF" })
+                        let on_off = if auto_apply {
+                            crate::i18n::t("common.on")
+                        } else {
+                            crate::i18n::t("common.off")
+                        };
+                        ui.txt(on_off.as_ref())
                             .sz(crate::theme::fs(10.0))
                             .bold()
                             .fg(if auto_apply { EMERALD } else { TEXT_MUTED })
@@ -847,14 +856,16 @@ pub fn render_avatar_settings_page(
             // Header bar
             ui.row(|ui| {
                 icons::icon(ui, icons::SLIDERS, 16.0).fg(accent);
-                ui.txt(&format!("Avatar Settings ({})", entries.len()))
+                let aas_hdr = crate::i18n::t("mm.tool.avatar_settings");
+                ui.txt(&format!("{} ({})", aas_hdr.as_ref(), entries.len()))
                     .sz(crate::theme::fs(14.0))
                     .bold()
                     .fg(TEXT_PRIMARY)
                     .grow(1.0);
 
                 if !auto_apply && has_staged {
-                    ui.txt("STAGED PREVIEW")
+                    let sp = crate::i18n::t("aas.staged_preview");
+                    ui.txt(sp.as_ref())
                         .sz(crate::theme::fs(9.0))
                         .bold()
                         .fg(AMBER)
@@ -867,7 +878,8 @@ pub fn render_avatar_settings_page(
 
                 if ui
                     .btn_with("mm_aas_reset_def", |ui| {
-                        ui.txt("Reset Defaults")
+                        let rd = crate::i18n::t("aas.reset_defaults");
+                        ui.txt(rd.as_ref())
                             .sz(crate::theme::fs(10.5))
                             .semibold()
                             .fg(TEXT_PRIMARY);
@@ -899,14 +911,16 @@ pub fn render_avatar_settings_page(
                 ui.col(|ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::AVATAR, 14.0).fg(if allowed { accent } else { AMBER });
-                        ui.txt("Global Avatar Height")
+                        let gh = crate::i18n::t("aas.global_height");
+                        ui.txt(gh.as_ref())
                             .sz(crate::theme::fs(11.5))
                             .bold()
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
 
                         if !allowed {
-                            ui.txt("LOCKED BY WORLD")
+                            let lbw = crate::i18n::t("aas.locked_by_world");
+                            ui.txt(lbw.as_ref())
                                 .sz(crate::theme::fs(8.5))
                                 .bold()
                                 .fg(AMBER)

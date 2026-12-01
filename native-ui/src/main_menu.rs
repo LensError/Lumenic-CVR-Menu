@@ -247,6 +247,7 @@ pub fn nav_go_back(state: &mut AppState, fallback_tab: &str, actions: &mut Vec<U
 
 pub(crate) fn has_active_modal(state: &AppState) -> bool {
     state.host.content.group_mod_prompt.is_some()
+        || crate::onboarding::is_active(state)
         || !state.host.disclaimer_accepted
         || state.host.show_whats_new
         || state.host.update_status.show_modal
@@ -256,11 +257,11 @@ pub(crate) fn has_active_modal(state: &AppState) -> bool {
         || state.main_menu.info_modal_open
 }
 
-pub fn back_button_label(state: &AppState, fallback: &'static str) -> &'static str {
+pub fn back_button_label(state: &AppState, fallback: &'static str) -> std::borrow::Cow<'static, str> {
     if state.main_menu.nav_history.is_empty() {
-        fallback
+        crate::i18n::t(fallback)
     } else {
-        "Back"
+        crate::i18n::t("common.back")
     }
 }
 
@@ -453,6 +454,9 @@ pub fn render_main_menu(
         }
     }
     crate::theme::begin_frame(state);
+    crate::i18n::set_active_locale(&state.host.ui_language);
+    crate::onboarding::maybe_auto_start(state);
+    crate::onboarding::prepare_frame(state, actions);
     let accent = resolve_player_accent(state);
 
     // Menu-wide hex cursor-follow glow shader behind all floating cards
@@ -603,7 +607,15 @@ pub fn render_main_menu(
                 crate::quick_menu::render_group_mod_prompt_modal(ui, &prompt, accent, actions, "mm");
                 state.host.content.group_mod_prompt = Some(prompt);
             }
-            if !state.host.disclaimer_accepted {
+            if let Some(alert) = state.host.system_alert.take() {
+                if crate::settings_view::render_system_alert_modal(
+                    ui, &alert, accent, actions, "mm",
+                ) {
+                    state.host.system_alert = Some(alert);
+                }
+            } else if crate::onboarding::is_active(state) {
+                crate::onboarding::render_onboarding_overlay(ui, state, accent, actions);
+            } else if !state.host.disclaimer_accepted {
                 crate::settings_view::render_first_use_disclaimer_modal(
                     ui, state, accent, actions, "mm",
                 );
@@ -615,12 +627,6 @@ pub fn render_main_menu(
                 crate::settings_view::render_mod_update_modal(
                     ui, state, accent, actions, "mm",
                 );
-            } else if let Some(alert) = state.host.system_alert.take() {
-                if crate::settings_view::render_system_alert_modal(
-                    ui, &alert, accent, actions, "mm",
-                ) {
-                    state.host.system_alert = Some(alert);
-                }
             } else if let Some(ext_modal) = state.extensions.mm_modal.take() {
                 crate::ext_view::render_ext_modal(ui, state, "main", &ext_modal, accent, actions);
                 state.extensions.mm_modal = Some(ext_modal);
@@ -861,14 +867,15 @@ fn render_home_dashboard(
 
                 // Native Profile / Badges / Groups quick-nav pills
                 ui.row(|ui| {
-                    for (tab_idx, btn_id, lbl) in [
-                        (0usize, "mm_btn_my_profile", "Profile"),
-                        (1usize, "mm_btn_badges", "Badges"),
-                        (2usize, "mm_btn_groups", "Groups"),
+                    for (tab_idx, btn_id, lbl_key) in [
+                        (0usize, "mm_btn_my_profile", "mm.profile"),
+                        (1usize, "mm_btn_badges", "common.badges"),
+                        (2usize, "mm_btn_groups", "dock.groups"),
                     ] {
+                        let lbl = crate::i18n::t(lbl_key);
                         if ui
                             .btn_with(btn_id, |ui| {
-                                ui.txt(lbl)
+                                ui.txt(lbl.as_ref())
                                     .sz(crate::theme::fs(10.5).min(13.5))
                                     .semibold()
                                     .align(TextAlign::Center)
@@ -911,10 +918,11 @@ fn render_home_dashboard(
             ui.col(|ui| {
                 // Segmented header pill bar + Expand Details button
                 ui.row(|ui| {
-                    for (idx, ic, lbl) in [
-                        (0usize, icons::SLIDERS, "Game Info"),
-                        (1usize, icons::INSTANCE, "Instance"),
+                    for (idx, ic, lbl_key) in [
+                        (0usize, icons::SLIDERS, "mm.game_info"),
+                        (1usize, icons::INSTANCE, "mm.instance"),
                     ] {
+                        let lbl = crate::i18n::t(lbl_key);
                         let active = state.main_menu.info_tab == idx;
                         let id = format!("mm_info_tab_{idx}");
                         if ui
@@ -922,7 +930,7 @@ fn render_home_dashboard(
                                 ui.row(|ui| {
                                     icons::icon(ui, ic, 11.5)
                                         .fg(if active { accent } else { TEXT_DIM });
-                                    ui.txt(lbl)
+                                    ui.txt(lbl.as_ref())
                                         .sz(crate::theme::fs(10.5).min(13.5))
                                         .semibold()
                                         .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
@@ -993,7 +1001,8 @@ fn render_home_dashboard(
                     ui.row(|ui| {
                         // Tile 1: Frame Rate
                         ui.col(|ui| {
-                            ui.txt("FRAME RATE").sz(crate::theme::fs(8.5)).bold().fg(TEXT_DIM);
+                            let lbl = crate::i18n::t("mm.frame_rate");
+                            ui.txt(lbl.as_ref()).sz(crate::theme::fs(8.5)).bold().fg(TEXT_DIM);
                             ui.txt(&format!("{fps_val} FPS"))
                                 .sz(crate::theme::fs(12.5))
                                 .bold()
@@ -1009,7 +1018,8 @@ fn render_home_dashboard(
 
                         // Tile 2: Game Ping
                         ui.col(|ui| {
-                            ui.txt("GAME PING").sz(crate::theme::fs(8.5)).bold().fg(TEXT_DIM);
+                            let lbl = crate::i18n::t("mm.game_ping");
+                            ui.txt(lbl.as_ref()).sz(crate::theme::fs(8.5)).bold().fg(TEXT_DIM);
                             ui.txt(&format!("{g_ping} ms"))
                                 .sz(crate::theme::fs(12.5))
                                 .bold()
@@ -1028,7 +1038,8 @@ fn render_home_dashboard(
                     ui.row(|ui| {
                         // Tile 3: Voice Ping
                         ui.col(|ui| {
-                            ui.txt("VOICE PING").sz(crate::theme::fs(8.5)).bold().fg(TEXT_DIM);
+                            let lbl = crate::i18n::t("mm.voice_ping");
+                            ui.txt(lbl.as_ref()).sz(crate::theme::fs(8.5)).bold().fg(TEXT_DIM);
                             ui.txt(&format!("{v_ping} ms"))
                                 .sz(crate::theme::fs(12.0))
                                 .semibold()
@@ -1044,7 +1055,8 @@ fn render_home_dashboard(
 
                         // Tile 4: Rig / Build
                         ui.col(|ui| {
-                            ui.txt("RIG / BUILD").sz(crate::theme::fs(8.5)).bold().fg(TEXT_DIM);
+                            let lbl = crate::i18n::t("mm.rig_build");
+                            ui.txt(lbl.as_ref()).sz(crate::theme::fs(8.5)).bold().fg(TEXT_DIM);
                             ui.txt(mode_txt)
                                 .sz(crate::theme::fs(11.5))
                                 .semibold()
@@ -1149,8 +1161,10 @@ fn render_home_dashboard(
             // --- 3. TABBED SIDE LEAFLET: ONLINE FRIENDS | ACTIVE WORLDS ---
             ui.col(|ui| {
                 ui.row(|ui| {
-                    let f_lbl = format!("Friends ({})", state.host.online_friends.len());
-                    let w_lbl = format!("Worlds ({})", state.host.active_worlds.len());
+                    let f_cnt = state.host.online_friends.len().to_string();
+                    let w_cnt = state.host.active_worlds.len().to_string();
+                    let f_lbl = crate::i18n::tf("mm.friends_count", &[("count", &f_cnt)]);
+                    let w_lbl = crate::i18n::tf("mm.worlds_count", &[("count", &w_cnt)]);
                     for (idx, lbl) in [(0usize, f_lbl), (1usize, w_lbl)] {
                         let active = state.main_menu.leaflet_tab == idx;
                         let id = format!("mm_leaflet_tab_{idx}");
@@ -1352,11 +1366,12 @@ fn render_home_dashboard(
         // =====================================================================
         ui.col(|ui| {
             // --- GLOBAL SEARCH BAR (WIDE & CLEAR AT TOP OF CENTER COLUMN) ---
-            ui.row(|ui| {
+            let search_bar_rect = ui.row(|ui| {
                 icons::icon(ui, icons::SEARCH, 16.0).fg(accent);
+                let search_ph = crate::i18n::t("mm.search_placeholder");
                 let mut inp = ui
                     .input("mm_search_input", &mut state.main_menu.search_input)
-                    .placeholder("Search worlds, avatars, props, users...")
+                    .placeholder(search_ph.as_ref())
                     .bg(card_inner_bg())
                     .fg(TEXT_PRIMARY)
                     .grow(1.0);
@@ -1366,8 +1381,8 @@ fn render_home_dashboard(
                         surface_id: 0,
                         field_id: String::from("mm_search_input"),
                         initial_text: state.main_menu.search_input.text(),
-                        title: String::from("Global Search"),
-                        placeholder: String::from("Search worlds, avatars, props, users..."),
+                        title: crate::i18n::t("common.search").into_owned(),
+                        placeholder: search_ph.into_owned(),
                         max_len: 128,
                         hidden: false,
                     });
@@ -1381,7 +1396,8 @@ fn render_home_dashboard(
 
                 let go_clicked = ui
                     .btn_with("mm_btn_global_search", |ui| {
-                        ui.txt("Search")
+                        let s_lbl = crate::i18n::t("common.search");
+                        ui.txt(s_lbl.as_ref())
                             .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(TEXT_PRIMARY);
@@ -1413,13 +1429,18 @@ fn render_home_dashboard(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.0, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD)
+            .prev_rect();
+            if let Some(r) = search_bar_rect {
+                state.main_menu.spotlight_rects.insert("mm_search_bar", r);
+            }
 
             // --- ACTIVITY FEED CARD ---
             ui.col(|ui| {
                 ui.row(|ui| {
                     icons::icon(ui, icons::BELL, 14.0).fg(accent);
-                    ui.txt("Activity Feed")
+                    let af_lbl = crate::i18n::t("mm.activity_feed");
+                    ui.txt(af_lbl.as_ref())
                         .sz(crate::theme::fs(12.5))
                         .semibold()
                         .fg(TEXT_PRIMARY)
@@ -1432,11 +1453,13 @@ fn render_home_dashboard(
                     ui.col(|ui| {
                         icons::icon(ui, icons::BELL, 28.0)
                             .fg(Color::rgba(148, 163, 184, 65));
-                        ui.txt("No recent activity")
+                        let no_act = crate::i18n::t("mm.no_recent_activity");
+                        ui.txt(no_act.as_ref())
                             .sz(crate::theme::fs(12.5))
                             .semibold()
                             .fg(TEXT_MUTED);
-                        ui.txt("Friend updates, invites, and instance events appear here.")
+                        let hint = crate::i18n::t("mm.activity_feed_hint");
+                        ui.txt(hint.as_ref())
                             .sz(crate::theme::fs(11.0))
                             .fg(TEXT_DIM);
                     })
@@ -1546,7 +1569,8 @@ fn render_home_dashboard(
                     .btn_with("mm_act_instance", |ui| {
                         ui.col(|ui| {
                             icons::icon(ui, icons::COMPASS, 20.0).fg(accent);
-                            ui.txt("Current Instance")
+                            let ci_lbl = crate::i18n::t("mm.current_instance");
+                            ui.txt(ci_lbl.as_ref())
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .align(TextAlign::Center)
@@ -1690,7 +1714,8 @@ fn render_home_dashboard(
                         .btn_with("mm_act_rm_my_props", |ui| {
                             ui.row(|ui| {
                                 icons::icon(ui, icons::CUBE, 14.0).fg(accent);
-                                ui.txt("Delete My Props")
+                                let dmp_lbl = crate::i18n::t("mm.delete_my_props");
+                                ui.txt(dmp_lbl.as_ref())
                                     .sz(crate::theme::fs(10.5).min(13.0))
                                     .semibold()
                                     .fg(TEXT_PRIMARY)
@@ -1720,11 +1745,12 @@ fn render_home_dashboard(
                         .btn_with("mm_act_prop_del_mode", |ui| {
                             ui.row(|ui| {
                                 icons::icon(ui, icons::TRASH, 14.0).fg(del_col);
-                                ui.txt(if del_active {
-                                    "Delete Mode: ON"
+                                let dm_lbl = if del_active {
+                                    crate::i18n::t("mm.exit_delete_mode")
                                 } else {
-                                    "Delete Mode"
-                                })
+                                    crate::i18n::t("mm.prop_delete_mode")
+                                };
+                                ui.txt(dm_lbl.as_ref())
                                 .sz(crate::theme::fs(10.5).min(13.0))
                                 .semibold()
                                 .fg(TEXT_PRIMARY)
@@ -1764,7 +1790,8 @@ fn render_home_dashboard(
                     .btn_with("mm_act_recalibrate", |ui| {
                         ui.col(|ui| {
                             icons::icon(ui, icons::FBT, 20.0).fg(Color::rgb(203, 213, 225));
-                            ui.txt("Recalibrate")
+                            let rec_lbl = crate::i18n::t("mm.recalibrate");
+                            ui.txt(rec_lbl.as_ref())
                                 .sz(crate::theme::fs(11.0).min(14.0))
                                 .semibold()
                                 .align(TextAlign::Center)
@@ -1807,7 +1834,8 @@ fn render_home_dashboard(
             // --- TOP RIGHT: SLIM MEDIA CONTROLS BOX ---
             ui.row(|ui| {
                 icons::icon(ui, icons::VOLUME, 14.0).fg(accent);
-                ui.txt("Media")
+                let med_lbl = crate::i18n::t("mm.media");
+                ui.txt(med_lbl.as_ref())
                     .sz(crate::theme::fs(11.5))
                     .semibold()
                     .fg(TEXT_PRIMARY)
@@ -1885,7 +1913,8 @@ fn render_home_dashboard(
 
                 ui.row(|ui| {
                     icons::icon(ui, icons::BOLT, 14.0).fg(accent);
-                    ui.txt("Quick Tools")
+                    let qt_lbl = crate::i18n::t("mm.quick_tools");
+                    ui.txt(qt_lbl.as_ref())
                         .sz(crate::theme::fs(12.0))
                         .semibold()
                         .fg(TEXT_PRIMARY)
@@ -1894,7 +1923,8 @@ fn render_home_dashboard(
                     if reorder_mode {
                         if ui
                             .btn_with("mm_tools_reset_order", |ui| {
-                                ui.txt("Reset").sz(crate::theme::fs(9.5)).semibold().fg(TEXT_MUTED);
+                                let rst = crate::i18n::t("common.reset");
+                                ui.txt(rst.as_ref()).sz(crate::theme::fs(9.5)).semibold().fg(TEXT_MUTED);
                             })
                             .px(7.0)
                             .py(3.0)
@@ -1914,9 +1944,14 @@ fn render_home_dashboard(
                         }
                     }
 
-                    if ui
+                    let reorder_resp = ui
                         .btn_with("mm_tools_reorder_toggle", |ui| {
-                            ui.txt(if reorder_mode { "Done" } else { "Reorder" })
+                            let r_lbl = if reorder_mode {
+                                crate::i18n::t("common.done")
+                            } else {
+                                crate::i18n::t("common.reorder")
+                            };
+                            ui.txt(r_lbl.as_ref())
                                 .sz(crate::theme::fs(9.5))
                                 .semibold()
                                 .fg(if reorder_mode { TEXT_PRIMARY } else { TEXT_MUTED });
@@ -1937,9 +1972,11 @@ fn render_home_dashboard(
                                 border_subtle()
                             },
                         )
-                        .bevel_rounded(4.5, 1.0)
-                        .clicked()
-                    {
+                        .bevel_rounded(4.5, 1.0);
+                    if let Some(r) = reorder_resp.prev_rect() {
+                        state.main_menu.spotlight_rects.insert("mm_tools_reorder", r);
+                    }
+                    if reorder_resp.clicked() {
                         push_click(actions);
                         state.main_menu.mm_tools_reorder_mode = !reorder_mode;
                         state.main_menu.mm_tools_reorder_selected = None;
@@ -1970,15 +2007,15 @@ fn render_home_dashboard(
                             let is_selected = reorder_mode
                                 && state.main_menu.mm_tools_reorder_selected == Some(slot_idx);
 
-                            let (btn_id, icon, label, active, enabled, tile_accent) = match tool_key
+                            let (btn_id, icon, label_key, active, enabled, tile_accent) = match tool_key
                             {
                                 "vr" => (
                                     "mm_util_vr",
                                     icons::VR_HEADSET,
                                     if state.host.is_vr {
-                                        "Desktop"
+                                        "mm.tool.desktop"
                                     } else {
-                                        "Switch VR"
+                                        "mm.tool.switch_vr"
                                     },
                                     state.host.is_vr,
                                     true,
@@ -1987,7 +2024,7 @@ fn render_home_dashboard(
                                 "seated" => (
                                     "mm_util_seated",
                                     icons::SEATED,
-                                    "Seated",
+                                    "mm.tool.seated",
                                     state.host.is_seated,
                                     true,
                                     accent,
@@ -1995,7 +2032,7 @@ fn render_home_dashboard(
                                 "flight" => (
                                     "mm_util_flight",
                                     icons::FLIGHT,
-                                    "Flight",
+                                    "mm.tool.flight",
                                     state.host.is_flying,
                                     state.host.flight_allowed,
                                     accent,
@@ -2003,7 +2040,7 @@ fn render_home_dashboard(
                                 "respawn" => (
                                     "mm_util_respawn",
                                     icons::RESPAWN,
-                                    "Respawn",
+                                    "mm.tool.respawn",
                                     false,
                                     true,
                                     accent,
@@ -2012,9 +2049,9 @@ fn render_home_dashboard(
                                     "mm_util_cam",
                                     icons::CAMERA,
                                     if state.host.camera_open {
-                                        "Cam On"
+                                        "mm.tool.cam_on"
                                     } else {
-                                        "Camera"
+                                        "mm.tool.camera"
                                     },
                                     state.host.camera_open,
                                     true,
@@ -2023,7 +2060,7 @@ fn render_home_dashboard(
                                 "advav" => (
                                     "mm_util_advav",
                                     icons::AVATAR,
-                                    "Avatar Settings",
+                                    "mm.tool.avatar_settings",
                                     false,
                                     true,
                                     accent,
@@ -2031,7 +2068,7 @@ fn render_home_dashboard(
                                 "chat" => (
                                     "mm_util_chat",
                                     icons::CHAT,
-                                    "Text Chat",
+                                    "mm.tool.text_chat",
                                     false,
                                     true,
                                     accent,
@@ -2039,7 +2076,7 @@ fn render_home_dashboard(
                                 "cursor" => (
                                     "mm_util_cursor",
                                     icons::CURSOR,
-                                    "Cursorlock",
+                                    "mm.tool.cursorlock",
                                     false,
                                     true,
                                     accent,
@@ -2047,7 +2084,7 @@ fn render_home_dashboard(
                                 "mirror" => (
                                     "mm_util_mirror",
                                     icons::MIRROR,
-                                    "Mirror",
+                                    "mm.tool.mirror",
                                     state.host.mirror_open,
                                     true,
                                     accent,
@@ -2058,7 +2095,11 @@ fn render_home_dashboard(
                                     (
                                         "mm_util_home",
                                         icons::HOME,
-                                        if holding { "Going Home..." } else { "Go Home" },
+                                        if holding {
+                                            "mm.tool.going_home"
+                                        } else {
+                                            "mm.tool.go_home"
+                                        },
                                         holding,
                                         true,
                                         if holding { AMBER } else { accent },
@@ -2067,7 +2108,7 @@ fn render_home_dashboard(
                                 "fbt" => (
                                     "mm_util_fbt",
                                     icons::FBT,
-                                    "Full Body",
+                                    "mm.tool.full_body",
                                     state.host.fbt_enabled && state.host.fbt_available,
                                     state.host.fbt_available,
                                     accent,
@@ -2075,12 +2116,14 @@ fn render_home_dashboard(
                                 _ => (
                                     "mm_util_mods",
                                     icons::PUZZLE,
-                                    "Mods",
+                                    "mm.tool.mods",
                                     state.main_menu.active_tab == "modSettings",
                                     state.host.uix_available,
                                     accent,
                                 ),
                             };
+                            let label_cow = crate::i18n::t(label_key);
+                            let label = label_cow.as_ref();
 
                             let eff_active = if reorder_mode { is_selected } else { active };
                             let eff_enabled = if reorder_mode { true } else { enabled };
@@ -2262,6 +2305,15 @@ fn dock_nav_btn_gestures(
     let clicked = resp.clicked();
     let double_clicked = resp.double_clicked();
     let prev_rect = resp.prev_rect();
+    if id == "mm_dock_exit" {
+        if let Some(r) = prev_rect {
+            state.main_menu.spotlight_rects.insert("mm_dock_exit", r);
+        }
+    } else if id == "mm_dock_props" {
+        if let Some(r) = prev_rect {
+            state.main_menu.spotlight_rects.insert("mm_dock_props", r);
+        }
+    }
     if hovered {
         if let Some(tip) = tooltip {
             state.main_menu.hovered_tooltip = String::from(tip);
@@ -2345,42 +2397,48 @@ fn render_bottom_dock(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    ui.row(|ui| {
+    let dock_rect = ui.row(|ui| {
         // Left 5 navigation items (symmetric 5 | Clock | 5 dock)
         ui.row(|ui| {
-            for (tab_id, icon, label) in [
-                ("home", icons::HOME, "Home"),
-                ("friends", icons::PLAYERS, "Friends"),
-                ("avatars", icons::AVATAR, "Avatars"),
-                ("worlds", icons::WORLD, "Worlds"),
-                ("props", icons::CUBE, "Props"),
+            for (tab_id, icon, label_key) in [
+                ("home", icons::HOME, "dock.home"),
+                ("friends", icons::PLAYERS, "dock.friends"),
+                ("avatars", icons::AVATAR, "dock.avatars"),
+                ("worlds", icons::WORLD, "dock.worlds"),
+                ("props", icons::CUBE, "dock.props"),
             ] {
+                let label = crate::i18n::t(label_key);
                 let btn_id = format!("mm_dock_{tab_id}");
                 if tab_id == "props" {
                     let del_active = state.host.prop_delete_mode;
                     let charging = state.main_gestures.is_charging(&btn_id);
                     let props_lbl = if charging {
-                        if del_active { "Exit Del..." } else { "Delete..." }
+                        if del_active {
+                            crate::i18n::t("dock.exit_del_progress")
+                        } else {
+                            crate::i18n::t("dock.delete_progress")
+                        }
                     } else if del_active {
-                        "Del Mode"
+                        crate::i18n::t("dock.del_mode")
                     } else {
                         label
+                    };
+                    let props_tip = if del_active {
+                        crate::i18n::t("dock.props_del_tip")
+                    } else {
+                        crate::i18n::t("dock.props_tip")
                     };
                     let g = dock_nav_btn_gestures(
                         ui,
                         state,
                         &btn_id,
                         if del_active { icons::TRASH } else { icon },
-                        props_lbl,
+                        props_lbl.as_ref(),
                         del_active || state.main_menu.active_tab == tab_id,
                         if del_active { RED } else { accent },
                         Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
                         RED,
-                        Some(if del_active {
-                            "Delete Mode Active  |  Hold to exit"
-                        } else {
-                            "Click: Props  |  Hold: Prop Delete Mode"
-                        }),
+                        Some(props_tip.as_ref()),
                     );
                     if g.long_pressed {
                         push_click(actions);
@@ -2393,7 +2451,7 @@ fn render_bottom_dock(
                     ui,
                     &btn_id,
                     icon,
-                    label,
+                    label.as_ref(),
                     state.main_menu.active_tab == tab_id,
                     accent,
                 ) {
@@ -2433,31 +2491,33 @@ fn render_bottom_dock(
 
         // Right 5 controls: Mute | Messages | Discover | Settings | Exit
         ui.row(|ui| {
-            let (mic_icon, mic_lbl, mic_col) = if state.host.is_muted {
-                (icons::MIC_OFF, "Unmute", RED)
+            let (mic_icon, mic_lbl_key, mic_col) = if state.host.is_muted {
+                (icons::MIC_OFF, "dock.unmute", RED)
             } else {
-                (icons::MIC, "Mute", EMERALD)
+                (icons::MIC, "dock.mute", EMERALD)
             };
-            if dock_nav_btn(ui, "mm_dock_mute", mic_icon, mic_lbl, true, mic_col) {
+            let mic_lbl = crate::i18n::t(mic_lbl_key);
+            if dock_nav_btn(ui, "mm_dock_mute", mic_icon, mic_lbl.as_ref(), true, mic_col) {
                 state.main_menu.quit_confirm = false;
                 actions.push(UiAction::ToggleMute);
             }
 
             let unread_msgs = state.host.notifications.len();
-            for (tab_id, icon, label) in [
-                ("messages", icons::MAIL, "Messages"),
-                ("discover", icons::COMPASS, "Discover"),
-                ("settings", icons::SETTINGS, "Settings"),
+            for (tab_id, icon, label_key) in [
+                ("messages", icons::MAIL, "dock.messages"),
+                ("discover", icons::COMPASS, "dock.discover"),
+                ("settings", icons::SETTINGS, "dock.settings"),
             ] {
+                let label = crate::i18n::t(label_key);
                 let btn_id = format!("mm_dock_{tab_id}");
                 let dyn_lbl = if tab_id == "messages" && unread_msgs > 0 {
                     if unread_msgs > 99 {
-                        String::from("Msgs (99+)")
+                        format!("{} (99+)", label.as_ref())
                     } else {
-                        format!("Msgs ({unread_msgs})")
+                        format!("{} ({unread_msgs})", label.as_ref())
                     }
                 } else {
-                    String::from(label)
+                    label.into_owned()
                 };
                 let is_active = state.main_menu.active_tab == tab_id;
                 let col = if tab_id == "messages" && unread_msgs > 0 && !is_active {
@@ -2481,23 +2541,24 @@ fn render_bottom_dock(
             // Exit (2-step tap: quit game | hold: disconnect from instance)
             let exit_charging = state.main_gestures.is_charging("mm_dock_exit");
             let exit_lbl = if exit_charging {
-                "Disconnect..."
+                crate::i18n::t("dock.disconnecting")
             } else if state.main_menu.quit_confirm {
-                "Confirm?"
+                crate::i18n::t("dock.confirm_q")
             } else {
-                "Exit"
+                crate::i18n::t("dock.exit")
             };
+            let exit_tip = crate::i18n::t("dock.exit_tip");
             let exit_g = dock_nav_btn_gestures(
                 ui,
                 state,
                 "mm_dock_exit",
                 icons::LOGOUT,
-                exit_lbl,
+                exit_lbl.as_ref(),
                 state.main_menu.quit_confirm || exit_charging,
                 if exit_charging || state.main_menu.quit_confirm { AMBER } else { RED },
                 Some(0.65),
                 AMBER,
-                Some("Tap twice: Exit Game  |  Hold: Disconnect from Instance"),
+                Some(exit_tip.as_ref()),
             );
             if exit_g.long_pressed {
                 state.main_menu.quit_confirm = false;
@@ -2527,7 +2588,11 @@ fn render_bottom_dock(
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 2.0)
-    .shadow(14.0, SHADOW_CARD);
+    .shadow(14.0, SHADOW_CARD)
+    .prev_rect();
+    if let Some(r) = dock_rect {
+        state.main_menu.spotlight_rects.insert("mm_dock", r);
+    }
 }
 
 fn modal_info_row(ui: &mut UiContext, label: &str, value: &str, value_col: Color) {

@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use lumenic::TextEditState;
+use lumenic::{Rect, TextEditState};
 
 use super::actions::UiAction;
 use super::host::HostStateSnapshot;
@@ -27,6 +27,17 @@ pub enum MainNavEntry {
         tab: String,
         group_id: String,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OnboardingStage {
+    #[default]
+    Inactive,
+    Language,
+    WelcomeDisclaimer,
+    QuickSettings,
+    TourOffer,
+    SpotlightTour(usize),
 }
 
 #[derive(Debug, Clone)]
@@ -117,6 +128,11 @@ pub struct MainMenuState {
     pub mm_tools_reorder_mode: bool,
     pub mm_tools_reorder_selected: Option<usize>,
     pub active_dropdown: Option<ActiveDropdown>,
+    pub locale_picker_fonts_requested: bool,
+    pub onboarding_stage: OnboardingStage,
+    pub onboarding_quick_page: usize,
+    pub onboarding_auto_started: bool,
+    pub spotlight_rects: HashMap<&'static str, Rect>,
 }
 
 impl Default for MainMenuState {
@@ -189,6 +205,11 @@ impl Default for MainMenuState {
             mm_tools_reorder_mode: false,
             mm_tools_reorder_selected: None,
             active_dropdown: None,
+            locale_picker_fonts_requested: false,
+            onboarding_stage: OnboardingStage::Inactive,
+            onboarding_quick_page: 0,
+            onboarding_auto_started: false,
+            spotlight_rects: HashMap::new(),
         }
     }
 }
@@ -233,6 +254,7 @@ pub struct QuickMenuState {
     pub qm_world_privacy: String,
     pub qm_world_region: String,
     pub qm_world_group_id: String,
+    pub spotlight_rects: HashMap<&'static str, Rect>,
 }
 
 impl Default for QuickMenuState {
@@ -271,6 +293,7 @@ impl Default for QuickMenuState {
             qm_world_privacy: String::from("Friends"),
             qm_world_region: String::from("Eu"),
             qm_world_group_id: String::new(),
+            spotlight_rects: HashMap::new(),
         }
     }
 }

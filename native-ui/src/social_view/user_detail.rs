@@ -239,7 +239,8 @@ pub fn render_user_detail_view(
                 .btn_with("mm_ud_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
-                        ui.txt("Back").sz(crate::theme::fs(11.5)).semibold().fg(TEXT_PRIMARY);
+                        let b = crate::i18n::t("common.back");
+                        ui.txt(b.as_ref()).sz(crate::theme::fs(11.5)).semibold().fg(TEXT_PRIMARY);
                     })
                     .center()
                     .gap(4.0);
@@ -292,7 +293,8 @@ pub fn render_user_detail_view(
         if detail.loading {
             ui.col(|ui| {
                 icons::icon(ui, icons::AVATAR, 30.0).fg(accent);
-                ui.txt("Loading user profile...")
+                let lp = crate::i18n::t("social.loading_profile");
+                ui.txt(lp.as_ref())
                     .sz(crate::theme::fs(13.0))
                     .semibold()
                     .fg(TEXT_MUTED);
@@ -1482,7 +1484,8 @@ pub fn render_user_detail_view(
                     // Social Actions or Quick Profile shortcuts
                     if detail.is_local {
                         ui.col(|ui| {
-                            ui.txt("Your Profile")
+                            let yp = crate::i18n::t("social.your_profile");
+                            ui.txt(yp.as_ref())
                                 .sz(crate::theme::fs(12.5))
                                 .bold()
                                 .fg(TEXT_PRIMARY);
@@ -1560,7 +1563,8 @@ pub fn render_user_detail_view(
                     } else {
                         // Top Card: Actions (Invite, Request Invite, Voice Volume, Reload Avatar)
                         ui.col(|ui| {
-                            ui.txt("Actions").sz(crate::theme::fs(12.5)).bold().fg(TEXT_PRIMARY);
+                            let act = crate::i18n::t("social.actions");
+                            ui.txt(act.as_ref()).sz(crate::theme::fs(12.5)).bold().fg(TEXT_PRIMARY);
 
                             ui.row(|ui| {
                                 if ui
