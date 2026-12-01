@@ -1564,12 +1564,18 @@ fn render_home_dashboard(
 
             // --- QUICK ACTION BAR BELOW ACTIVITY FEED (WITH SPLIT PROP BUTTON) ---
             ui.row(|ui| {
-                // 1. Current Instance
-                if ui
+                // 1. Current Instance (click: open detail, hold: reload instance)
+                let inst_charging = state.main_gestures.is_charging("mm_act_instance");
+                let inst_resp = ui
                     .btn_with("mm_act_instance", |ui| {
                         ui.col(|ui| {
-                            icons::icon(ui, icons::COMPASS, 20.0).fg(accent);
-                            let ci_lbl = crate::i18n::t("mm.current_instance");
+                            icons::icon(ui, icons::COMPASS, 20.0)
+                                .fg(if inst_charging { AMBER } else { accent });
+                            let ci_lbl = if inst_charging {
+                                crate::i18n::t("mm.reloading_instance")
+                            } else {
+                                crate::i18n::t("mm.current_instance")
+                            };
                             ui.txt(ci_lbl.as_ref())
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
@@ -1586,9 +1592,39 @@ fn render_home_dashboard(
                     .bg(tile_idle_bg())
                     .hover_bg(tile_idle_hover())
                     .bd(1.0, border_subtle())
-                    .bevel_rounded(8.0, 1.3)
-                    .clicked()
-                {
+                    .bevel_rounded(8.0, 1.3);
+                let inst_hovered = inst_resp.hovered();
+                let inst_clicked = inst_resp.clicked();
+                let inst_double_clicked = inst_resp.double_clicked();
+                let inst_rect = inst_resp.prev_rect();
+                if inst_hovered {
+                    state.main_menu.hovered_tooltip =
+                        crate::i18n::t("mm.current_instance_tip").into_owned();
+                }
+                let inst_g = crate::widgets::eval_button_gestures(
+                    &mut state.main_gestures,
+                    "mm_act_instance",
+                    true,
+                    inst_hovered,
+                    inst_clicked,
+                    inst_double_clicked,
+                    false,
+                    Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
+                );
+                if inst_g.hold_progress > 0.0 {
+                    crate::widgets::render_long_press_fill(
+                        ui,
+                        inst_rect,
+                        inst_g.hold_progress,
+                        AMBER,
+                    );
+                }
+                if inst_g.long_pressed {
+                    push_click(actions);
+                    actions.push(UiAction::ContentJoinInstance {
+                        instance_id: String::from("__current__"),
+                    });
+                } else if inst_g.clicked {
                     push_click(actions);
                     push_nav_history(state);
                     state.main_menu.active_tab = String::from("worlds");

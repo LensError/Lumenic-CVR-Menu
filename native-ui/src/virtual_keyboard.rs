@@ -32,6 +32,9 @@ pub fn commit_virtual_keyboard(
         "mm_fr_search" => {
             state.main_menu.friends_search_input = TextEditState::with_text(text);
         }
+        "mm_share_filter" => {
+            state.main_menu.share_filter_input = TextEditState::with_text(text);
+        }
         "mm_set_search" => {
             state.main_menu.settings_search_input = TextEditState::with_text(text);
         }

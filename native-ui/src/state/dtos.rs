@@ -203,10 +203,17 @@ pub struct ContentDetailSnapshot {
     pub is_current_avatar: bool,
     pub is_public: bool,
     pub is_shared: bool,
+    pub is_mine: bool,
     #[serde(default = "default_true")]
     pub can_use: bool,
     pub loading: bool,
     pub error: String,
+    pub shares_loading: bool,
+    pub shares_loaded: bool,
+    pub share_busy: bool,
+    pub share_error: String,
+    pub share_status: String,
+    pub shared_users: Vec<InstanceMemberItem>,
     pub categories: Vec<String>,
     pub instances: Vec<WorldInstanceItem>,
 }

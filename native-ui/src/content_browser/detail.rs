@@ -3,8 +3,8 @@ use lumenic::{Color, ImageFit, TextAlign, UiContext};
 use crate::icons;
 use crate::state::{AppState, ContentDetailSnapshot, InstanceDetailSnapshot, UiAction};
 use crate::theme::{
-    push_click, tint_alpha, AMBER, border_subtle, card_bg, card_inner_bg, EMERALD, SHADOW_CARD,
-    TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
+    push_click, tint_alpha, AMBER, border_subtle, card_bg, card_inner_bg, EMERALD, RED,
+    SHADOW_CARD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 
 fn render_detail_metadata_badges(
@@ -97,6 +97,13 @@ pub(super) fn render_detail_view(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    if state.main_menu.share_modal_open && state.main_menu.share_modal_content_id != detail.id {
+        state.main_menu.share_modal_open = false;
+    }
+    if state.main_menu.release_share_confirm && state.main_menu.share_modal_content_id != detail.id {
+        state.main_menu.release_share_confirm = false;
+    }
+
     let icon_p = match detail.kind.as_str() {
         "world" => icons::WORLD,
         "avatar" => icons::AVATAR,
@@ -198,7 +205,9 @@ pub(super) fn render_detail_view(
             ui.row(|ui| {
                 // --- LEFT SHOWCASE COLUMN (360px): SQUARE IMAGE OR LIVE 3D STUDIO + PRIMARY CTA ---
                 ui.col(|ui| {
-                    if detail.kind == "avatar" && detail.has_3d_preview {
+                    let share_modal_active = state.main_menu.share_modal_open
+                        && state.main_menu.share_modal_content_id == detail.id;
+                    if detail.kind == "avatar" && detail.has_3d_preview && !share_modal_active {
                         let avtr_target = format!("avatar:{}", detail.id);
                         ui.row(|ui| {
                             icons::icon(ui, icons::AVATAR, 14.0).fg(accent);
@@ -369,56 +378,171 @@ pub(super) fn render_detail_view(
                             .w_frac(1.0);
                     }
 
-                    // Pin to Quick Menu button (relocated out of top bar into Actions card)
+                    // Pin to Quick Menu + Share / Remove Share actions
                     if !detail.id.is_empty() && detail.error.is_empty() {
                         let is_pinned = state.host.content.pinned_items.iter().any(|p| {
                             p.kind.eq_ignore_ascii_case(&detail.kind)
                                 && p.id.eq_ignore_ascii_case(&detail.id)
                         });
                         let allow_pin = detail.kind == "world" || detail.can_use || is_pinned;
-                        if allow_pin
-                            && ui
-                                .btn_with("mm_det_pin_btn", |ui| {
-                                    ui.row(|ui| {
-                                        icons::icon(ui, icons::PIN, 13.5)
-                                            .fg(if is_pinned { accent } else { TEXT_MUTED });
-                                        ui.txt(if is_pinned {
-                                            "Pinned to Quick Menu"
-                                        } else {
-                                            "Pin to Quick Menu"
+                        let is_shareable_kind =
+                            detail.kind == "avatar" || detail.kind == "prop";
+                        let allow_share = is_shareable_kind && detail.is_mine;
+                        if allow_pin || allow_share {
+                            ui.row(|ui| {
+                                if allow_pin
+                                    && ui
+                                        .btn_with("mm_det_pin_btn", |ui| {
+                                            ui.row(|ui| {
+                                                icons::icon(ui, icons::PIN, 13.5).fg(if is_pinned {
+                                                    accent
+                                                } else {
+                                                    TEXT_MUTED
+                                                });
+                                                ui.txt(if is_pinned {
+                                                    "Pinned"
+                                                } else if allow_share {
+                                                    "Pin"
+                                                } else {
+                                                    "Pin to Quick Menu"
+                                                })
+                                                .sz(crate::theme::fs(11.0))
+                                                .semibold()
+                                                .fg(if is_pinned {
+                                                    TEXT_PRIMARY
+                                                } else {
+                                                    TEXT_MUTED
+                                                });
+                                            })
+                                            .center()
+                                            .grow(1.0)
+                                            .gap(5.0);
                                         })
-                                        .sz(crate::theme::fs(11.0))
-                                        .semibold()
-                                        .fg(if is_pinned { TEXT_PRIMARY } else { TEXT_MUTED });
+                                        .grow(1.0)
+                                        .py(7.5)
+                                        .bg(if is_pinned {
+                                            tint_alpha(accent, 42)
+                                        } else {
+                                            tile_idle_bg()
+                                        })
+                                        .hover_bg(tile_idle_hover())
+                                        .bd(
+                                            1.0,
+                                            if is_pinned {
+                                                tint_alpha(accent, 185)
+                                            } else {
+                                                border_subtle()
+                                            },
+                                        )
+                                        .bevel_rounded(6.5, 1.3)
+                                        .clicked()
+                                {
+                                    push_click(actions);
+                                    actions.push(UiAction::ContentTogglePin {
+                                        kind: detail.kind.clone(),
+                                        id: detail.id.clone(),
+                                    });
+                                }
+
+                                if allow_share
+                                    && ui
+                                        .btn_with("mm_det_share_btn", |ui| {
+                                            ui.row(|ui| {
+                                                icons::icon(ui, icons::SHARE, 13.5).fg(accent);
+                                                let sh_lbl = crate::i18n::t("cb.share");
+                                                ui.txt(sh_lbl.as_ref())
+                                                    .sz(crate::theme::fs(11.0))
+                                                    .semibold()
+                                                    .fg(TEXT_PRIMARY);
+                                            })
+                                            .center()
+                                            .grow(1.0)
+                                            .gap(5.0);
+                                        })
+                                        .grow(1.0)
+                                        .py(7.5)
+                                        .bg(tint_alpha(accent, 34))
+                                        .hover_bg(tint_alpha(accent, 64))
+                                        .bd(1.0, tint_alpha(accent, 165))
+                                        .bevel_rounded(6.5, 1.3)
+                                        .clicked()
+                                {
+                                    push_click(actions);
+                                    state.main_menu.share_modal_open = true;
+                                    state.main_menu.share_modal_content_id = detail.id.clone();
+                                    state.main_menu.share_filter_input.set_text("");
+                                    actions.push(UiAction::ContentLoadShares {
+                                        kind: detail.kind.clone(),
+                                        id: detail.id.clone(),
+                                    });
+                                }
+                            })
+                            .gap(6.0);
+                        }
+
+                        if is_shareable_kind && detail.is_shared && !detail.is_mine {
+                            let confirming = state.main_menu.release_share_confirm
+                                && state.main_menu.share_modal_content_id == detail.id;
+                            let rel_lbl = if detail.share_busy {
+                                crate::i18n::t("cb.removing_share")
+                            } else if confirming {
+                                crate::i18n::t("cb.confirm_remove_share")
+                            } else {
+                                crate::i18n::t("cb.remove_share")
+                            };
+                            if ui
+                                .btn_with("mm_det_release_share_btn", |ui| {
+                                    ui.row(|ui| {
+                                        icons::icon(ui, icons::TRASH, 13.5).fg(RED);
+                                        ui.txt(rel_lbl.as_ref())
+                                            .sz(crate::theme::fs(11.0))
+                                            .semibold()
+                                            .fg(if confirming { TEXT_PRIMARY } else { RED });
                                     })
                                     .center()
                                     .grow(1.0)
                                     .gap(5.0);
                                 })
                                 .w_frac(1.0)
-                                .py(7.5)
-                                .bg(if is_pinned {
-                                    tint_alpha(accent, 42)
+                                .py(7.0)
+                                .bg(if confirming {
+                                    tint_alpha(RED, 75)
                                 } else {
-                                    tile_idle_bg()
+                                    tint_alpha(RED, 22)
                                 })
-                                .hover_bg(tile_idle_hover())
+                                .hover_bg(tint_alpha(RED, 65))
                                 .bd(
                                     1.0,
-                                    if is_pinned {
-                                        tint_alpha(accent, 185)
+                                    if confirming {
+                                        tint_alpha(RED, 210)
                                     } else {
-                                        border_subtle()
+                                        tint_alpha(RED, 110)
                                     },
                                 )
                                 .bevel_rounded(6.5, 1.3)
+                                .opacity(if detail.share_busy { 0.55 } else { 1.0 })
                                 .clicked()
-                        {
-                            push_click(actions);
-                            actions.push(UiAction::ContentTogglePin {
-                                kind: detail.kind.clone(),
-                                id: detail.id.clone(),
-                            });
+                                && !detail.share_busy
+                            {
+                                push_click(actions);
+                                if confirming {
+                                    state.main_menu.release_share_confirm = false;
+                                    actions.push(UiAction::ContentReleaseMyShare {
+                                        kind: detail.kind.clone(),
+                                        id: detail.id.clone(),
+                                    });
+                                } else {
+                                    state.main_menu.share_modal_content_id = detail.id.clone();
+                                    state.main_menu.release_share_confirm = true;
+                                }
+                            }
+                            if !detail.share_error.is_empty() {
+                                ui.txt(&detail.share_error)
+                                    .sz(crate::theme::fs(10.0))
+                                    .fg(RED)
+                                    .wrap()
+                                    .w_frac(1.0);
+                            }
                         }
                     }
                 })
@@ -1250,6 +1374,484 @@ pub(super) fn render_detail_view(
     })
     .grow(1.0)
     .gap(9.0);
+
+    if state.main_menu.share_modal_open
+        && state.main_menu.share_modal_content_id == detail.id
+        && detail.is_mine
+        && (detail.kind == "avatar" || detail.kind == "prop")
+    {
+        render_content_share_modal(ui, state, detail, accent, actions);
+    }
+}
+
+fn render_content_share_modal(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    detail: &ContentDetailSnapshot,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let instance_candidates: Vec<(String, String, String, bool)> = state
+        .host
+        .social
+        .instance_players
+        .iter()
+        .filter(|p| !p.is_local && !p.id.is_empty())
+        .map(|p| (p.id.clone(), p.name.clone(), p.image_key.clone(), true))
+        .collect();
+
+    let mut friend_candidates: Vec<(String, String, String, bool)> = state
+        .host
+        .social
+        .friends
+        .iter()
+        .filter(|f| !f.id.is_empty())
+        .map(|f| (f.id.clone(), f.name.clone(), f.image_key.clone(), f.is_online))
+        .collect();
+    friend_candidates.sort_by(|a, b| b.3.cmp(&a.3).then_with(|| a.1.to_ascii_lowercase().cmp(&b.1.to_ascii_lowercase())));
+
+    let inst_count = instance_candidates.len();
+    let friends_count = friend_candidates.len();
+
+    ui.overlay(|ui| {
+        ui.col(|ui| {
+            let mut card = ui
+                .col(|ui| {
+                    // Header
+                    ui.row(|ui| {
+                        icons::icon(ui, icons::SHARE, 17.0).fg(accent);
+                        let title_prefix = crate::i18n::t("cb.share_modal_title");
+                        let title = if detail.name.is_empty() {
+                            title_prefix.into_owned()
+                        } else {
+                            format!("{}: {}", title_prefix, detail.name)
+                        };
+                        ui.txt(&title)
+                            .sz(crate::theme::fs(14.0))
+                            .bold()
+                            .fg(TEXT_PRIMARY)
+                            .ellipsis()
+                            .grow(1.0);
+
+                        if ui
+                            .btn_with("mm_share_refresh", |ui| {
+                                icons::icon(ui, icons::RELOAD, 14.0).fg(TEXT_MUTED);
+                            })
+                            .w(28.0)
+                            .h(28.0)
+                            .center()
+                            .bg(tile_idle_bg())
+                            .hover_bg(tile_idle_hover())
+                            .bd(1.0, border_subtle())
+                            .bevel_rounded(6.0, 1.2)
+                            .clicked()
+                            && !detail.shares_loading
+                        {
+                            push_click(actions);
+                            actions.push(UiAction::ContentLoadShares {
+                                kind: detail.kind.clone(),
+                                id: detail.id.clone(),
+                            });
+                        }
+
+                        if ui
+                            .btn_with("mm_share_close", |ui| {
+                                icons::icon(ui, icons::CLOSE, 15.0).fg(TEXT_PRIMARY);
+                            })
+                            .w(28.0)
+                            .h(28.0)
+                            .center()
+                            .bg(tile_idle_bg())
+                            .hover_bg(tint_alpha(RED, 60))
+                            .bd(1.0, border_subtle())
+                            .bevel_rounded(6.0, 1.2)
+                            .clicked()
+                        {
+                            push_click(actions);
+                            state.main_menu.share_modal_open = false;
+                        }
+                    })
+                    .align_center()
+                    .gap(8.0);
+
+                    if !detail.share_error.is_empty() {
+                        ui.row(|ui| {
+                            ui.txt(&detail.share_error)
+                                .sz(crate::theme::fs(10.5))
+                                .fg(RED)
+                                .wrap()
+                                .grow(1.0);
+                        })
+                        .px(9.0)
+                        .py(6.0)
+                        .bg(tint_alpha(RED, 28))
+                        .bd(1.0, tint_alpha(RED, 130))
+                        .bevel_rounded(6.0, 1.2);
+                    } else if !detail.share_status.is_empty() {
+                        ui.row(|ui| {
+                            icons::icon(ui, icons::CHECK, 13.0).fg(EMERALD);
+                            ui.txt(&detail.share_status)
+                                .sz(crate::theme::fs(10.5))
+                                .fg(EMERALD)
+                                .ellipsis()
+                                .grow(1.0);
+                        })
+                        .align_center()
+                        .gap(6.0)
+                        .px(9.0)
+                        .py(6.0)
+                        .bg(tint_alpha(EMERALD, 24))
+                        .bd(1.0, tint_alpha(EMERALD, 120))
+                        .bevel_rounded(6.0, 1.2);
+                    }
+
+                    // 2-Column Body: Shared With (left) | Share With Picker (right)
+                    ui.row(|ui| {
+                        // Left: Active Shares
+                        ui.col(|ui| {
+                            let sw_lbl = crate::i18n::t("cb.shared_with");
+                            ui.txt(&format!("{} ({})", sw_lbl, detail.shared_users.len()))
+                                .sz(crate::theme::fs(11.5))
+                                .bold()
+                                .fg(TEXT_PRIMARY);
+
+                            if detail.shares_loading && !detail.shares_loaded {
+                                ui.col(|ui| {
+                                    let ld = crate::i18n::t("cb.loading_shares");
+                                    ui.txt(ld.as_ref())
+                                        .sz(crate::theme::fs(11.0))
+                                        .fg(TEXT_MUTED);
+                                })
+                                .center()
+                                .grow(1.0);
+                            } else if detail.shared_users.is_empty() {
+                                ui.col(|ui| {
+                                    let empty = crate::i18n::t("cb.no_shares_yet");
+                                    ui.txt(empty.as_ref())
+                                        .sz(crate::theme::fs(11.0))
+                                        .align(TextAlign::Center)
+                                        .fg(TEXT_DIM)
+                                        .wrap();
+                                })
+                                .center()
+                                .grow(1.0)
+                                .p(12.0);
+                            } else {
+                                ui.scroll("mm_share_active_list", |ui| {
+                                    for u in &detail.shared_users {
+                                        let row_btn_id = format!("mm_share_revoke_{}", u.id);
+                                        ui.row(|ui| {
+                                            crate::widgets::hex_avatar(
+                                                ui,
+                                                state.main_textures.get(&u.image_key),
+                                                &u.name,
+                                                '?',
+                                                26.0,
+                                                accent,
+                                                1.2,
+                                            );
+                                            ui.txt(&u.name)
+                                                .sz(crate::theme::fs(11.0))
+                                                .semibold()
+                                                .fg(TEXT_PRIMARY)
+                                                .ellipsis()
+                                                .grow(1.0);
+
+                                            let rev_lbl = crate::i18n::t("cb.revoke");
+                                            if ui
+                                                .btn_with(&row_btn_id, |ui| {
+                                                    ui.txt(rev_lbl.as_ref())
+                                                        .sz(crate::theme::fs(10.0))
+                                                        .semibold()
+                                                        .fg(RED);
+                                                })
+                                                .px(8.0)
+                                                .py(4.0)
+                                                .bg(tint_alpha(RED, 26))
+                                                .hover_bg(tint_alpha(RED, 65))
+                                                .bd(1.0, tint_alpha(RED, 125))
+                                                .bevel_rounded(5.0, 1.1)
+                                                .opacity(if detail.share_busy { 0.5 } else { 1.0 })
+                                                .clicked()
+                                                && !detail.share_busy
+                                            {
+                                                push_click(actions);
+                                                actions.push(UiAction::ContentRevokeShare {
+                                                    kind: detail.kind.clone(),
+                                                    id: detail.id.clone(),
+                                                    user_id: u.id.clone(),
+                                                });
+                                            }
+                                        })
+                                        .align_center()
+                                        .gap(7.0)
+                                        .px(7.0)
+                                        .py(5.5)
+                                        .bg(card_inner_bg())
+                                        .bd(1.0, border_subtle())
+                                        .bevel_rounded(6.5, 1.2);
+                                    }
+                                })
+                                .grow(1.0)
+                                .gap(5.0)
+                                .no_scrollbar();
+                            }
+                        })
+                        .grow(1.0)
+                        .h_frac(1.0)
+                        .p(9.0)
+                        .gap(7.0)
+                        .bg(card_bg())
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(8.5, 1.4);
+
+                        // Right: Pick User to Share With
+                        ui.col(|ui| {
+                            // Tabs: In Instance | Friends
+                            ui.row(|ui| {
+                                let inst_lbl = format!(
+                                    "{} ({})",
+                                    crate::i18n::t("cb.in_instance"),
+                                    inst_count
+                                );
+                                let fr_lbl = format!(
+                                    "{} ({})",
+                                    crate::i18n::t("dock.friends"),
+                                    friends_count
+                                );
+                                for (idx, id, lbl) in [
+                                    (0usize, "mm_share_tab_inst", inst_lbl),
+                                    (1usize, "mm_share_tab_friends", fr_lbl),
+                                ] {
+                                    let active = state.main_menu.share_picker_tab == idx;
+                                    if ui
+                                        .btn_with(id, |ui| {
+                                            ui.txt(&lbl)
+                                                .sz(crate::theme::fs(10.5))
+                                                .semibold()
+                                                .align(TextAlign::Center)
+                                                .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
+                                                .grow(1.0);
+                                        })
+                                        .grow(1.0)
+                                        .py(5.5)
+                                        .bg(if active {
+                                            tint_alpha(accent, 52)
+                                        } else {
+                                            tile_idle_bg()
+                                        })
+                                        .hover_bg(tile_idle_hover())
+                                        .bd(
+                                            1.0,
+                                            if active {
+                                                tint_alpha(accent, 195)
+                                            } else {
+                                                border_subtle()
+                                            },
+                                        )
+                                        .bevel_rounded(6.0, 1.2)
+                                        .clicked()
+                                    {
+                                        push_click(actions);
+                                        state.main_menu.share_picker_tab = idx;
+                                    }
+                                }
+                            })
+                            .gap(6.0);
+
+                            // Filter input
+                            ui.row(|ui| {
+                                icons::icon(ui, icons::SEARCH, 13.5).fg(TEXT_MUTED);
+                                let ph = crate::i18n::t("cb.filter_users");
+                                let mut f_inp = ui
+                                    .input(
+                                        "mm_share_filter",
+                                        &mut state.main_menu.share_filter_input,
+                                    )
+                                    .placeholder(ph.as_ref())
+                                    .bg(card_inner_bg())
+                                    .fg(TEXT_PRIMARY)
+                                    .grow(1.0);
+                                if state.host.is_vr && f_inp.clicked() {
+                                    actions.push(UiAction::OpenVirtualKeyboard {
+                                        surface_id: 0,
+                                        field_id: String::from("mm_share_filter"),
+                                        initial_text: state.main_menu.share_filter_input.text(),
+                                        title: ph.into_owned(),
+                                        placeholder: String::from("Filter users..."),
+                                        max_len: 64,
+                                        hidden: false,
+                                    });
+                                }
+                                crate::widgets::search_clear_btn(
+                                    ui,
+                                    "mm_share_filter_clear",
+                                    &mut state.main_menu.share_filter_input,
+                                    actions,
+                                );
+                            })
+                            .align_center()
+                            .gap(6.0)
+                            .px(7.0)
+                            .py(3.5)
+                            .bg(card_inner_bg())
+                            .bd(1.0, border_subtle())
+                            .bevel_rounded(6.0, 1.2);
+
+                            let q = state
+                                .main_menu
+                                .share_filter_input
+                                .text()
+                                .trim()
+                                .to_ascii_lowercase();
+                            let source = if state.main_menu.share_picker_tab == 0 {
+                                &instance_candidates
+                            } else {
+                                &friend_candidates
+                            };
+                            let filtered: Vec<&(String, String, String, bool)> = source
+                                .iter()
+                                .filter(|(_, name, _, _)| {
+                                    q.is_empty() || name.to_ascii_lowercase().contains(&q)
+                                })
+                                .collect();
+
+                            if filtered.is_empty() {
+                                ui.col(|ui| {
+                                    let empty_msg = if !q.is_empty() {
+                                        crate::i18n::t("cb.no_matching_users")
+                                    } else if state.main_menu.share_picker_tab == 0 {
+                                        crate::i18n::t("cb.no_players_in_instance")
+                                    } else {
+                                        crate::i18n::t("mm.no_friends_online")
+                                    };
+                                    ui.txt(empty_msg.as_ref())
+                                        .sz(crate::theme::fs(11.0))
+                                        .align(TextAlign::Center)
+                                        .fg(TEXT_DIM)
+                                        .wrap();
+                                })
+                                .center()
+                                .grow(1.0)
+                                .p(12.0);
+                            } else {
+                                ui.scroll("mm_share_picker_list", |ui| {
+                                    for (uid, uname, uimg, is_online) in filtered {
+                                        let already_shared = detail
+                                            .shared_users
+                                            .iter()
+                                            .any(|s| s.id.eq_ignore_ascii_case(uid));
+                                        let btn_id = format!("mm_share_send_{uid}");
+                                        ui.row(|ui| {
+                                            crate::widgets::hex_avatar(
+                                                ui,
+                                                state.main_textures.get(uimg),
+                                                uname,
+                                                '?',
+                                                26.0,
+                                                if *is_online { accent } else { TEXT_MUTED },
+                                                1.2,
+                                            );
+                                            ui.txt(uname)
+                                                .sz(crate::theme::fs(11.0))
+                                                .semibold()
+                                                .fg(if *is_online {
+                                                    TEXT_PRIMARY
+                                                } else {
+                                                    TEXT_MUTED
+                                                })
+                                                .ellipsis()
+                                                .grow(1.0);
+
+                                            if already_shared {
+                                                ui.row(|ui| {
+                                                    icons::icon(ui, icons::CHECK, 12.0).fg(EMERALD);
+                                                    let shd = crate::i18n::t("cb.shared_badge");
+                                                    ui.txt(shd.as_ref())
+                                                        .sz(crate::theme::fs(10.0))
+                                                        .semibold()
+                                                        .fg(EMERALD);
+                                                })
+                                                .align_center()
+                                                .gap(3.0)
+                                                .px(7.0)
+                                                .py(3.5)
+                                                .bg(tint_alpha(EMERALD, 24))
+                                                .bd(1.0, tint_alpha(EMERALD, 110))
+                                                .bevel_rounded(5.0, 1.1);
+                                            } else {
+                                                let sh_lbl = crate::i18n::t("cb.share");
+                                                if ui
+                                                    .btn_with(&btn_id, |ui| {
+                                                        ui.txt(sh_lbl.as_ref())
+                                                            .sz(crate::theme::fs(10.0))
+                                                            .semibold()
+                                                            .fg(TEXT_PRIMARY);
+                                                    })
+                                                    .px(9.0)
+                                                    .py(4.0)
+                                                    .bg(tint_alpha(accent, 45))
+                                                    .hover_bg(tint_alpha(accent, 80))
+                                                    .bd(1.0, tint_alpha(accent, 180))
+                                                    .bevel_rounded(5.0, 1.1)
+                                                    .opacity(if detail.share_busy {
+                                                        0.5
+                                                    } else {
+                                                        1.0
+                                                    })
+                                                    .clicked()
+                                                    && !detail.share_busy
+                                                {
+                                                    push_click(actions);
+                                                    actions.push(UiAction::ContentShareWithUser {
+                                                        kind: detail.kind.clone(),
+                                                        id: detail.id.clone(),
+                                                        user_id: uid.clone(),
+                                                        user_name: uname.clone(),
+                                                    });
+                                                }
+                                            }
+                                        })
+                                        .align_center()
+                                        .gap(7.0)
+                                        .px(7.0)
+                                        .py(5.5)
+                                        .bg(card_inner_bg())
+                                        .bd(1.0, border_subtle())
+                                        .bevel_rounded(6.5, 1.2);
+                                    }
+                                })
+                                .grow(1.0)
+                                .gap(5.0)
+                                .no_scrollbar();
+                            }
+                        })
+                        .grow(1.15)
+                        .h_frac(1.0)
+                        .p(9.0)
+                        .gap(7.0)
+                        .bg(card_bg())
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(8.5, 1.4);
+                    })
+                    .grow(1.0)
+                    .gap(9.0);
+                })
+                .w(680.0)
+                .h(460.0)
+                .p(14.0)
+                .gap(9.0)
+                .bg(Color::rgba(15, 19, 28, 248))
+                .bd(1.5, accent)
+                .bevel_rounded(12.0, 2.0)
+                .shadow(22.0, Color::rgba(0, 0, 0, 195));
+            let _ = card.hovered();
+        })
+        .center()
+        .w_frac(1.0)
+        .h_frac(1.0)
+        .bg(Color::rgba(0, 0, 0, 155));
+    });
 }
 
 fn instance_member_name_max_w(shown_count: usize) -> f32 {

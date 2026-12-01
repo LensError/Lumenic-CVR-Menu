@@ -165,6 +165,25 @@ pub enum UiAction {
         kind: String,
         id: String,
     },
+    ContentLoadShares {
+        kind: String,
+        id: String,
+    },
+    ContentShareWithUser {
+        kind: String,
+        id: String,
+        user_id: String,
+        user_name: String,
+    },
+    ContentRevokeShare {
+        kind: String,
+        id: String,
+        user_id: String,
+    },
+    ContentReleaseMyShare {
+        kind: String,
+        id: String,
+    },
     QmOpenWorldDetails {
         world_id: String,
     },

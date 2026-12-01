@@ -68,6 +68,7 @@ pub const EDIT: &str = "edit";
 pub const SAVE: &str = "save";
 pub const ADD: &str = "add";
 pub const PIN: &str = "keep";
+pub const SHARE: &str = "share";
 pub const APPS: &str = "apps";
 pub const SHIELD: &str = "shield";
 pub const VIBRATION: &str = "vibration";

@@ -7,6 +7,7 @@ using ABI_RC.Core.EventSystem;
 using ABI_RC.Core.InteractionSystem;
 using ABI_RC.Core.Networking;
 using ABI_RC.Core.Networking.API;
+using ABI_RC.Core.Networking.API.Exceptions;
 using ABI_RC.Core.Networking.API.Responses;
 using ABI_RC.Core.Networking.API.Responses.CategoriesV2;
 using ABI_RC.Core.Networking.API.Responses.DetailsV2;
@@ -99,9 +100,16 @@ internal sealed class ContentBrowserService
         public string FileSizeText = string.Empty;
         public bool IsPublic;
         public bool IsShared;
+        public bool IsMine;
         public bool CanUse = true;
         public bool Loading;
         public string Error = string.Empty;
+        public bool SharesLoading;
+        public bool SharesLoaded;
+        public bool ShareBusy;
+        public string ShareError = string.Empty;
+        public string ShareStatus = string.Empty;
+        public List<InstanceMemberDto> SharedUsers = new List<InstanceMemberDto>();
         public List<string> Platforms = new List<string>();
         public List<string> Categories = new List<string>();
         public List<InstanceDto> Instances = new List<InstanceDto>();
@@ -831,6 +839,294 @@ internal sealed class ContentBrowserService
         }
     }
 
+    private static ShareApiHelper.ShareContentType? ResolveShareType(string kind)
+    {
+        if (string.Equals(kind, "avatar", StringComparison.OrdinalIgnoreCase))
+            return ShareApiHelper.ShareContentType.Avatar;
+        if (string.Equals(kind, "prop", StringComparison.OrdinalIgnoreCase))
+            return ShareApiHelper.ShareContentType.Spawnable;
+        return null;
+    }
+
+    public void LoadShares(string kind, string contentId)
+    {
+        ShareApiHelper.ShareContentType? shareType = ResolveShareType(kind);
+        if (!AuthManager.IsAuthenticated || shareType == null || string.IsNullOrWhiteSpace(contentId))
+            return;
+
+        lock (_lock)
+        {
+            if (_detail == null || !string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                return;
+            _detail.SharesLoading = true;
+            _detail.ShareError = string.Empty;
+        }
+        _onDirty?.Invoke();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                BaseResponse<BaseResponse<ActiveSharesResponse>> resp =
+                    await ShareApiHelper.GetSharesAsync<BaseResponse<ActiveSharesResponse>>(shareType.Value, contentId);
+                List<ShareUser> raw = resp?.Data?.Data?.Value;
+                var list = new List<InstanceMemberDto>();
+                if (raw != null)
+                {
+                    foreach (ShareUser u in raw)
+                    {
+                        if (u == null || string.IsNullOrEmpty(u.Id)) continue;
+                        list.Add(new InstanceMemberDto
+                        {
+                            Id = u.Id,
+                            Name = string.IsNullOrWhiteSpace(u.Name) ? u.Id : u.Name,
+                            ImageUrl = u.Image ?? string.Empty
+                        });
+                    }
+                }
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.SharedUsers = list;
+                        _detail.SharesLoading = false;
+                        _detail.SharesLoaded = true;
+                    }
+                }
+            }
+            catch (ShareApiException ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] LoadShares failed: {ex.Message}");
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.SharesLoading = false;
+                        _detail.ShareError = !string.IsNullOrWhiteSpace(ex.UserFriendlyMessage) ? ex.UserFriendlyMessage : ex.Message;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] LoadShares failed: {ex.Message}");
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.SharesLoading = false;
+                        _detail.ShareError = ex.Message;
+                    }
+                }
+            }
+            _onDirty?.Invoke();
+        });
+    }
+
+    public void ShareContent(string kind, string contentId, string userId, string userName = "")
+    {
+        ShareApiHelper.ShareContentType? shareType = ResolveShareType(kind);
+        if (!AuthManager.IsAuthenticated || shareType == null
+            || string.IsNullOrWhiteSpace(contentId) || string.IsNullOrWhiteSpace(userId))
+            return;
+
+        lock (_lock)
+        {
+            if (_detail == null || !string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                return;
+            _detail.ShareBusy = true;
+            _detail.ShareError = string.Empty;
+            _detail.ShareStatus = string.Empty;
+        }
+        _onDirty?.Invoke();
+
+        _ = Task.Run(async () =>
+        {
+            bool succeeded = false;
+            try
+            {
+                await ShareApiHelper.ShareContentAsync<object>(shareType.Value, contentId, userId);
+                succeeded = true;
+            }
+            catch (ContentAlreadySharedException)
+            {
+                succeeded = true;
+            }
+            catch (ShareApiException ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] ShareContent failed: {ex.Message}");
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.ShareBusy = false;
+                        _detail.ShareError = !string.IsNullOrWhiteSpace(ex.UserFriendlyMessage) ? ex.UserFriendlyMessage : ex.Message;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] ShareContent failed: {ex.Message}");
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.ShareBusy = false;
+                        _detail.ShareError = ex.Message;
+                    }
+                }
+            }
+
+            if (succeeded)
+            {
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.ShareBusy = false;
+                        _detail.ShareError = string.Empty;
+                        _detail.ShareStatus = string.IsNullOrWhiteSpace(userName)
+                            ? "Shared successfully"
+                            : $"Shared with {userName}";
+                        if (!_detail.SharedUsers.Any(u => string.Equals(u.Id, userId, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            _detail.SharedUsers.Add(new InstanceMemberDto
+                            {
+                                Id = userId,
+                                Name = string.IsNullOrWhiteSpace(userName) ? userId : userName,
+                                ImageUrl = string.Empty
+                            });
+                        }
+                    }
+                }
+                _onDirty?.Invoke();
+                LoadShares(kind, contentId);
+                return;
+            }
+
+            _onDirty?.Invoke();
+        });
+    }
+
+    public void RevokeShare(string kind, string contentId, string userId)
+    {
+        ShareApiHelper.ShareContentType? shareType = ResolveShareType(kind);
+        if (!AuthManager.IsAuthenticated || shareType == null
+            || string.IsNullOrWhiteSpace(contentId) || string.IsNullOrWhiteSpace(userId))
+            return;
+
+        lock (_lock)
+        {
+            if (_detail == null || !string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                return;
+            _detail.ShareBusy = true;
+            _detail.ShareError = string.Empty;
+            _detail.ShareStatus = string.Empty;
+        }
+        _onDirty?.Invoke();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await ShareApiHelper.ReleaseShareAsync<object>(shareType.Value, contentId, userId);
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.SharedUsers.RemoveAll(u => string.Equals(u.Id, userId, StringComparison.OrdinalIgnoreCase));
+                        _detail.ShareBusy = false;
+                        _detail.ShareStatus = "Share revoked";
+                    }
+                }
+            }
+            catch (ShareApiException ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] RevokeShare failed: {ex.Message}");
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.ShareBusy = false;
+                        _detail.ShareError = !string.IsNullOrWhiteSpace(ex.UserFriendlyMessage) ? ex.UserFriendlyMessage : ex.Message;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] RevokeShare failed: {ex.Message}");
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.ShareBusy = false;
+                        _detail.ShareError = ex.Message;
+                    }
+                }
+            }
+            _onDirty?.Invoke();
+        });
+    }
+
+    public void ReleaseMyShare(string kind, string contentId)
+    {
+        ShareApiHelper.ShareContentType? shareType = ResolveShareType(kind);
+        if (!AuthManager.IsAuthenticated || shareType == null || string.IsNullOrWhiteSpace(contentId))
+            return;
+
+        lock (_lock)
+        {
+            if (_detail == null || !string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                return;
+            _detail.ShareBusy = true;
+            _detail.ShareError = string.Empty;
+            _detail.ShareStatus = string.Empty;
+        }
+        _onDirty?.Invoke();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await ShareApiHelper.ReleaseShareAsync<object>(shareType.Value, contentId);
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.IsShared = false;
+                        _detail.CanUse = _detail.IsPublic || _detail.IsMine;
+                        _detail.ShareBusy = false;
+                        _detail.ShareStatus = "Share removed";
+                    }
+                }
+            }
+            catch (ShareApiException ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] ReleaseMyShare failed: {ex.Message}");
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.ShareBusy = false;
+                        _detail.ShareError = !string.IsNullOrWhiteSpace(ex.UserFriendlyMessage) ? ex.UserFriendlyMessage : ex.Message;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] ReleaseMyShare failed: {ex.Message}");
+                lock (_lock)
+                {
+                    if (_detail != null && string.Equals(_detail.Id, contentId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _detail.ShareBusy = false;
+                        _detail.ShareError = ex.Message;
+                    }
+                }
+            }
+            _onDirty?.Invoke();
+        });
+    }
+
     public void ToggleContentCategory(string kind, string id, string categoryKey)
     {
         if (!AuthManager.IsAuthenticated
@@ -1251,6 +1547,7 @@ internal sealed class ContentBrowserService
         DetailState detailCopy;
         List<InstanceDto> detailInstances = null;
         List<string> detailCategories = null;
+        List<InstanceMemberDto> detailSharedUsers = null;
         InstanceDetailState instDetailCopy;
         List<InstanceMemberDto> instMembers = null;
         bool creatingInstance;
@@ -1292,6 +1589,9 @@ internal sealed class ContentBrowserService
                     Members = i.Members != null ? new List<InstanceMemberDto>(i.Members) : new List<InstanceMemberDto>()
                 }).ToList();
                 detailCategories = new List<string>(detailCopy.Categories);
+                detailSharedUsers = detailCopy.SharedUsers != null
+                    ? new List<InstanceMemberDto>(detailCopy.SharedUsers)
+                    : new List<InstanceMemberDto>();
             }
             instDetailCopy = _instanceDetail;
             if (instDetailCopy != null)
@@ -1439,9 +1739,21 @@ internal sealed class ContentBrowserService
                     is_current_avatar = detailCopy.Kind == "avatar" && string.Equals(detailCopy.Id, MetaPort.Instance?.currentAvatarGuid, StringComparison.OrdinalIgnoreCase),
                     is_public = detailCopy.IsPublic,
                     is_shared = detailCopy.IsShared,
+                    is_mine = detailCopy.IsMine,
                     can_use = detailCopy.CanUse,
                     loading = detailCopy.Loading,
                     error = detailCopy.Error,
+                    shares_loading = detailCopy.SharesLoading,
+                    shares_loaded = detailCopy.SharesLoaded,
+                    share_busy = detailCopy.ShareBusy,
+                    share_error = detailCopy.ShareError,
+                    share_status = detailCopy.ShareStatus,
+                    shared_users = (detailSharedUsers ?? new List<InstanceMemberDto>()).Select(u => new
+                    {
+                        id = u.Id,
+                        name = u.Name,
+                        image_key = images != null ? images.RequestThumbnail(NativeBridge.SurfaceMain, u.ImageUrl) : string.Empty
+                    }).ToList(),
                     categories = detailCategories,
                     instances = detailInstances.Select(i => new
                     {
@@ -1764,6 +2076,7 @@ internal sealed class ContentBrowserService
         bool isMine = !string.IsNullOrEmpty(myId)
             && !string.IsNullOrEmpty(next.AuthorId)
             && string.Equals(next.AuthorId, myId, StringComparison.OrdinalIgnoreCase);
+        next.IsMine = isMine;
         next.CanUse = d.Permitted || d.Public || d.IsSharedWithMe || isMine;
         if (d.UploadedAt > DateTime.MinValue.AddYears(1))
             next.UploadedAt = d.UploadedAt.ToLocalTime().ToString("MMM d, yyyy");

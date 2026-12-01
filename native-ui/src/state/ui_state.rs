@@ -133,6 +133,11 @@ pub struct MainMenuState {
     pub onboarding_quick_page: usize,
     pub onboarding_auto_started: bool,
     pub spotlight_rects: HashMap<&'static str, Rect>,
+    pub share_modal_open: bool,
+    pub share_modal_content_id: String,
+    pub share_picker_tab: usize, // 0 = In Instance, 1 = Friends
+    pub share_filter_input: TextEditState,
+    pub release_share_confirm: bool,
 }
 
 impl Default for MainMenuState {
@@ -210,6 +215,11 @@ impl Default for MainMenuState {
             onboarding_quick_page: 0,
             onboarding_auto_started: false,
             spotlight_rects: HashMap::new(),
+            share_modal_open: false,
+            share_modal_content_id: String::new(),
+            share_picker_tab: 0,
+            share_filter_input: TextEditState::new(),
+            release_share_confirm: false,
         }
     }
 }

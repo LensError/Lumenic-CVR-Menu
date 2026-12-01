@@ -348,12 +348,17 @@ pub fn render_quick_menu(
                          actions: &mut Vec<UiAction>,
                          tab: &crate::state::UiLibTab| {
                         let tab_btn_id = format!("qm_tab_{}", tab.id);
+                        let is_props = tab.kind == "props";
+                        let del_active = is_props && state.host.prop_delete_mode;
+                        let charging = is_props && state.quick_gestures.is_charging(&tab.id);
                         let is_active = tab.active && active_ext_page.is_none();
-                        let (bg, hover_bg, bd) = if is_active {
+                        let is_highlighted = is_active || del_active;
+                        let tab_accent = if del_active { RED } else { accent };
+                        let (bg, hover_bg, bd) = if is_highlighted {
                             (
-                                tint_alpha(accent, 52),
-                                tint_alpha(accent, 75),
-                                tint_alpha(accent, 210),
+                                tint_alpha(tab_accent, 52),
+                                tint_alpha(tab_accent, 75),
+                                tint_alpha(tab_accent, 210),
                             )
                         } else {
                             (tile_idle_bg(), tile_idle_hover(), border_subtle())
@@ -372,8 +377,20 @@ pub fn render_quick_menu(
                                             .fg(if is_active { accent } else { TEXT_MUTED });
                                     }
                                     "props" => {
-                                        icons::icon(ui, icons::CUBE, 17.0)
-                                            .fg(if is_active { accent } else { TEXT_MUTED });
+                                        icons::icon(
+                                            ui,
+                                            if del_active {
+                                                icons::TRASH
+                                            } else {
+                                                icons::CUBE
+                                            },
+                                            17.0,
+                                        )
+                                        .fg(if is_highlighted {
+                                            tab_accent
+                                        } else {
+                                            TEXT_MUTED
+                                        });
                                     }
                                     "toolbox" => {
                                         icons::icon(ui, icons::TOOLBOX, 17.0)
@@ -401,10 +418,29 @@ pub fn render_quick_menu(
                                     }
                                 }
                                 if !icon_only {
-                                    ui.txt(&tab.label)
+                                    let tab_lbl = if is_props {
+                                        if charging {
+                                            if del_active {
+                                                crate::i18n::t("dock.exit_del_progress")
+                                            } else {
+                                                crate::i18n::t("dock.delete_progress")
+                                            }
+                                        } else if del_active {
+                                            crate::i18n::t("dock.del_mode")
+                                        } else {
+                                            std::borrow::Cow::Borrowed(tab.label.as_str())
+                                        }
+                                    } else {
+                                        std::borrow::Cow::Borrowed(tab.label.as_str())
+                                    };
+                                    ui.txt(tab_lbl.as_ref())
                                         .sz(crate::theme::fs(11.5))
                                         .semibold()
-                                        .fg(if is_active { TEXT_PRIMARY } else { TEXT_MUTED })
+                                        .fg(if is_highlighted {
+                                            TEXT_PRIMARY
+                                        } else {
+                                            TEXT_MUTED
+                                        })
                                         .ellipsis()
                                         .grow(1.0);
                                 }
@@ -463,10 +499,17 @@ pub fn render_quick_menu(
                         let tab_resp = tab_btn
                             .bg(bg)
                             .hover_bg(hover_bg)
-                            .bd(if is_active { 1.5 } else { 1.0 }, bd)
+                            .bd(if is_highlighted { 1.5 } else { 1.0 }, bd)
                             .bevel_rounded(7.8, 1.3);
 
-                        if icon_only && tab_resp.hovered() {
+                        if is_props && tab_resp.hovered() {
+                            let tip = if del_active {
+                                crate::i18n::t("dock.props_del_tip")
+                            } else {
+                                crate::i18n::t("dock.props_tip")
+                            };
+                            state.quick.hovered_tooltip = tip.into_owned();
+                        } else if icon_only && tab_resp.hovered() {
                             let tip = if !tab.mod_name.is_empty() {
                                 &tab.mod_name
                             } else {
@@ -477,8 +520,9 @@ pub fn render_quick_menu(
                             }
                         }
 
-                        if tab.kind == "props" {
-                            if let Some(r) = tab_resp.prev_rect() {
+                        let tab_rect = tab_resp.prev_rect();
+                        if is_props {
+                            if let Some(r) = tab_rect {
                                 state.quick.spotlight_rects.insert("qm_tab_props", r);
                             }
                         }
@@ -489,10 +533,22 @@ pub fn render_quick_menu(
                             tab_resp.hovered(),
                             tab_resp.clicked(),
                             tab_resp.double_clicked(),
-                            tab.kind == "props",
-                            None,
+                            is_props,
+                            is_props.then_some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
                         );
-                        if g.double_clicked {
+                        if g.hold_progress > 0.0 {
+                            crate::widgets::render_long_press_fill(
+                                ui,
+                                tab_rect,
+                                g.hold_progress,
+                                RED,
+                            );
+                        }
+                        if g.long_pressed {
+                            state.quick.go_home_confirm = false;
+                            push_click(actions);
+                            actions.push(UiAction::TogglePropDeleteMode);
+                        } else if g.double_clicked {
                             state.quick.go_home_confirm = false;
                             push_click(actions);
                             crate::main_menu::nav_reset_to_tab(state, "props", actions);
@@ -1468,11 +1524,18 @@ fn render_home_center(
                         ("qm_nav_instance", icons::INSTANCE, "mm.instance", "currentInstance"),
                         ("qm_nav_settings", icons::SETTINGS, "dock.settings", "settings"),
                     ] {
-                        let label = crate::i18n::t(label_key);
-                        if ui
+                        let is_instance = page == "currentInstance";
+                        let charging = is_instance && state.quick_gestures.is_charging(id);
+                        let label = if charging {
+                            crate::i18n::t("mm.reloading_instance")
+                        } else {
+                            crate::i18n::t(label_key)
+                        };
+                        let resp = ui
                             .btn_with(id, |ui| {
                                 ui.row(|ui| {
-                                    icons::icon(ui, icon, 15.0).fg(accent);
+                                    icons::icon(ui, icon, 15.0)
+                                        .fg(if charging { AMBER } else { accent });
                                     ui.txt(label.as_ref())
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
@@ -1490,9 +1553,50 @@ fn render_home_center(
                             .px(8.0)
                             .py(4.0)
                             .bevel_rounded(6.5, 1.3)
-                            .grow(1.0)
-                            .clicked()
-                        {
+                            .grow(1.0);
+
+                        if is_instance {
+                            let hovered = resp.hovered();
+                            let clicked = resp.clicked();
+                            let double_clicked = resp.double_clicked();
+                            let rect = resp.prev_rect();
+                            if hovered {
+                                state.quick.hovered_tooltip =
+                                    crate::i18n::t("mm.current_instance_tip").into_owned();
+                            }
+                            let g = crate::widgets::eval_button_gestures(
+                                &mut state.quick_gestures,
+                                id,
+                                true,
+                                hovered,
+                                clicked,
+                                double_clicked,
+                                false,
+                                Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
+                            );
+                            if g.hold_progress > 0.0 {
+                                crate::widgets::render_long_press_fill(
+                                    ui,
+                                    rect,
+                                    g.hold_progress,
+                                    AMBER,
+                                );
+                            }
+                            if g.long_pressed {
+                                state.quick.go_home_confirm = false;
+                                push_click(actions);
+                                actions.push(UiAction::ContentJoinInstance {
+                                    instance_id: String::from("__current__"),
+                                });
+                            } else if g.clicked {
+                                state.quick.go_home_confirm = false;
+                                push_click(actions);
+                                crate::main_menu::nav_reset_to_tab(state, page, actions);
+                                actions.push(UiAction::OpenMainMenuPage {
+                                    page: String::from(page),
+                                });
+                            }
+                        } else if resp.clicked() {
                             state.quick.go_home_confirm = false;
                             push_click(actions);
                             crate::main_menu::nav_reset_to_tab(state, page, actions);

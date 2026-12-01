@@ -26,7 +26,13 @@ internal static class ContentActions
         map["ContentGlobalSearch"] = (obj, mod) => mod.Content?.RunGlobalSearch(obj.Value<string>("query") ?? string.Empty);
         map["ContentWearAvatar"] = (obj, mod) => mod.Content?.WearAvatar(obj.Value<string>("avatar_id") ?? string.Empty);
         map["ContentSpawnProp"] = (obj, mod) => mod.Content?.SpawnProp(obj.Value<string>("prop_id") ?? string.Empty);
-        map["ContentJoinInstance"] = (obj, mod) => mod.Content?.JoinInstance(obj.Value<string>("instance_id") ?? string.Empty);
+        map["ContentJoinInstance"] = (obj, mod) =>
+        {
+            string instId = obj.Value<string>("instance_id") ?? string.Empty;
+            if (instId == "__current__")
+                instId = Instances.CurrentInstanceId ?? string.Empty;
+            mod.Content?.JoinInstance(instId);
+        };
         map["ContentDropPortal"] = (obj, mod) => mod.Content?.DropPortal(obj.Value<string>("instance_id") ?? string.Empty);
         map["ContentDropCurrentInstancePortal"] = (_, mod) => mod.Content?.DropPortal(Instances.CurrentInstanceId ?? string.Empty);
 
@@ -60,6 +66,22 @@ internal static class ContentActions
             obj.Value<string>("kind") ?? string.Empty,
             obj.Value<string>("id") ?? string.Empty);
         map["ContentUnpin"] = (obj, mod) => mod.Content?.Unpin(
+            obj.Value<string>("kind") ?? string.Empty,
+            obj.Value<string>("id") ?? string.Empty);
+
+        map["ContentLoadShares"] = (obj, mod) => mod.Content?.LoadShares(
+            obj.Value<string>("kind") ?? string.Empty,
+            obj.Value<string>("id") ?? string.Empty);
+        map["ContentShareWithUser"] = (obj, mod) => mod.Content?.ShareContent(
+            obj.Value<string>("kind") ?? string.Empty,
+            obj.Value<string>("id") ?? string.Empty,
+            obj.Value<string>("user_id") ?? string.Empty,
+            obj.Value<string>("user_name") ?? string.Empty);
+        map["ContentRevokeShare"] = (obj, mod) => mod.Content?.RevokeShare(
+            obj.Value<string>("kind") ?? string.Empty,
+            obj.Value<string>("id") ?? string.Empty,
+            obj.Value<string>("user_id") ?? string.Empty);
+        map["ContentReleaseMyShare"] = (obj, mod) => mod.Content?.ReleaseMyShare(
             obj.Value<string>("kind") ?? string.Empty,
             obj.Value<string>("id") ?? string.Empty);
 
