@@ -8,6 +8,7 @@ using ABI_RC.Core.Base;
 using ABI_RC.Core.InteractionSystem;
 using ABI_RC.Core.Player;
 using ABI_RC.Core.Player.PortableMirror;
+using LumenicMenu.Api;
 using ABI_RC.Core.PropManagement;
 using ABI_RC.Core.Savior;
 using ABI_RC.Core.UI;
@@ -174,7 +175,18 @@ internal static class CoreActions
         };
         map["ToggleFullBody"] = (_, mod) => { IKSystem.Instance?.BodySystem?.ToggleFullBody(); mod.MarkStateDirty(StateDomain.Core); };
         map["ToggleCamera"] = (_, mod) => { PortableCameraController.Instance?.Toggle(); mod.MarkStateDirty(StateDomain.Core); };
-        map["ToggleMirror"] = (_, mod) => { PortableMirrorInstance.TogglePortableMirror(); mod.MarkStateDirty(StateDomain.Core); };
+        map["ToggleMirror"] = (obj, mod) =>
+        {
+            string surface = obj.Value<string>("surface") ?? string.Empty;
+            if (string.Equals(surface, "quick", StringComparison.Ordinal)
+                && LumenicApi.TryToggleQuickMenuMirror())
+            {
+                mod.MarkStateDirty(StateDomain.Core);
+                return;
+            }
+            PortableMirrorInstance.TogglePortableMirror();
+            mod.MarkStateDirty(StateDomain.Core);
+        };
         map["Respawn"] = (_, _) => RootLogic.Instance?.Respawn();
         map["GoHome"] = (_, _) => ViewManager.Instance?.GoHome();
         map["OpenTextChat"] = (_, _) =>

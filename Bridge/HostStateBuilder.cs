@@ -10,6 +10,7 @@ using ABI_RC.Core.Networking.Garrison;
 using ABI_RC.Core.Networking.IO.Instancing;
 using ABI_RC.Core.Player;
 using ABI_RC.Core.Player.PortableMirror;
+using LumenicMenu.Api;
 using ABI_RC.Core.Savior;
 using ABI_RC.Core.UI;
 using ABI_RC.Core.UI.UIMessage;
@@ -558,7 +559,7 @@ internal sealed class HostStateBuilder
             fbt_available = fbtAvail,
             fbt_enabled = fbtEnabled,
             camera_open = PortableCameraController.Instance != null && PortableCameraController.Instance.IsOpen,
-            mirror_open = IsPortableMirrorOpen(),
+            mirror_open = LumenicApi.IsQuickMenuMirrorActive() || IsPortableMirrorOpen(),
             minime_enabled = AvatarStageManager.IsMiniMeEnabledInQuickMenu(),
 
             audio_master = audioMaster,

@@ -59,6 +59,23 @@ internal static class LumenicIntegration
 
 If your mod wants to skip BTKUILib only when Lumenic is actually running, check `LumenicApi.IsQuickMenuActive` (or subscribe to `LumenicApi.OnReady`).
 
+### Replacing the Quick Menu Mirror Tile (`RegisterQuickMenuMirrorHandler`)
+
+Extensions can redirect the Lumenic Quick Menu Mirror tile without changing native hotkeys or ChilloutVR's global portable-mirror behavior:
+
+```csharp
+IDisposable mirrorHandler = LumenicApi.RegisterQuickMenuMirrorHandler(
+    "com.example.mymirror",
+    toggle: () =>
+    {
+        ToggleMirror();
+        return true;
+    },
+    isActive: () => MirrorIsOpen);
+```
+
+The toggle callback returns `true` when it handled the request and `false` to fall back to the native portable mirror. The active callback updates the tile's Active/Off state. Dispose the handle to unregister the replacement.
+
 ### Shared Quick Menu Hub (`RegisterQuickMenuHubEntry`) & Main Menu Tabs
 
 For smaller utility mods (or a suite of mods sharing one tab like `LensErrorsMods`), avoid crowding the top-level Quick Menu tab bar by registering inside a shared hub tab:

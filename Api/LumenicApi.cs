@@ -271,6 +271,36 @@ public static class LumenicApi
     public static LumenicThemeApi Theme { get; } = new LumenicThemeApi();
     public static LumenicSectionsApi Sections { get; } = new LumenicSectionsApi();
 
+    private static readonly object QuickMirrorHandlerLock = new object();
+    private static QuickMirrorHandlerRegistration _quickMirrorHandler;
+
+    private sealed class QuickMirrorHandlerRegistration : IDisposable
+    {
+        public string ModId { get; }
+        public Func<bool> Toggle { get; }
+        public Func<bool> IsActive { get; }
+        public bool Disposed { get; set; }
+
+        public QuickMirrorHandlerRegistration(string modId, Func<bool> toggle, Func<bool> isActive)
+        {
+            ModId = modId;
+            Toggle = toggle;
+            IsActive = isActive;
+        }
+
+        public void Dispose()
+        {
+            lock (QuickMirrorHandlerLock)
+            {
+                if (!ReferenceEquals(_quickMirrorHandler, this))
+                    return;
+                _quickMirrorHandler = null;
+                Disposed = true;
+            }
+            Host.MarkDirty();
+        }
+    }
+
     internal static void NotifyReady()
     {
         try { OnReady?.Invoke(); }
@@ -309,6 +339,72 @@ public static class LumenicApi
 
     public static ExtRegistrationHandle OpenModal(ExtSurface surface, string modId, ExtModalOptions options, Action<UiBuilder> build)
         => Host.OpenModal(surface, modId, options, build);
+
+    /// <summary>
+    /// Replaces the Lumenic Quick Menu mirror tile behavior. The toggle callback returns true
+    /// when it handled the request; returning false falls back to ChilloutVR's portable mirror.
+    /// The active callback controls the tile's active state.
+    /// </summary>
+    public static IDisposable RegisterQuickMenuMirrorHandler(
+        string modId,
+        Func<bool> toggle,
+        Func<bool> isActive)
+    {
+        if (string.IsNullOrWhiteSpace(modId))
+            throw new ArgumentException("A mod ID is required.", nameof(modId));
+        if (toggle == null)
+            throw new ArgumentNullException(nameof(toggle));
+
+        var registration = new QuickMirrorHandlerRegistration(modId, toggle, isActive);
+        QuickMirrorHandlerRegistration previous;
+        lock (QuickMirrorHandlerLock)
+        {
+            previous = _quickMirrorHandler;
+            if (previous != null)
+                previous.Disposed = true;
+            _quickMirrorHandler = registration;
+        }
+        Host.MarkDirty();
+        return registration;
+    }
+
+    internal static bool TryToggleQuickMenuMirror()
+    {
+        QuickMirrorHandlerRegistration registration;
+        lock (QuickMirrorHandlerLock)
+            registration = _quickMirrorHandler;
+        if (registration == null || registration.Disposed)
+            return false;
+
+        try
+        {
+            return registration.Toggle();
+        }
+        catch (Exception ex)
+        {
+            MelonLoader.MelonLogger.Error($"[LumenicApi] Quick Menu mirror handler '{registration.ModId}' failed: {ex}");
+            return false;
+        }
+    }
+
+    internal static bool IsQuickMenuMirrorActive()
+    {
+        QuickMirrorHandlerRegistration registration;
+        lock (QuickMirrorHandlerLock)
+            registration = _quickMirrorHandler;
+        if (registration?.IsActive == null || registration.Disposed)
+            return false;
+
+        try
+        {
+            return registration.IsActive();
+        }
+        catch (Exception ex)
+        {
+            MelonLoader.MelonLogger.Warning($"[LumenicApi] Quick Menu mirror state handler '{registration.ModId}' failed: {ex.Message}");
+            return false;
+        }
+    }
 
     public static void CloseModal(ExtSurface surface)
         => Host.CloseModal(surface);

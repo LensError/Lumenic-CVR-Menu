@@ -14,7 +14,9 @@ pub enum UiAction {
     ToggleSeatedOrRecalibrate,
     ToggleFullBody,
     ToggleCamera,
-    ToggleMirror,
+    ToggleMirror {
+        surface: String,
+    },
     Respawn,
     GoHome,
     OpenTextChat,

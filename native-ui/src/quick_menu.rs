@@ -1290,7 +1290,9 @@ fn render_home_center(
                                         "mirror" => {
                                             state.quick.go_home_confirm = false;
                                             push_click(actions);
-                                            actions.push(UiAction::ToggleMirror);
+                                            actions.push(UiAction::ToggleMirror {
+                                                surface: String::from("quick"),
+                                            });
                                         }
                                         "respawn" => {
                                             state.quick.go_home_confirm = false;

@@ -20,6 +20,7 @@ internal sealed class EventCalendarUi : IDisposable
     private readonly Action<bool> _setUse24Hour;
 
     private ExtTabHandle _mainTab;
+        private ExtTabHandle _qmHubTab;
     private ExtRegistrationHandle _quickToolsSlot;
 
     private int _viewMode; // 0 = Upcoming, 1 = By Day
@@ -62,6 +63,22 @@ internal sealed class EventCalendarUi : IDisposable
             },
             BuildMainMenuPage);
 
+        _qmHubTab = LumenicApi.RegisterQuickMenuHubEntry(
+            LumenicHubs.Mods,
+            hubOptions: null,
+            modId: ModId,
+            entry: new ExtHubEntryOptions
+            {
+                Id = "calendar",
+                Title = "Event Calendar",
+                Subtitle = "Community events",
+                Icon = "calendar_month",
+                BadgeText = GetTabBadgeText,
+                Priority = 20,
+                HideHeader = true
+            },
+            build: BuildQuickMenuHubPage);
+
         _quickToolsSlot = LumenicApi.Sections.Inject(
             ModId,
             LumenicSections.MmHomeQuickTools,
@@ -74,6 +91,7 @@ internal sealed class EventCalendarUi : IDisposable
     public void MarkDirty()
     {
         _mainTab?.MarkDirty();
+            _qmHubTab?.MarkDirty();
         _quickToolsSlot?.MarkDirty();
     }
 
@@ -101,6 +119,92 @@ internal sealed class EventCalendarUi : IDisposable
                 liveCount++;
         }
         return liveCount > 0 ? $"{liveCount} LIVE" : null;
+    }
+
+    private void BuildQuickMenuHubPage(UiBuilder ui)
+    {
+        var (events, isLoading, _, lastError, _) = _api.GetSnapshot();
+        DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+        bool use24h = _getUse24Hour();
+        int liveCount = events.Count(e => e.IsLiveNow(nowUtc));
+
+        List<CalendarEvent> upcoming = events
+            .Where(e => e.IsActive)
+            .OrderBy(e => e.IsLiveNow(nowUtc) ? 0 : 1)
+            .ThenBy(e => e.NextStartUtc ?? DateTimeOffset.MaxValue)
+            .Take(5)
+            .ToList();
+
+        ui.Card(card =>
+        {
+            card.Row(header =>
+            {
+                header.Icon("calendar_month", size: 18f, fg: "accent");
+                header.Text("Event Calendar", size: 13.5f, weight: "bold", fg: "primary",
+                    style: new ExtStyle { Grow = 1f });
+                if (liveCount > 0)
+                    header.Badge($"{liveCount} LIVE", icon: "sensors", fg: "emerald", size: 9f);
+                header.Button("ev_qm_open_full", "Open Full Calendar", () => OpenFullCalendar(),
+                    icon: "open_in_new", variant: "accent", size: 10f);
+            }, new ExtStyle { Align = "center", Gap = 7f });
+
+            if (!string.IsNullOrEmpty(lastError))
+            {
+                card.Text(lastError, size: 10f, fg: "amber", wrap: true);
+            }
+            else if (isLoading && events.Count == 0)
+            {
+                card.Text("Loading events...", size: 10.5f, fg: "muted");
+            }
+            else if (upcoming.Count == 0)
+            {
+                card.Text("No upcoming community events right now.", size: 10.5f, fg: "muted");
+            }
+            else
+            {
+                foreach (CalendarEvent ev in upcoming)
+                {
+                    string eventId = ev.Id;
+                    bool isLive = ev.IsLiveNow(nowUtc);
+                    card.CustomButton($"ev_qm_{eventId}", row =>
+                    {
+                        row.Image(ev.LogoImageKey, ExtImageFit.Cover, fallbackIcon: "event",
+                            style: new ExtStyle { W = 38f, H = 38f, Radius = 6f, Bg = "card_inner" });
+                        row.Col(info =>
+                        {
+                            info.Text(ev.Title, size: 11f, weight: "semibold", fg: "primary",
+                                ellipsis: true, style: new ExtStyle { Grow = 1f });
+                            info.Text(
+                                $"{ev.FormatLocalDateShort()} - {ev.FormatLocalTimeRange(use24h)}",
+                                size: 9.5f,
+                                fg: "muted",
+                                ellipsis: true);
+                        }, new ExtStyle { Grow = 1f, Gap = 1f });
+                        row.Badge(
+                            isLive ? "LIVE" : ev.FormatCountdown(nowUtc),
+                            fg: isLive ? "emerald" : "muted",
+                            size: 8.5f);
+                    }, onClick: () => OpenFullCalendar(eventId),
+                    active: isLive,
+                    style: new ExtStyle
+                    {
+                        Px = 7f,
+                        Py = 5f,
+                        Gap = 7f,
+                        Bg = "tile",
+                        Radius = 6.5f
+                    });
+                }
+            }
+        }, new ExtStyle { P = 10f, Gap = 6f });
+    }
+
+    private void OpenFullCalendar(string eventId = null)
+    {
+        if (!string.IsNullOrEmpty(eventId))
+            _selectedEventId = eventId;
+        _mainTab?.Open();
+        MarkDirty();
     }
 
     private void BuildQuickToolsButton(UiBuilder ui)
@@ -195,7 +299,7 @@ internal sealed class EventCalendarUi : IDisposable
 
     private void BuildMainMenuPage(UiBuilder ui)
     {
-        var (allEvents, isLoading, wsConnected, lastError, lastUpdated) = _api.GetSnapshot();
+        var (allEvents, isLoading, _, lastError, lastUpdated) = _api.GetSnapshot();
         DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
         bool use24h = _getUse24Hour();
 
@@ -255,8 +359,6 @@ internal sealed class EventCalendarUi : IDisposable
                             tr.Text("Event Calendar", size: 15f, weight: "bold", fg: "primary");
                             if (liveCount > 0)
                                 tr.Badge($"{liveCount} LIVE", icon: "sensors", fg: "emerald", size: 9.5f);
-                            tr.Badge(wsConnected ? "Live Sync" : "Polling", icon: wsConnected ? "wifi" : "wifi_off",
-                                fg: wsConnected ? "accent" : "muted", size: 9f);
                         }, new ExtStyle { Align = "center", Gap = 7f });
 
                         string tzName = TimeZoneInfo.Local.DisplayName;
@@ -455,7 +557,7 @@ internal sealed class EventCalendarUi : IDisposable
                                 BuildEventListCard(list, ev, isSelected, nowUtc, use24h);
                             }
                         }
-                    }, new ExtStyle { Grow = 1f, Gap = 6f }, hideScrollbar: false);
+                    }, new ExtStyle { Grow = 1f, Gap = 6f }, hideScrollbar: true);
                 }, new ExtStyle
                 {
                     Grow = 1.25f,
@@ -665,8 +767,8 @@ internal sealed class EventCalendarUi : IDisposable
 
                 body.Divider();
 
-                // Schedule info grid (2 columns)
-                body.Grid(2, grid =>
+                // Schedule facts fit in one compact row.
+                body.Grid(4, grid =>
                 {
                     BuildInfoTile(grid, "today", "When", ev.FormatLocalDateShort());
                     BuildInfoTile(grid, "schedule", "Local Time", ev.FormatLocalTimeRange(use24h));
@@ -730,7 +832,7 @@ internal sealed class EventCalendarUi : IDisposable
                         Radius = 7f
                     });
                 }
-            }, new ExtStyle { Grow = 1f, Gap = 8f }, hideScrollbar: false);
+            }, new ExtStyle { Grow = 1f, Gap = 8f }, hideScrollbar: true);
 
             // Pinned Action Bar at bottom of Detail Card
             card.Divider();
@@ -871,8 +973,10 @@ internal sealed class EventCalendarUi : IDisposable
         _api.OnDataChanged -= MarkDirty;
         LumenicApi.OnMainMenuToggled -= OnMainMenuToggled;
         _quickToolsSlot?.Dispose();
+        _qmHubTab?.Dispose();
         _mainTab?.Dispose();
         _quickToolsSlot = null;
+        _qmHubTab = null;
         _mainTab = null;
     }
 }

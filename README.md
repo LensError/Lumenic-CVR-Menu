@@ -55,6 +55,7 @@ Official companion extensions built with `LumenicMenu.Api` are available on the 
 
 - **VideoPlayer Remote (`VideoPlayerRemote.dll`):** Control world and prop video players from a dedicated Quick Menu tab. Includes YouTube search, favorites, custom playlists, grabbable local pickup screens, a 3D HUD/OSD screen, and automatic BTKUILib fallback if Lumenic Quick Menu is disabled.
 - **Event Calendar (`LumenicEventCalendar.dll`):** Browse the ChilloutVR community event schedule in your local timezone right from Main Menu Quick Tools, with live sync, day/status/tag filters, Discord invite links, and 15-minute / live start reminders.
+- **SimpleMirror (`SimpleMirror.dll`):** Replaces the Quick Menu Mirror button with a borderless personal mirror that has configurable dimensions, distance, reflected layers, cutout mode, follow behavior, and an automatic close distance.
 - **UI Showcase (`LumenicUiShowcase.dll` - Developer Reference):** Interactive example extension demonstrating all `LumenicMenu.Api` widgets, layouts, procedural textures, modals, section hooks, and theme overrides (all overrides default to off).
 
 ---

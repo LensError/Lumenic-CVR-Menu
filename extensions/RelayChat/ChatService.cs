@@ -485,7 +485,7 @@ namespace RelayChat
                 cleanTitle = cleanTitle.Substring(0, 28);
 
             string roomId = JoinOrCreateRoom(key, cleanTitle, isPublic: false, isGroup: isGroup, select: true);
-            AddSystemMessage(roomId, "End-to-end encrypted temporary room created. Share the Room Code or invite online users.");
+            AddSystemMessage(roomId, "Private room created. Share the room code or invite someone.");
             return roomId;
         }
 
@@ -509,7 +509,7 @@ namespace RelayChat
                 title = title.Substring(0, 28);
 
             string roomId = JoinOrCreateRoom(key, title, isPublic: false, isGroup: true, select: true);
-            AddSystemMessage(roomId, "Joined encrypted temporary room. No message history is stored.");
+            AddSystemMessage(roomId, "You joined the room. Messages disappear when everyone leaves.");
             return true;
         }
 
@@ -598,7 +598,7 @@ namespace RelayChat
             if (freshKey != null)
             {
                 roomId = JoinOrCreateRoom(freshKey, target.Name, isPublic: false, isGroup: false, select: true);
-                AddSystemMessage(roomId, $"Sent encrypted chat request to {target.Name}. Waiting for response...");
+                AddSystemMessage(roomId, $"Chat request sent to {target.Name}. Waiting for them to accept.");
             }
             else
             {
@@ -607,7 +607,7 @@ namespace RelayChat
                     if (_rooms.TryGetValue(roomId, out RoomSession existing))
                         existing.IsGroup = true;
                 }
-                AddSystemMessage(roomId, $"Sent encrypted group invite to {target.Name}.");
+                AddSystemMessage(roomId, $"Group invite sent to {target.Name}.");
             }
 
             string reqId = Guid.NewGuid().ToString("N").Substring(0, 16);
@@ -658,7 +658,7 @@ namespace RelayChat
 
             string title = !string.IsNullOrWhiteSpace(req.RoomTitle) ? req.RoomTitle : req.FromName;
             string roomId = JoinOrCreateRoom(req.RoomKey, title, isPublic: false, isGroup: req.IsGroup, select: true);
-            AddSystemMessage(roomId, $"Accepted encrypted {(req.IsGroup ? "group" : "DM")} request from {req.FromName}.");
+            AddSystemMessage(roomId, $"You accepted {(req.IsGroup ? "a group invite" : "a chat request")} from {req.FromName}.");
 
             string resPacket = JsonConvert.SerializeObject(new
             {
@@ -829,7 +829,7 @@ namespace RelayChat
                 {
                     byte[] copy = (byte[])RoomCrypto.PublicLoungeKey.Clone();
                     JoinOrCreateRoom(copy, "Public Lounge", isPublic: true, isGroup: true, select: false);
-                    AddSystemMessage(publicId, "Joined opt-in Public Lounge. Messages are temporary (zero history), but visible to anyone opted in.");
+                    AddSystemMessage(publicId, "You joined the Public Lounge. Messages can be seen by anyone in the lounge.");
                 }
             }
             else
@@ -1411,9 +1411,34 @@ namespace RelayChat
             if (type == "peers")
             {
                 int count = obj.Value<int?>("count") ?? 1;
+                bool notifyLeave = false;
+                string leaveMessage = string.Empty;
                 lock (_sync)
                 {
-                    session.PeerCount = Math.Max(1, count);
+                    int previous = session.PeerCount;
+                    int total = Math.Max(1, count);
+                    session.PeerCount = total;
+                    if (!session.IsPublic && previous > 1 && total < previous)
+                    {
+                        int remaining = Math.Max(0, total - 1);
+                        leaveMessage = remaining == 0
+                            ? "The other person left. No one else is in this chat."
+                            : $"{remaining} {(remaining == 1 ? "person is" : "people are")} still in this chat.";
+                        AppendMessageLocked(session, new ChatMessageItem
+                        {
+                            Sender = "System",
+                            Text = leaveMessage,
+                            TimeLabel = DateTime.Now.ToString("HH:mm"),
+                            IsSelf = false,
+                            IsSystem = true
+                        });
+                        notifyLeave = true;
+                    }
+                }
+                if (notifyLeave)
+                {
+                    OnToastRequested?.Invoke(leaveMessage, 4f);
+                    OnHudNotificationRequested?.Invoke("RelayChat", "Someone left the chat", leaveMessage, 4f);
                 }
                 NotifyStateChanged();
                 return;

@@ -2037,7 +2037,9 @@ fn render_home_dashboard(
                                         }
                                         "chat" => actions.push(UiAction::OpenTextChat),
                                         "cursor" => actions.push(UiAction::ToggleCursorLock),
-                                        "mirror" => actions.push(UiAction::ToggleMirror),
+                                        "mirror" => actions.push(UiAction::ToggleMirror {
+                                            surface: String::from("main"),
+                                        }),
                                         "home" => {
                                             if state.main_menu.go_home_confirm {
                                                 state.main_menu.go_home_confirm = false;

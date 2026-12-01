@@ -57,7 +57,7 @@ namespace RelayChat
             {
                 Id = "relaychat",
                 Title = "RelayChat",
-                Subtitle = "Ephemeral E2EE Chat",
+                Subtitle = "Chat across worlds",
                 Icon = "forum",
                 BadgeText = GetBadgeText,
                 HideHeader = true,
@@ -68,7 +68,7 @@ namespace RelayChat
             {
                 Id = "relaychat_mm",
                 Title = "RelayChat",
-                Subtitle = "Ephemeral E2EE Cross-Instance Chat",
+                Subtitle = "Chat with people across worlds",
                 Icon = "forum",
                 BadgeText = GetBadgeText,
                 HideHeader = true,
@@ -151,7 +151,7 @@ namespace RelayChat
                     r.Col(col =>
                     {
                         col.Text(req.FromName, size: 11f, weight: "bold", ellipsis: true);
-                        col.Text(req.IsGroup ? $"RelayChat Group: {req.RoomTitle}" : "RelayChat DM Invite",
+                        col.Text(req.IsGroup ? $"Group invite: {req.RoomTitle}" : "Wants to chat with you",
                             size: 9.5f, fg: "muted", ellipsis: true);
                     }, new ExtStyle { Grow = 1f, Gap = 1f });
 
@@ -213,10 +213,11 @@ namespace RelayChat
                         {
                             top.Text("RelayChat", size: 13f, weight: "bold");
                             top.Badge(
-                                snap.PresenceConnected ? "Connected" : snap.ConnectionStatus,
+                                snap.PresenceConnected ? "Online" : "Connecting",
                                 fg: snap.PresenceConnected ? "emerald" : "amber");
                         }, new ExtStyle { Align = "center", Gap = 6f });
-                        col.Text($"Ephemeral E2EE | {snap.OnlinePeers.Count} online | Zero history", size: 10f, fg: "muted", ellipsis: true);
+                        col.Text($"{snap.OnlinePeers.Count} people available - messages disappear when everyone leaves",
+                            size: 10f, fg: "muted", ellipsis: true);
                     }, new ExtStyle { Grow = 1f, Gap = 2f });
 
                     row.IconButton("qm_new_room", "add_comment", () =>
@@ -224,10 +225,10 @@ namespace RelayChat
                         _service.CreatePrivateRoom("Private Room", isGroup: false);
                         _qmSubTab = 0;
                         RefreshAll();
-                    }, variant: "accent", tooltip: "New E2EE Private Room");
+                    }, variant: "accent", tooltip: "Start a private chat");
 
                     row.IconButton("qm_paste_code", "content_paste_go", () => PasteAndJoinCode(),
-                        tooltip: "Paste Room Code from Clipboard");
+                        tooltip: "Join with a room code");
                 }, new ExtStyle { Align = "center", Gap = 8f });
             }, new ExtStyle { Px = 10f, Py = 7f });
 
@@ -267,7 +268,8 @@ namespace RelayChat
                     {
                         col.Icon("lock", size: 28f, fg: "accent");
                         col.Text("No Active Temporary Chats", size: 13f, weight: "bold", align: "center");
-                        col.Text("Send a chat request from People, create a private E2EE room, or paste a room code.", size: 11f, fg: "muted", align: "center", wrap: true);
+                        col.Text("Start a private chat, invite someone online, or join with a room code.",
+                            size: 11f, fg: "muted", align: "center", wrap: true);
                         col.Row(r =>
                         {
                             r.Button("empty_people", "Online People", () => { _qmSubTab = 1; RefreshAll(); }, icon: "group", variant: "accent");
@@ -328,7 +330,9 @@ namespace RelayChat
                             r.Col(c =>
                             {
                                 c.Text("RelayChat", size: 14f, weight: "bold");
-                                c.Text(snap.PresenceConnected ? $"Connected | {snap.OnlinePeers.Count} online" : snap.ConnectionStatus,
+                                c.Text(snap.PresenceConnected
+                                        ? $"Online - {snap.OnlinePeers.Count} people available"
+                                        : "Connecting...",
                                     size: 10.5f, fg: snap.PresenceConnected ? "emerald" : "amber", ellipsis: true);
                             }, new ExtStyle { Grow = 1f, Gap = 1f });
 
@@ -375,7 +379,7 @@ namespace RelayChat
                                         r.Col(c =>
                                         {
                                             c.Text(req.FromName, size: 11.5f, weight: "semibold", ellipsis: true);
-                                            c.Text(req.IsGroup ? $"Group: {req.RoomTitle}" : "Encrypted DM request", size: 10f, fg: "muted", ellipsis: true);
+                                            c.Text(req.IsGroup ? $"Group invite: {req.RoomTitle}" : "Wants to chat", size: 10f, fg: "muted", ellipsis: true);
                                         }, new ExtStyle { Grow = 1f, Gap = 1f });
                                     }, new ExtStyle { Align = "center", Gap = 6f });
 
@@ -413,7 +417,10 @@ namespace RelayChat
                                         r.Col(col =>
                                         {
                                             col.Text(room.Title, size: 11.5f, weight: "semibold", ellipsis: true);
-                                            col.Text($"{room.PeerCount} online | {(room.IsPublic ? "Public" : "E2EE")}",
+                                            int others = Math.Max(0, room.PeerCount - 1);
+                                            col.Text(others > 0
+                                                    ? $"{others} {(others == 1 ? "person" : "people")} online | {(room.IsPublic ? "Public" : "Private")}"
+                                                    : $"Only you | {(room.IsPublic ? "Public" : "Private")}",
                                                 size: 9.5f, fg: "muted");
                                         }, new ExtStyle { Grow = 1f, Gap = 1f });
 
@@ -463,7 +470,7 @@ namespace RelayChat
                                         {
                                             LumenicApi.ShowToast(err, 2.5f);
                                         }
-                                    }, variant: "accent", disabled: !canRequest, tooltip: canRequest ? "Send Encrypted Chat Request" : disabledReason);
+                                    }, variant: "accent", disabled: !canRequest, tooltip: canRequest ? "Send chat request" : disabledReason);
 
                                     r.IconButton($"mm_blk_{peerHash}", peer.IsBlocked ? "check_circle" : "block", () =>
                                     {
@@ -498,8 +505,8 @@ namespace RelayChat
                             card.Col(col =>
                             {
                                 col.Icon("enhanced_encryption", size: 34f, fg: "accent");
-                                col.Text("Ephemeral End-to-End Encrypted Chat", size: 15f, weight: "bold", align: "center");
-                                col.Text("Select an online user on the left to send a chat request, create a private room, or paste a room code. Messages exist only in RAM and disappear when everyone leaves.",
+                                col.Text("Chat Across Worlds", size: 15f, weight: "bold", align: "center");
+                                col.Text("Choose someone online, start a private room, or join with a room code. Messages disappear when everyone leaves.",
                                     size: 11.5f, fg: "muted", align: "center", wrap: true);
                             }, new ExtStyle { Center = true, Gap = 10f, Px = 32f, Py = 36f });
                         }, new ExtStyle { Grow = 1f, Center = true });
@@ -524,12 +531,12 @@ namespace RelayChat
                         r.Col(c =>
                         {
                             c.Text("Welcome to RelayChat", size: 15f, weight: "bold");
-                            c.Text("Cross-instance ephemeral chat with zero message history.", size: 11f, fg: "muted");
+                            c.Text("Chat across worlds without saving message history.", size: 11f, fg: "muted");
                         }, new ExtStyle { Grow = 1f, Gap = 2f });
                     }, new ExtStyle { Align = "center", Gap = 10f });
 
                     card.Divider();
-                    card.Text("Private DMs and Group Chats are encrypted end-to-end on your device. Even the relay operator cannot read your messages. Nothing is saved to disk.",
+                    card.Text("Private chats and group chats stay private and are not saved.",
                         size: 11f, fg: "muted", wrap: true);
                 }, new ExtStyle { P = 12f, Gap = 8f });
 
@@ -537,7 +544,7 @@ namespace RelayChat
                 list.Card(card =>
                 {
                     card.Text("1. Who can send you chat requests?", size: 12.5f, weight: "bold");
-                    card.Text("Choose whether anyone running RelayChat can request a chat with you, or only your CVR friends.", size: 10.5f, fg: "muted", wrap: true);
+                    card.Text("Choose who is allowed to start a conversation with you.", size: 10.5f, fg: "muted", wrap: true);
                     card.Tabs("ob_policy", PolicyLabels, (int)_draftPolicy, idx =>
                     {
                         _draftPolicy = (ChatRequestPolicy)idx;
@@ -549,7 +556,7 @@ namespace RelayChat
                 list.Card(card =>
                 {
                     card.Text("2. Public Room, HUD Icons & Sounds", size: 12.5f, weight: "bold");
-                    card.Toggle("ob_pub_join", "Opt in to Public Chat Room (temporary, visible to all opted-in users)",
+                    card.Toggle("ob_pub_join", "Join the Public Lounge",
                         _draftPublicRoom, v =>
                         {
                             _draftPublicRoom = v;
@@ -564,24 +571,24 @@ namespace RelayChat
 
                     card.Divider();
                     card.Text("Private DMs & Invites", size: 11f, weight: "semibold", fg: "accent");
-                    card.Toggle("ob_priv_notif", "Private DM & Invite Popup Notifications",
+                    card.Toggle("ob_priv_notif", "Show private chat notifications",
                         _draftPrivateNotifs, v => { _draftPrivateNotifs = v; RefreshAll(); }, icon: "notifications_active");
-                    card.Toggle("ob_priv_hud", "Private Unread HUD Icon (lock badge in HUD corner)",
+                    card.Toggle("ob_priv_hud", "Show unread private chats in the HUD",
                         _draftPrivateHudIcon, v => { _draftPrivateHudIcon = v; RefreshAll(); }, icon: "lock");
-                    card.Toggle("ob_priv_snd", "Private DM & Invite Chime Sound",
+                    card.Toggle("ob_priv_snd", "Play a sound for private chats",
                         _draftPrivateSound, v => { _draftPrivateSound = v; RefreshAll(); }, icon: "volume_up");
 
                     card.Divider();
-                    card.Text("Global / Public Lounge", size: 11f, weight: "semibold", fg: "amber");
-                    card.Toggle("ob_pub_notif", "Public Room Popup Notifications (default off)",
+                    card.Text("Public Lounge", size: 11f, weight: "semibold", fg: "amber");
+                    card.Toggle("ob_pub_notif", "Show Public Lounge notifications",
                         _draftPublicNotifs, v => { _draftPublicNotifs = v; RefreshAll(); },
                         icon: _draftPublicNotifs ? "notifications_active" : "notifications_off",
                         disabled: !_draftPublicRoom);
-                    card.Toggle("ob_pub_hud", "Public Unread HUD Icon (globe badge in HUD corner)",
+                    card.Toggle("ob_pub_hud", "Show unread Public Lounge chats in the HUD",
                         _draftPublicHudIcon, v => { _draftPublicHudIcon = v; RefreshAll(); },
                         icon: "public",
                         disabled: !_draftPublicRoom);
-                    card.Toggle("ob_pub_snd", "Public Room Subtle Sound (rate-limited, default off)",
+                    card.Toggle("ob_pub_snd", "Play a sound for Public Lounge messages",
                         _draftPublicSound, v => { _draftPublicSound = v; RefreshAll(); },
                         icon: "volume_down",
                         disabled: !_draftPublicRoom);
@@ -601,8 +608,8 @@ namespace RelayChat
                 // Relay URL
                 list.Card(card =>
                 {
-                    card.Text("3. Cloudflare Relay URL", size: 12.5f, weight: "bold");
-                    card.Text("Pre-configured with the default RelayChat relay. Leave as-is unless using a custom server.", size: 10.5f, fg: "muted", wrap: true);
+                    card.Text("3. Connection", size: 12.5f, weight: "bold");
+                    card.Text("RelayChat is ready to use. Only change this if someone gave you a custom server.", size: 10.5f, fg: "muted", wrap: true);
                     card.Row(r =>
                     {
                         r.TextInput("ob_url", _draftRelayUrl, placeholder: Settings.DefaultRelayUrl,
@@ -612,7 +619,7 @@ namespace RelayChat
                         r.IconButton("ob_url_kb", "keyboard", () =>
                         {
                             LumenicApi.OpenKeyboard(_draftRelayUrl, s => { _draftRelayUrl = s; RefreshAll(); },
-                                title: "Cloudflare Relay URL", placeholder: Settings.DefaultRelayUrl, surface: surface);
+                                title: "Custom Server Address", placeholder: Settings.DefaultRelayUrl, surface: surface);
                         });
                     }, new ExtStyle { Align = "center", Gap = 6f });
                 }, new ExtStyle { P = 12f, Gap = 8f });
@@ -621,10 +628,13 @@ namespace RelayChat
                 list.Card(card =>
                 {
                     card.Text("4. Privacy & Terms Disclosure", size: 12.5f, weight: "bold");
-                    card.Text("- Data sent: a one-way hash of your CVR User ID, your display name, an ephemeral session public key, and end-to-end encrypted message blobs.", size: 10.2f, fg: "muted", wrap: true);
-                    card.Text("- Server: connects to the configured Cloudflare Workers relay. RelayChat stores zero messages, zero history, and logs zero payloads or IPs. Cloudflare's network edge inherently sees your IP address for TLS routing.", size: 10.2f, fg: "muted", wrap: true);
-                    card.Text("- Unmoderated & AS-IS: provided as-is without warranty. You are solely responsible for what you send. Private rooms are E2EE and unreadable by the operator; the opt-in Public Lounge is visible to anyone opted in. You may disconnect or self-host a relay at any time.", size: 10.2f, fg: "muted", wrap: true);
-                    card.Toggle("ob_agree", "I understand and agree to connect to the relay",
+                    card.Text("- RelayChat uses a small server to connect users. Your IP address is visible to that server while connected.",
+                        size: 10.2f, fg: "muted", wrap: true);
+                    card.Text("- Private chats are encrypted. The Public Lounge is visible to anyone who joins it.",
+                        size: 10.2f, fg: "muted", wrap: true);
+                    card.Text("- Chat is not moderated. You are responsible for what you send. RelayChat keeps no message history.",
+                        size: 10.2f, fg: "muted", wrap: true);
+                    card.Toggle("ob_agree", "I understand and want to connect",
                         _draftAgreed, v => { _draftAgreed = v; RefreshAll(); }, icon: "verified_user");
                 }, new ExtStyle { P = 12f, Gap = 6f });
 
@@ -646,7 +656,7 @@ namespace RelayChat
                             _draftRelayUrl);
                         SyncDraftFromSettings();
                         if (!Settings.IsValidRelayUrl(Settings.RelayUrl))
-                            LumenicApi.ShowToast("Saved! Update Relay URL in Settings (wss:// required).", 3.5f);
+                            LumenicApi.ShowToast("Saved. Check the custom server address in Settings.", 3.5f);
                         else
                             LumenicApi.ShowToast("RelayChat setup saved", 2.5f);
                         RefreshAll();
@@ -658,6 +668,8 @@ namespace RelayChat
         private void BuildActiveRoomPanel(UiBuilder ui, ChatServiceSnapshot snap, RoomSnapshot room, ExtSurface surface)
         {
             string rid = room.RoomId;
+            int otherPeople = Math.Max(0, room.PeerCount - 1);
+            bool privateRoomAlone = !room.IsPublic && otherPeople == 0;
             _service.SetChatViewVisible(isMainMenu: surface == ExtSurface.MainMenu, visible: true);
             if (room.UnreadCount > 0)
             {
@@ -677,9 +689,13 @@ namespace RelayChat
                         c.Row(top =>
                         {
                             top.Text(room.Title, size: 12.5f, weight: "bold", ellipsis: true);
-                            top.Badge(room.IsPublic ? "PUBLIC" : $"E2EE {room.SafetyCode}",
+                            top.Badge(room.IsPublic ? "Public" : "Private",
                                 fg: room.IsPublic ? "amber" : "emerald");
-                            top.Badge($"{room.PeerCount} online", fg: room.IsConnected ? "accent" : "red");
+                            top.Badge(
+                                privateRoomAlone
+                                    ? "Only you"
+                                    : $"{otherPeople} {(otherPeople == 1 ? "person" : "people")} online",
+                                fg: privateRoomAlone ? "amber" : (room.IsConnected ? "accent" : "red"));
                         }, new ExtStyle { Align = "center", Gap = 6f });
                     }, new ExtStyle { Grow = 1f });
 
@@ -688,15 +704,15 @@ namespace RelayChat
                         r.IconButton($"copy_{rid}", "content_copy", () =>
                         {
                             GUIUtility.systemCopyBuffer = "RC1:" + room.RoomCode;
-                            LumenicApi.ShowToast("Room Code copied to clipboard", 2.5f);
-                        }, tooltip: "Copy Room Code");
+                            LumenicApi.ShowToast("Room code copied", 2.5f);
+                        }, tooltip: "Copy room code");
 
                         r.IconButton($"invite_{rid}", "person_add", () => OpenInviteModal(room, surface),
-                            tooltip: "Invite Online User (Group Chat)");
+                            tooltip: "Invite someone");
                     }
 
                     r.IconButton($"clear_{rid}", "cleaning_services", () => _service.ClearRoomMessages(rid),
-                        tooltip: "Clear Local Screen");
+                        tooltip: "Clear this screen");
 
                     if (!room.IsPublic)
                     {
@@ -704,10 +720,32 @@ namespace RelayChat
                         {
                             _composerByRoom.Remove(rid);
                             _service.LeaveRoom(rid);
-                        }, variant: "danger", tooltip: "Leave & Wipe Room");
+                        }, variant: "danger", tooltip: "Leave chat");
                     }
                 }, new ExtStyle { Align = "center", Gap = 6f });
             }, new ExtStyle { Px = 10f, Py = 6f });
+
+            if (privateRoomAlone)
+            {
+                ui.Row(waiting =>
+                {
+                    waiting.Icon("hourglass_top", size: 15f, fg: "amber");
+                    waiting.Text("Waiting for someone else to join before you can send messages.",
+                        size: 10.5f,
+                        fg: "amber",
+                        style: new ExtStyle { Grow = 1f });
+                }, new ExtStyle
+                {
+                    Align = "center",
+                    Gap = 7f,
+                    Px = 9f,
+                    Py = 6f,
+                    Bg = "#352814EE",
+                    BorderColor = "amber",
+                    BorderW = 1f,
+                    Radius = 6f
+                });
+            }
 
             // Message feed (compact inline rows so 10+ messages fit in QM)
             ui.Card(feedCard =>
@@ -716,7 +754,7 @@ namespace RelayChat
                 {
                     if (room.Messages.Count == 0)
                     {
-                        list.Text("No messages yet. Everything here is temporary and disappears on exit.",
+                        list.Text("No messages yet.",
                             size: 10.5f, fg: "dim", align: "center", wrap: true, style: new ExtStyle { Py = 14f });
                     }
                     else
@@ -756,14 +794,17 @@ namespace RelayChat
                 bar.Row(r =>
                 {
                     r.TextInput($"composer_{rid}", currentDraft,
-                        placeholder: room.IsPublic ? "Message Public Lounge..." : "Send encrypted message...",
+                        placeholder: privateRoomAlone
+                            ? "Waiting for someone to join..."
+                            : (room.IsPublic ? "Message Public Lounge..." : "Message..."),
                         onChange: s => _composerByRoom[rid] = s ?? string.Empty,
                         onSubmit: s => SubmitComposer(rid, s),
                         maxLen: 500,
+                        disabled: privateRoomAlone,
                         style: new ExtStyle { Grow = 1f });
 
                     r.Button($"send_{rid}", "Send", () => SubmitComposer(rid, _composerByRoom.TryGetValue(rid, out string cur) ? cur : string.Empty),
-                        icon: "send", variant: "accent");
+                        icon: "send", variant: "accent", disabled: privateRoomAlone);
                 }, new ExtStyle { Align = "center", Gap = 6f });
             }, new ExtStyle { Px = 6f, Py = 5f });
         }
@@ -789,7 +830,7 @@ namespace RelayChat
                                 r.Col(col =>
                                 {
                                     col.Text(req.FromName, size: 12f, weight: "bold");
-                                    col.Text(req.IsGroup ? $"Encrypted Group Invite: {req.RoomTitle}" : "Encrypted 1-on-1 DM Request",
+                                    col.Text(req.IsGroup ? $"Group invite: {req.RoomTitle}" : "Wants to chat with you",
                                         size: 10.5f, fg: "muted");
                                 }, new ExtStyle { Grow = 1f, Gap = 1f });
 
@@ -807,10 +848,10 @@ namespace RelayChat
                 }
 
                 // Online Users
-                list.Text($"ONLINE RELAYCHAT USERS ({snap.OnlinePeers.Count})", size: 10.5f, weight: "bold", fg: "muted");
+                list.Text($"PEOPLE ONLINE ({snap.OnlinePeers.Count})", size: 10.5f, weight: "bold", fg: "muted");
                 if (snap.OnlinePeers.Count == 0)
                 {
-                    list.Card(c => c.Text("No other RelayChat users are currently online on this relay.",
+                    list.Card(c => c.Text("No other RelayChat users are online right now.",
                         size: 11f, fg: "muted", wrap: true), new ExtStyle { P = 10f });
                 }
                 else
@@ -832,7 +873,7 @@ namespace RelayChat
                                 if (_service.SendChatRequestToPeer(hash, null, out string err))
                                 {
                                     _qmSubTab = 0;
-                                    LumenicApi.ShowToast($"Encrypted request sent to {peer.Name}", 2.5f);
+                                    LumenicApi.ShowToast($"Chat request sent to {peer.Name}", 2.5f);
                                 }
                                 else if (!string.IsNullOrEmpty(err))
                                 {
@@ -851,7 +892,7 @@ namespace RelayChat
 
                 // Manual Room Code / Group Creation
                 list.Divider();
-                list.Text("MANUAL E2EE ROOMS & GROUPS", size: 10.5f, weight: "bold", fg: "muted");
+                list.Text("START OR JOIN A CHAT", size: 10.5f, weight: "bold", fg: "muted");
                 list.Card(c =>
                 {
                     c.Row(r =>
@@ -871,7 +912,7 @@ namespace RelayChat
 
                     c.Row(r =>
                     {
-                        r.TextInput("join_code_in", _joinCodeInput, placeholder: "Paste RC1:... room code",
+                        r.TextInput("join_code_in", _joinCodeInput, placeholder: "Paste room code...",
                             onChange: s => _joinCodeInput = s,
                             onSubmit: s => JoinCodeAndSwitch(s),
                             style: new ExtStyle { Grow = 1f });
@@ -890,7 +931,7 @@ namespace RelayChat
                 list.Card(c =>
                 {
                     c.Text("Incoming Chat Requests", size: 12f, weight: "bold");
-                    c.Text("Controls who can send you encrypted DM or Group requests.", size: 10.5f, fg: "muted", wrap: true);
+                    c.Text("Choose who can start a conversation with you.", size: 10.5f, fg: "muted", wrap: true);
                     c.Tabs("set_policy", PolicyLabels, (int)Settings.RequestPolicy, idx =>
                     {
                         Settings.SetRequestPolicy((ChatRequestPolicy)idx);
@@ -901,7 +942,7 @@ namespace RelayChat
                 list.Card(c =>
                 {
                     c.Text("Public Room, HUD Icons & Sounds", size: 12f, weight: "bold");
-                    c.Toggle("set_pub_join", "Join Public Lounge (Opt-In, zero history)",
+                    c.Toggle("set_pub_join", "Join the Public Lounge",
                         Settings.JoinPublicRoom, v =>
                         {
                             Settings.SetJoinPublicRoom(v);
@@ -914,25 +955,25 @@ namespace RelayChat
                         }, icon: "public");
 
                     c.Divider();
-                    c.Text("Private DMs & Invites", size: 10.5f, weight: "semibold", fg: "accent");
-                    c.Toggle("set_priv_notif", "Private DM & Request Notifications",
+                    c.Text("Private chats", size: 10.5f, weight: "semibold", fg: "accent");
+                    c.Toggle("set_priv_notif", "Show private chat notifications",
                         Settings.PrivateNotifications, v => Settings.SetPrivateNotifications(v), icon: "notifications_active");
-                    c.Toggle("set_priv_hud", "Private Unread HUD Icon (lock badge)",
+                    c.Toggle("set_priv_hud", "Show unread private chats in the HUD",
                         Settings.PrivateHudIcon, v => Settings.SetPrivateHudIcon(v), icon: "lock");
-                    c.Toggle("set_priv_snd", "Private DM & Invite Chime Sound",
+                    c.Toggle("set_priv_snd", "Play a sound for private chats",
                         Settings.PrivateSound, v => Settings.SetPrivateSound(v), icon: "volume_up");
 
                     c.Divider();
-                    c.Text("Global / Public Lounge", size: 10.5f, weight: "semibold", fg: "amber");
-                    c.Toggle("set_pub_notif", "Public Room Notifications (default off)",
+                    c.Text("Public Lounge", size: 10.5f, weight: "semibold", fg: "amber");
+                    c.Toggle("set_pub_notif", "Show Public Lounge notifications",
                         Settings.PublicNotifications, v => Settings.SetPublicNotifications(v),
                         icon: Settings.PublicNotifications ? "notifications_active" : "notifications_off",
                         disabled: !Settings.JoinPublicRoom);
-                    c.Toggle("set_pub_hud", "Public Unread HUD Icon (globe badge)",
+                    c.Toggle("set_pub_hud", "Show unread Public Lounge chats in the HUD",
                         Settings.PublicHudIcon, v => Settings.SetPublicHudIcon(v),
                         icon: "public",
                         disabled: !Settings.JoinPublicRoom);
-                    c.Toggle("set_pub_snd", "Public Room Subtle Sound (default off)",
+                    c.Toggle("set_pub_snd", "Play a sound for Public Lounge messages",
                         Settings.PublicSound, v => Settings.SetPublicSound(v),
                         icon: "volume_down",
                         disabled: !Settings.JoinPublicRoom);
@@ -949,24 +990,24 @@ namespace RelayChat
                     }, new ExtStyle { Gap = 6f });
 
                     c.Divider();
-                    c.Toggle("set_pad", "Pad Encrypted Payloads to 256B Buckets",
+                    c.Toggle("set_pad", "Extra message privacy",
                         Settings.PadMessages, v => Settings.SetPadMessages(v), icon: "security");
                 }, new ExtStyle { P = 10f, Gap = 6f });
 
                 list.Card(c =>
                 {
-                    c.Text("Relay & Identity", size: 12f, weight: "bold");
+                    c.Text("Connection & Display Name", size: 12f, weight: "bold");
                     c.Row(r =>
                     {
                         r.TextInput("set_url", _settingsUrlInput, placeholder: Settings.DefaultRelayUrl,
                             onChange: s => _settingsUrlInput = s,
-                            onSubmit: s => { Settings.SetRelayUrl(s); _settingsUrlInput = Settings.RelayUrl; LumenicApi.ShowToast("Relay URL updated", 2f); },
+                            onSubmit: s => { Settings.SetRelayUrl(s); _settingsUrlInput = Settings.RelayUrl; LumenicApi.ShowToast("Server updated", 2f); },
                             style: new ExtStyle { Grow = 1f });
                         r.Button("set_url_save", "Save URL", () =>
                         {
                             Settings.SetRelayUrl(_settingsUrlInput);
                             _settingsUrlInput = Settings.RelayUrl;
-                            LumenicApi.ShowToast("Relay URL updated", 2f);
+                            LumenicApi.ShowToast("Server updated", 2f);
                         }, variant: "accent");
                     }, new ExtStyle { Align = "center", Gap = 6f });
 
@@ -1009,7 +1050,7 @@ namespace RelayChat
             }, ui =>
             {
                 ChatServiceSnapshot liveSnap = _service.GetSnapshot();
-                ui.Text("Select an online user to send them an RSA-encrypted invite for this room:", size: 11f, fg: "muted", wrap: true);
+                ui.Text("Choose someone online to invite to this chat:", size: 11f, fg: "muted", wrap: true);
                 if (liveSnap.OnlinePeers.Count == 0)
                 {
                     ui.Text("No other RelayChat users are online right now.", size: 11f, fg: "dim");
@@ -1079,6 +1120,13 @@ namespace RelayChat
         {
             if (string.IsNullOrWhiteSpace(text))
                 return;
+            RoomSnapshot room = _service.GetSnapshot().Rooms
+                .FirstOrDefault(r => string.Equals(r.RoomId, roomId, StringComparison.Ordinal));
+            if (room != null && !room.IsPublic && room.PeerCount <= 1)
+            {
+                LumenicApi.ShowToast("No one else is in this chat yet.", 2.5f);
+                return;
+            }
             _service.SendMessage(roomId, text);
             _composerByRoom[roomId] = string.Empty;
             RefreshAll();
@@ -1096,7 +1144,7 @@ namespace RelayChat
             {
                 _joinCodeInput = string.Empty;
                 _qmSubTab = 0;
-                LumenicApi.ShowToast("Joined encrypted room", 2.5f);
+                LumenicApi.ShowToast("Joined room", 2.5f);
                 RefreshAll();
             }
             else if (!string.IsNullOrEmpty(err))
