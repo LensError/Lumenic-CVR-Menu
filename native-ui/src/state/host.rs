@@ -92,6 +92,12 @@ pub struct HostStateSnapshot {
     pub cvr_settings: CvrSettingsSnapshot,
     pub qm_quick_actions_order: Vec<String>,
     pub mm_quick_tools_order: Vec<String>,
+    #[serde(default = "default_instance_privacy")]
+    pub default_instance_privacy: String,
+    #[serde(default = "default_instance_region")]
+    pub default_instance_region: String,
+    #[serde(default)]
+    pub default_instance_group_id: String,
     pub avatar_settings: AvatarSettingsSnapshot,
     pub ui_click_sounds: bool,
     #[serde(default = "default_one")]
@@ -248,6 +254,12 @@ pub struct CoreStatePatch {
 
     pub qm_quick_actions_order: Vec<String>,
     pub mm_quick_tools_order: Vec<String>,
+    #[serde(default = "default_instance_privacy")]
+    pub default_instance_privacy: String,
+    #[serde(default = "default_instance_region")]
+    pub default_instance_region: String,
+    #[serde(default)]
+    pub default_instance_group_id: String,
     pub ui_click_sounds: bool,
     #[serde(default = "default_one")]
     pub ui_click_volume: f32,
@@ -358,6 +370,9 @@ impl HostStateSnapshot {
 
         self.qm_quick_actions_order = patch.qm_quick_actions_order;
         self.mm_quick_tools_order = patch.mm_quick_tools_order;
+        self.default_instance_privacy = patch.default_instance_privacy;
+        self.default_instance_region = patch.default_instance_region;
+        self.default_instance_group_id = patch.default_instance_group_id;
         self.ui_click_sounds = patch.ui_click_sounds;
         self.ui_click_volume = patch.ui_click_volume;
         self.ui_sound_pack = patch.ui_sound_pack;
@@ -413,7 +428,6 @@ pub struct UpdateStatusDto {
     pub release_title: String,
     pub release_notes: String,
     pub release_url: String,
-    pub download_url: String,
     pub error_message: String,
     pub show_modal: bool,
 }
@@ -427,7 +441,6 @@ impl Default for UpdateStatusDto {
             release_title: String::new(),
             release_notes: String::new(),
             release_url: String::from("https://github.com/LensError/Lumenic-CVR-Menu/releases/latest"),
-            download_url: String::from("https://github.com/LensError/Lumenic-CVR-Menu/releases/latest/download/LumenicMenu.dll"),
             error_message: String::new(),
             show_modal: false,
         }
@@ -512,6 +525,9 @@ impl Default for HostStateSnapshot {
             cvr_settings: CvrSettingsSnapshot::default(),
             qm_quick_actions_order: Vec::new(),
             mm_quick_tools_order: Vec::new(),
+            default_instance_privacy: default_instance_privacy(),
+            default_instance_region: default_instance_region(),
+            default_instance_group_id: String::new(),
             avatar_settings: AvatarSettingsSnapshot::default(),
             ui_click_sounds: true,
             ui_click_volume: 1.0,
@@ -575,5 +591,13 @@ fn default_true() -> bool {
 
 fn default_ui_language() -> String {
     String::from("en")
+}
+
+fn default_instance_privacy() -> String {
+    String::from("Friends")
+}
+
+fn default_instance_region() -> String {
+    String::from("Eu")
 }
 

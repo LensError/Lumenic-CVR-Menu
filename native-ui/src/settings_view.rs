@@ -3445,7 +3445,7 @@ pub fn render_whats_new_modal(
 pub fn render_mod_update_modal(
     ui: &mut UiContext,
     state: &mut AppState,
-    accent: Color,
+    _accent: Color,
     actions: &mut Vec<UiAction>,
     prefix: &str,
 ) {
@@ -3522,8 +3522,8 @@ pub fn render_mod_update_modal(
 
                         ui.row(|ui| {
                             if ui
-                                .btn_with(&format!("{prefix}_upd_dl"), |ui| {
-                                    ui.txt("Download DLL")
+                                .btn_with(&format!("{prefix}_upd_page"), |ui| {
+                                    ui.txt("Open Release Page")
                                         .sz(crate::theme::fs(11.5))
                                         .bold()
                                         .align(TextAlign::Center)
@@ -3535,29 +3535,6 @@ pub fn render_mod_update_modal(
                                 .bg(tint_alpha(crate::theme::EMERALD, 58))
                                 .hover_bg(tint_alpha(crate::theme::EMERALD, 92))
                                 .bd(1.5, crate::theme::EMERALD)
-                                .bevel_rounded(6.5, 1.3)
-                                .clicked()
-                            {
-                                push_click(actions);
-                                actions.push(UiAction::OpenExternalUrl {
-                                    url: upd.download_url.clone(),
-                                });
-                            }
-
-                            if ui
-                                .btn_with(&format!("{prefix}_upd_page"), |ui| {
-                                    ui.txt("Release Notes")
-                                        .sz(crate::theme::fs(11.5))
-                                        .semibold()
-                                        .align(TextAlign::Center)
-                                        .fg(TEXT_PRIMARY)
-                                        .grow(1.0);
-                                })
-                                .grow(1.0)
-                                .py(8.5)
-                                .bg(tint_alpha(accent, 42))
-                                .hover_bg(tint_alpha(accent, 75))
-                                .bd(1.0, tint_alpha(accent, 175))
                                 .bevel_rounded(6.5, 1.3)
                                 .clicked()
                             {

@@ -10,7 +10,7 @@ A fast, modern replacement for ChilloutVR's **Main Menu**, **Quick Menu**, and *
 4. Launch ChilloutVR.
 
 > [!TIP]
-> LumenicMenu includes a built-in update checker that notifies you when a new stable version is available and lets you update directly from inside the game.
+> LumenicMenu includes a manual update checker in **Settings -> LumenicMenu -> Info** that checks GitHub for newer stable releases and opens the release page in your browser (no automatic or in-game downloading).
 >
 > Want to try upcoming features early? Grab the rolling [Nightly Pre-Release](https://github.com/LensError/Lumenic-CVR-Menu/releases/tag/nightly) build (updated frequently; may contain rough edges).
 
@@ -58,7 +58,6 @@ Official companion extensions built with `LumenicMenu.Api` are available on the 
 - **VideoPlayer Remote (`VideoPlayerRemote.dll`):** Control world and prop video players from a dedicated Quick Menu tab. Includes YouTube search, favorites, custom playlists, grabbable local pickup screens, and a 3D HUD/OSD screen.
 - **Event Calendar (`LumenicEventCalendar.dll`):** Browse the ChilloutVR community event schedule in your local timezone right from Main Menu Quick Tools, with live sync, day/status/tag filters, Discord invite links, and 15-minute / live start reminders.
 - **SimpleMirror (`SimpleMirror.dll`):** Replaces the Quick Menu Mirror button with a borderless personal mirror that has configurable dimensions, distance, reflected layers, cutout mode, follow behavior, and an automatic close distance.
-- **DesktopHands (`DesktopHands.dll`):** Hold `Q` or `E` to raise the avatar's left or right hand for pointing and close interaction in desktop mode. Raised hand poses use the right-hand interaction ray and sync to other players through normal avatar movement.
 - **UI Showcase (`LumenicUiShowcase.dll` - Developer Reference):** Interactive example extension demonstrating all `LumenicMenu.Api` widgets, layouts, procedural textures, modals, section hooks, and theme overrides (all overrides default to off).
 
 ---

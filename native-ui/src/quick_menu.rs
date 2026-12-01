@@ -2234,16 +2234,18 @@ fn render_qm_world_instance_modal(
 
                         ui.txt("Privacy").sz(crate::theme::fs(10.5)).semibold().fg(TEXT_MUTED);
                         let my_groups = state.host.social.my_groups.clone();
+                        let creating_inst = state.host.content.creating_instance;
+                        let create_err = state.host.content.create_instance_error.clone();
                         crate::widgets::render_create_instance_form(
                             ui,
                             "qm_wm",
                             world_id,
-                            &mut state.quick.qm_world_privacy,
-                            &mut state.quick.qm_world_region,
-                            &mut state.quick.qm_world_group_id,
+                            &mut state.host.default_instance_privacy,
+                            &mut state.host.default_instance_region,
+                            &mut state.host.default_instance_group_id,
                             &my_groups,
-                            state.host.content.creating_instance,
-                            &state.host.content.create_instance_error,
+                            creating_inst,
+                            &create_err,
                             false,
                             accent,
                             actions,

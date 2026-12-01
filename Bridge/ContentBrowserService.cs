@@ -1216,6 +1216,8 @@ internal sealed class ContentBrowserService
             return;
 
         string safePrivacy = string.IsNullOrWhiteSpace(privacy) ? "Friends" : privacy;
+        string safeRegion = string.IsNullOrWhiteSpace(region) ? "Eu" : region;
+        Settings.SetInstanceDefaults(safePrivacy, safeRegion, string.IsNullOrWhiteSpace(groupId) ? null : groupId);
         bool isGroupPrivacy =
             string.Equals(safePrivacy, "Group", StringComparison.OrdinalIgnoreCase)
             || string.Equals(safePrivacy, "GroupPlus", StringComparison.OrdinalIgnoreCase)

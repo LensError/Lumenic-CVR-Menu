@@ -167,6 +167,9 @@ internal sealed class HostStateBuilder
 
         public string[] qm_quick_actions_order;
         public string[] mm_quick_tools_order;
+        public string default_instance_privacy;
+        public string default_instance_region;
+        public string default_instance_group_id;
         public bool ui_click_sounds;
         public float ui_click_volume;
         public string ui_sound_pack;
@@ -598,6 +601,9 @@ internal sealed class HostStateBuilder
 
             qm_quick_actions_order = ParseOrderCsv(Settings.QmQuickActionsOrder),
             mm_quick_tools_order = ParseOrderCsv(Settings.MmQuickToolsOrder),
+            default_instance_privacy = Settings.DefaultInstancePrivacy,
+            default_instance_region = Settings.DefaultInstanceRegion,
+            default_instance_group_id = Settings.DefaultInstanceGroupId,
             ui_click_sounds = Settings.UiClickSounds,
             ui_click_volume = Settings.UiClickVolume,
             ui_sound_pack = Settings.UiSoundPack,

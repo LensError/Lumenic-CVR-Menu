@@ -47,6 +47,9 @@ internal static class Settings
     private static MelonPreferences_Entry<string> _dismissedUpdateVersion;
     private static MelonPreferences_Entry<string> _qmQuickActionsOrder;
     private static MelonPreferences_Entry<string> _mmQuickToolsOrder;
+    private static MelonPreferences_Entry<string> _defaultInstancePrivacy;
+    private static MelonPreferences_Entry<string> _defaultInstanceRegion;
+    private static MelonPreferences_Entry<string> _defaultInstanceGroupId;
 
     private const float SaveDebounceSeconds = 0.5f;
     private static bool _savePending;
@@ -94,6 +97,9 @@ internal static class Settings
     public static string DismissedUpdateVersion => _dismissedUpdateVersion?.Value ?? string.Empty;
     public static string QmQuickActionsOrder => _qmQuickActionsOrder?.Value ?? string.Empty;
     public static string MmQuickToolsOrder => _mmQuickToolsOrder?.Value ?? string.Empty;
+    public static string DefaultInstancePrivacy => NormalizeInstancePrivacy(_defaultInstancePrivacy?.Value);
+    public static string DefaultInstanceRegion => NormalizeInstanceRegion(_defaultInstanceRegion?.Value);
+    public static string DefaultInstanceGroupId => _defaultInstanceGroupId?.Value ?? string.Empty;
 
     private static MelonPreferences_Entry<T> CreateHiddenEntry<T>(
         string identifier,
@@ -306,6 +312,24 @@ internal static class Settings
             string.Empty,
             "Main Menu Quick Tools Tile Order",
             "Comma-separated custom tile order for the Main Menu Quick Tools grid.");
+
+        _defaultInstancePrivacy = CreateHiddenEntry(
+            "DefaultInstancePrivacy",
+            "Friends",
+            "Default Instance Privacy",
+            "Last selected privacy setting when creating a new instance.");
+
+        _defaultInstanceRegion = CreateHiddenEntry(
+            "DefaultInstanceRegion",
+            "Eu",
+            "Default Instance Region",
+            "Last selected region when creating a new instance.");
+
+        _defaultInstanceGroupId = CreateHiddenEntry(
+            "DefaultInstanceGroupId",
+            string.Empty,
+            "Default Instance Group ID",
+            "Last selected group ID when creating a group instance.");
     }
 
     private static void SetBool(MelonPreferences_Entry<bool> entry, bool value)
@@ -353,6 +377,35 @@ internal static class Settings
         "off" => "off",
         _ => "sync",
     };
+
+    private static string NormalizeInstancePrivacy(string privacy) => privacy switch
+    {
+        "Public" => "Public",
+        "FriendsOfFriends" => "FriendsOfFriends",
+        "Friends" => "Friends",
+        "EveryoneCanInvite" => "EveryoneCanInvite",
+        "OwnerMustInvite" => "OwnerMustInvite",
+        "Group" => "Group",
+        "GroupPlus" => "GroupPlus",
+        "GroupPublic" => "GroupPublic",
+        _ => "Friends",
+    };
+
+    private static string NormalizeInstanceRegion(string region) => region switch
+    {
+        "Eu" => "Eu",
+        "Us" => "Us",
+        "As" => "As",
+        _ => "Eu",
+    };
+
+    public static void SetInstanceDefaults(string privacy, string region, string groupId)
+    {
+        SetString(_defaultInstancePrivacy, NormalizeInstancePrivacy(privacy));
+        SetString(_defaultInstanceRegion, NormalizeInstanceRegion(region));
+        if (groupId != null)
+            SetString(_defaultInstanceGroupId, groupId.Trim());
+    }
 
     public static void SetQmQuickActionsOrder(string csv) => SetString(_qmQuickActionsOrder, csv);
     public static void SetMmQuickToolsOrder(string csv) => SetString(_mmQuickToolsOrder, csv);

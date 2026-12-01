@@ -150,6 +150,11 @@ pub enum UiAction {
         group_id: String,
         drop_portal: bool,
     },
+    SetInstanceDefaults {
+        privacy: String,
+        region: String,
+        group_id: String,
+    },
     ContentResolveGroupModPrompt {
         accept: bool,
         never_show: bool,

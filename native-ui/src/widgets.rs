@@ -271,6 +271,7 @@ pub fn render_create_instance_form(
             ("GroupPublic", "Group Public"),
         ],
     ];
+    let mut defaults_changed = false;
     let priv_py = if compact_buttons { 5.0 } else { 6.0 };
     for row_items in priv_rows {
         ui.row(|ui| {
@@ -305,7 +306,10 @@ pub fn render_create_instance_form(
                     .clicked()
                 {
                     push_click(actions);
-                    *privacy = String::from(val);
+                    if privacy.as_str() != val {
+                        *privacy = String::from(val);
+                        defaults_changed = true;
+                    }
                 }
             }
         })
@@ -357,7 +361,10 @@ pub fn render_create_instance_form(
                         .clicked()
                     {
                         push_click(actions);
-                        *group_id = g.id.clone();
+                        if *group_id != g.id {
+                            *group_id = g.id.clone();
+                            defaults_changed = true;
+                        }
                     }
                 }
             })
@@ -402,11 +409,22 @@ pub fn render_create_instance_form(
                 .clicked()
             {
                 push_click(actions);
-                *region = String::from(val);
+                if region.as_str() != val {
+                    *region = String::from(val);
+                    defaults_changed = true;
+                }
             }
         }
     })
     .gap(if compact_buttons { 5.0 } else { 6.0 });
+
+    if defaults_changed {
+        actions.push(UiAction::SetInstanceDefaults {
+            privacy: privacy.clone(),
+            region: region.clone(),
+            group_id: group_id.clone(),
+        });
+    }
 
     if !error_text.is_empty() {
         ui.txt(error_text)

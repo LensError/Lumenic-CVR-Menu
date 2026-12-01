@@ -90,9 +90,6 @@ pub struct MainMenuState {
     pub cb_load_more_requested_page: HashMap<String, (i32, i32)>,
     pub cb_auto_loaded: HashSet<String>,
     pub search_filter_kind: String,
-    pub create_inst_privacy: String,
-    pub create_inst_region: String,
-    pub create_inst_group_id: String,
     pub friends_filter: usize, // 0 = Online, 1 = All, 2 = Offline
     pub friends_search_input: TextEditState,
     pub user_detail_tab: usize, // 0 = Overview, 1 = Badges, 2 = Groups, 3 = Content
@@ -172,9 +169,6 @@ impl Default for MainMenuState {
             cb_load_more_requested_page: HashMap::new(),
             cb_auto_loaded: HashSet::new(),
             search_filter_kind: String::from("all"),
-            create_inst_privacy: String::from("Friends"),
-            create_inst_region: String::from("Eu"),
-            create_inst_group_id: String::new(),
             friends_filter: 0,
             friends_search_input: TextEditState::new(),
             user_detail_tab: 0,
@@ -261,9 +255,6 @@ pub struct QuickMenuState {
     pub qm_pinned_edit: bool,
     pub qm_presets_open: bool,
     pub qm_world_modal: Option<(String, String)>, // (world_id, world_name)
-    pub qm_world_privacy: String,
-    pub qm_world_region: String,
-    pub qm_world_group_id: String,
     pub spotlight_rects: HashMap<&'static str, Rect>,
 }
 
@@ -300,9 +291,6 @@ impl Default for QuickMenuState {
             qm_pinned_edit: false,
             qm_presets_open: false,
             qm_world_modal: None,
-            qm_world_privacy: String::from("Friends"),
-            qm_world_region: String::from("Eu"),
-            qm_world_group_id: String::new(),
             spotlight_rects: HashMap::new(),
         }
     }

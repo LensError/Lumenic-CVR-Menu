@@ -57,6 +57,15 @@ internal static class ContentActions
             obj.Value<string>("group_id") ?? string.Empty,
             obj.Value<bool?>("drop_portal") ?? false);
 
+        map["SetInstanceDefaults"] = (obj, mod) =>
+        {
+            Settings.SetInstanceDefaults(
+                obj.Value<string>("privacy") ?? "Friends",
+                obj.Value<string>("region") ?? "Eu",
+                obj.Value<string>("group_id"));
+            mod.MarkStateDirty(StateDomain.Core);
+        };
+
         map["ContentResolveGroupModPrompt"] = (obj, mod) => mod.Content?.ResolveGroupModPrompt(
             obj.Value<bool?>("accept") ?? false,
             obj.Value<bool?>("never_show") ?? false);

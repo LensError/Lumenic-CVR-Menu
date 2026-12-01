@@ -1195,16 +1195,18 @@ pub(super) fn render_detail_view(
                                 .bold()
                                 .fg(TEXT_PRIMARY);
                             let my_groups = state.host.social.my_groups.clone();
+                            let creating_inst = state.host.content.creating_instance;
+                            let create_err = state.host.content.create_instance_error.clone();
                             crate::widgets::render_create_instance_form(
                                 ui,
                                 "mm_ci",
                                 &detail.id,
-                                &mut state.main_menu.create_inst_privacy,
-                                &mut state.main_menu.create_inst_region,
-                                &mut state.main_menu.create_inst_group_id,
+                                &mut state.host.default_instance_privacy,
+                                &mut state.host.default_instance_region,
+                                &mut state.host.default_instance_group_id,
                                 &my_groups,
-                                state.host.content.creating_instance,
-                                &state.host.content.create_instance_error,
+                                creating_inst,
+                                &create_err,
                                 true,
                                 accent,
                                 actions,

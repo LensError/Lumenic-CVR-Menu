@@ -17,7 +17,6 @@ internal sealed class UpdateStatusDto
     public string release_title = string.Empty;
     public string release_notes = string.Empty;
     public string release_url = string.Empty;
-    public string download_url = string.Empty;
     public string error_message = string.Empty;
     public bool show_modal;
 }
@@ -35,7 +34,6 @@ internal sealed class ModUpdateService
 
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/LensError/Lumenic-CVR-Menu/releases/latest";
     private const string DefaultReleasePageUrl = "https://github.com/LensError/Lumenic-CVR-Menu/releases/latest";
-    private const string DefaultDownloadUrl = "https://github.com/LensError/Lumenic-CVR-Menu/releases/latest/download/LumenicMenu.dll";
 
     private static readonly HttpClient Http = new()
     {
@@ -51,7 +49,6 @@ internal sealed class ModUpdateService
     private string _releaseTitle = string.Empty;
     private string _releaseNotes = string.Empty;
     private string _releaseUrl = DefaultReleasePageUrl;
-    private string _downloadUrl = DefaultDownloadUrl;
     private string _errorMessage = string.Empty;
     private bool _sessionDismissed;
     private bool _checkInFlight;
@@ -114,7 +111,6 @@ internal sealed class ModUpdateService
                 release_title = _releaseTitle,
                 release_notes = _releaseNotes,
                 release_url = _releaseUrl,
-                download_url = _downloadUrl,
                 error_message = _errorMessage,
                 show_modal = showModal,
             };
@@ -155,20 +151,6 @@ internal sealed class ModUpdateService
 
             string rawHtmlUrl = root.Value<string>("html_url") ?? string.Empty;
             string htmlUrl = IsAllowedGitHubRepoUrl(rawHtmlUrl) ? rawHtmlUrl : DefaultReleasePageUrl;
-            string dllUrl = DefaultDownloadUrl;
-            if (root["assets"] is JArray assets)
-            {
-                foreach (JToken token in assets)
-                {
-                    string assetName = token.Value<string>("name") ?? string.Empty;
-                    string browserUrl = token.Value<string>("browser_download_url") ?? string.Empty;
-                    if (assetName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && IsAllowedGitHubRepoUrl(browserUrl))
-                    {
-                        dllUrl = browserUrl;
-                        break;
-                    }
-                }
-            }
 
             bool isNewer = IsRemoteNewer(_currentVersion, latest);
             lock (_lock)
@@ -177,7 +159,6 @@ internal sealed class ModUpdateService
                 _releaseTitle = title;
                 _releaseNotes = notes;
                 _releaseUrl = htmlUrl;
-                _downloadUrl = dllUrl;
                 _errorMessage = string.Empty;
                 _status = isNewer ? "update_available" : "up_to_date";
                 if (manual && isNewer)
