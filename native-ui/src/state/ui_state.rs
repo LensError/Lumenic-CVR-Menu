@@ -42,6 +42,12 @@ pub struct ActiveDropdown {
     pub options: Vec<DropdownOption>,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct FloatingTooltipState {
+    pub text: String,
+    pub width: f32,
+}
+
 /// Local UI state for the Phase 3A Main Menu Shell & Home Dashboard.
 pub struct MainMenuState {
     pub active_tab: String,
@@ -108,6 +114,7 @@ pub struct MainMenuState {
     pub world_pano_enabled: bool,
     pub last_nav_seq: u32,
     pub hovered_tooltip: String,
+    pub tooltip_layout: FloatingTooltipState,
     pub mm_tools_reorder_mode: bool,
     pub mm_tools_reorder_selected: Option<usize>,
     pub active_dropdown: Option<ActiveDropdown>,
@@ -180,6 +187,7 @@ impl Default for MainMenuState {
             world_pano_enabled: true,
             last_nav_seq: 0,
             hovered_tooltip: String::new(),
+            tooltip_layout: FloatingTooltipState::default(),
             mm_tools_reorder_mode: false,
             mm_tools_reorder_selected: None,
             active_dropdown: None,
@@ -222,6 +230,7 @@ pub struct QuickMenuState {
     pub avatar_preview_target: String,
     pub avatar_preview_rendered: bool,
     pub hovered_tooltip: String,
+    pub tooltip_layout: FloatingTooltipState,
     pub qm_reorder_mode: bool,
     pub qm_reorder_selected: Option<usize>,
     pub qm_pinned_filter: usize, // 0 = All, 1 = Avatars, 2 = Worlds, 3 = Props
@@ -260,6 +269,7 @@ impl Default for QuickMenuState {
             avatar_preview_target: String::new(),
             avatar_preview_rendered: false,
             hovered_tooltip: String::new(),
+            tooltip_layout: FloatingTooltipState::default(),
             qm_reorder_mode: false,
             qm_reorder_selected: None,
             qm_pinned_filter: 0,

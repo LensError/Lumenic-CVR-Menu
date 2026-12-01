@@ -310,24 +310,7 @@ pub fn render_quick_menu(
 
         ui.row(|ui| {
             let tab_scroll_x = ui.scroll_offset_x("qm_uilib_tabs_hscroll");
-            if tab_scroll_x > 4.0
-                && ui
-                    .btn_with("qm_uilib_tabs_scroll_home", |ui| {
-                        icons::icon(ui, icons::BACK, 18.0).fg(accent);
-                    })
-                    .w(crate::theme::text_box(30.0))
-                    .h(crate::theme::text_box(44.0))
-                    .center()
-                    .bg(tint_alpha(accent, 42))
-                    .hover_bg(tint_alpha(accent, 75))
-                    .bd(1.0, tint_alpha(accent, 185))
-                    .bevel_rounded(7.8, 1.3)
-                    .clicked()
-            {
-                push_click(actions);
-                ui.scroll_to_x("qm_uilib_tabs_hscroll", 0.0);
-            }
-
+            let tabs_scrolled = tab_scroll_x > 4.0;
             let hscroll_resp = ui
                 .hscroll("qm_uilib_tabs_hscroll", |ui| {
                     let is_official = |t: &crate::state::UiLibTab| {
@@ -604,6 +587,28 @@ pub fn render_quick_menu(
 
             if let Some(tr) = hscroll_resp.prev_rect() {
                 state.quick.tab_strip_rect = Some([tr.x, tr.y, tr.w, tr.h]);
+                if tabs_scrolled {
+                    ui.overlay(|ui| {
+                        if ui
+                            .btn_with("qm_uilib_tabs_scroll_home", |ui| {
+                                icons::icon(ui, icons::BACK, 18.0).fg(accent);
+                            })
+                            .pos(tr.x, tr.y)
+                            .w(crate::theme::text_box(30.0))
+                            .h(tr.h)
+                            .center()
+                            .bg(tint_alpha(accent, 68))
+                            .hover_bg(tint_alpha(accent, 105))
+                            .bd(1.0, tint_alpha(accent, 205))
+                            .bevel_rounded(7.8, 1.3)
+                            .shadow(8.0, Color::rgba(0, 0, 0, 140))
+                            .clicked()
+                        {
+                            push_click(actions);
+                            ui.scroll_to_x_smooth("qm_uilib_tabs_hscroll", 0.0);
+                        }
+                    });
+                }
             }
         })
         .align_center()
@@ -696,7 +701,12 @@ pub fn render_quick_menu(
 
     if !state.quick.hovered_tooltip.is_empty() {
         let tip = state.quick.hovered_tooltip.clone();
-        crate::main_menu::render_floating_tooltip(ui, &tip, accent);
+        crate::main_menu::render_floating_tooltip(
+            ui,
+            &tip,
+            accent,
+            &mut state.quick.tooltip_layout,
+        );
     }
     state.quick.hovered_tooltip.clear();
 }

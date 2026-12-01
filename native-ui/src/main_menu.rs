@@ -329,7 +329,12 @@ fn util_tile(
 }
 
 /// Shared sleek Obsidian Slate floating tooltip overlay positioned near the cursor.
-pub fn render_floating_tooltip(ui: &mut UiContext, text: &str, accent: Color) {
+pub fn render_floating_tooltip(
+    ui: &mut UiContext,
+    text: &str,
+    accent: Color,
+    layout: &mut crate::state::FloatingTooltipState,
+) {
     if text.trim().is_empty() {
         return;
     }
@@ -337,11 +342,24 @@ pub fn render_floating_tooltip(ui: &mut UiContext, text: &str, accent: Color) {
         return;
     };
     let [vw, vh] = ui.viewport_size();
-    let max_w = 300.0_f32;
-    let tx = if px + 16.0 + max_w > vw - 10.0 {
-        (px - max_w - 14.0).max(10.0)
+    let preferred_x = px + 16.0;
+    let right_space = (vw - preferred_x - 10.0).max(60.0);
+    let left_space = (px - 24.0).max(60.0);
+    let same_tooltip = layout.text == text;
+    let measured_w =
+        (same_tooltip && layout.width > 0.0).then(|| layout.width.clamp(60.0, 300.0));
+    let place_left = measured_w.is_some_and(|width| width + 16.0 > right_space)
+        && left_space > right_space;
+    let max_w = if place_left {
+        left_space.min(300.0)
     } else {
-        px + 16.0
+        right_space.min(300.0)
+    };
+    let tx = if place_left {
+        let actual_w = measured_w.unwrap_or(max_w).min(max_w);
+        (px - actual_w - 14.0).max(10.0)
+    } else {
+        preferred_x
     };
     let ty = if py + 84.0 > vh - 10.0 {
         (py - 64.0).max(10.0)
@@ -349,8 +367,9 @@ pub fn render_floating_tooltip(ui: &mut UiContext, text: &str, accent: Color) {
         py + 18.0
     };
 
+    let mut rendered_w = None;
     ui.overlay(|ui| {
-        ui.col(|ui| {
+        let card = ui.col(|ui| {
             ui.txt(text).sz(crate::theme::fs(11.0)).fg(TEXT_PRIMARY).wrap();
         })
         .pos(tx, ty)
@@ -362,7 +381,17 @@ pub fn render_floating_tooltip(ui: &mut UiContext, text: &str, accent: Color) {
         .bevel_rounded(7.0, 1.5)
         .shadow(14.0, Color::rgba(0, 0, 0, 190))
         .passthrough();
+        rendered_w = card.prev_rect().map(|rect| rect.w);
     });
+    if same_tooltip {
+        if let Some(width) = rendered_w {
+            layout.width = width;
+        }
+    } else {
+        layout.text.clear();
+        layout.text.push_str(text);
+        layout.width = 0.0;
+    }
 }
 
 /// Renders the Phase 3A Main Menu Shell & Home Dashboard (1280x720 logical 16:9).
@@ -622,7 +651,7 @@ pub fn render_main_menu(
 
     if !state.main_menu.hovered_tooltip.is_empty() {
         let tip = state.main_menu.hovered_tooltip.clone();
-        render_floating_tooltip(ui, &tip, accent);
+        render_floating_tooltip(ui, &tip, accent, &mut state.main_menu.tooltip_layout);
     }
 }
 

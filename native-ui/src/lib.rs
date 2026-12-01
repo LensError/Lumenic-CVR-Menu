@@ -2200,6 +2200,66 @@ mod tests {
     }
 
     #[test]
+    fn ffi_quick_menu_tooltip_tracks_pointer_until_right_edge() {
+        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        assert!(!handle.is_null());
+
+        unsafe {
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
+
+            lumenic_cvr_pointer_move(handle, SURFACE_QUICK, 600.0, 500.0);
+            (&mut *handle).state.quick.hovered_tooltip = String::from("Short hint");
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
+            (&mut *handle).state.quick.hovered_tooltip = String::from("Short hint");
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
+            let right_x = {
+                let hnd = &*handle;
+                hnd.host
+                    .surface(hnd.quick_surface)
+                    .unwrap()
+                    .ui()
+                    .semantics()
+                    .iter()
+                    .find(|n| n.label == "Short hint")
+                    .map(|n| n.bounds.x)
+                    .expect("expected tooltip semantic label")
+            };
+            assert!(
+                right_x > 600.0,
+                "tooltip should stay right of the cursor with sufficient space, got x={right_x}"
+            );
+
+            lumenic_cvr_pointer_move(handle, SURFACE_QUICK, 760.0, 500.0);
+            (&mut *handle).state.quick.hovered_tooltip = String::from("Short hint");
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
+            let edge_rect = {
+                let hnd = &*handle;
+                hnd.host
+                    .surface(hnd.quick_surface)
+                    .unwrap()
+                    .ui()
+                    .semantics()
+                    .iter()
+                    .find(|n| n.label == "Short hint")
+                    .map(|n| n.bounds)
+                    .expect("expected tooltip semantic label near the right edge")
+            };
+            assert!(
+                edge_rect.x < 760.0,
+                "tooltip should flip left near the viewport edge, got x={}",
+                edge_rect.x
+            );
+            assert!(
+                edge_rect.x + edge_rect.w + 10.0 >= 735.0,
+                "flipped tooltip should stay close to the cursor, got right edge={}",
+                edge_rect.x + edge_rect.w + 10.0
+            );
+
+            lumenic_cvr_destroy(handle);
+        }
+    }
+
+    #[test]
     fn ffi_quick_menu_drag_scroll_outside_bounds() {
         let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
         assert!(!handle.is_null());

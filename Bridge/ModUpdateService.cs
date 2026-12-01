@@ -26,10 +26,11 @@ internal sealed class ModUpdateService
 {
     public const string BundledChangelog =
         "What's New in LumenicMenu v" + LumenicMenuMod.ModVersion + ":\n\n" +
-        "- Profile Content: browse a user's public avatars, worlds, and props directly from their profile.\n" +
+        "- Profile Content: browse a user's public avatars, worlds, and props directly from their profile in a compact four-column layout.\n" +
         "- Create & Drop Portal: create a new instance and place a portal without having to join it first.\n" +
         "- Better Friends Cards: instance details now have their own clickable card, with larger Join, Invite, and Request Invite buttons.\n" +
         "- Clearer Instance Actions: Join and Portal buttons are easier to read and use across instance cards.\n" +
+        "- Quick Menu Polish: tooltips stay beside the cursor, and the tab strip no longer shifts when the return arrow appears.\n" +
         "- Settings Cleanup: internal cached settings are hidden, and setting names that previously showed broken spacing text are corrected.";
 
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/LensError/Lumenic-CVR-Menu/releases/latest";
