@@ -174,11 +174,11 @@ internal sealed class MowodsBridge
         public string id;
         public int node_id;
         public int section_id;
-        public string section_name;
-        public string section_desc;
-        public string display_name;
-        public string description;
-        public string kind;
+        public string section_name = string.Empty;
+        public string section_desc = string.Empty;
+        public string display_name = string.Empty;
+        public string description = string.Empty;
+        public string kind = string.Empty;
         public bool bool_val;
         public double num_val;
         public double min_val;
@@ -186,10 +186,10 @@ internal sealed class MowodsBridge
         public double snap_val;
         public bool is_int;
         public string string_val = string.Empty;
-        public List<string> enum_options;
+        public List<string> enum_options = new List<string>();
         public int enum_index;
         public bool use_buttons;
-        public string button_label;
+        public string button_label = string.Empty;
         public bool is_default = true;
         public bool can_reset = true;
     }

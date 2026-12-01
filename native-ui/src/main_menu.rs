@@ -312,7 +312,8 @@ fn util_tile(
                     .semibold()
                     .align(TextAlign::Center)
                     .fg(title_col)
-                    .ellipsis();
+                    .wrap()
+                    .w_frac(1.0);
             })
             .center()
             .gap(4.0)

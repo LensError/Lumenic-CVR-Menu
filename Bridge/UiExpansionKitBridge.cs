@@ -475,10 +475,10 @@ internal sealed class UiExpansionKitBridge : IDisposable
 
     private sealed class UixEntryDto
     {
-        public string id;
-        public string display_name;
-        public string description;
-        public string kind;
+        public string id = string.Empty;
+        public string display_name = string.Empty;
+        public string description = string.Empty;
+        public string kind = string.Empty;
         public bool bool_val;
         public double num_val;
         public double min_val;
