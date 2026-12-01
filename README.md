@@ -10,7 +10,9 @@ A fast, modern replacement for ChilloutVR's **Main Menu**, **Quick Menu**, and *
 4. Launch ChilloutVR.
 
 > [!TIP]
-> LumenicMenu includes a built-in update checker that notifies you when a new version is available and lets you update directly from inside the game.
+> LumenicMenu includes a built-in update checker that notifies you when a new stable version is available and lets you update directly from inside the game.
+>
+> Want to try upcoming features early? Grab the rolling [Nightly Pre-Release](https://github.com/LensError/Lumenic-CVR-Menu/releases/tag/nightly) build (updated frequently; may contain rough edges).
 
 ## Screenshots
 
