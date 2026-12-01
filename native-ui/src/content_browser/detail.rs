@@ -110,7 +110,8 @@ pub(super) fn render_detail_view(
                 .btn_with("mm_det_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
-                        ui.txt("Back").sz(crate::theme::fs(11.5)).semibold().fg(TEXT_PRIMARY);
+                        let b = crate::i18n::t("common.back");
+                        ui.txt(b.as_ref()).sz(crate::theme::fs(11.5)).semibold().fg(TEXT_PRIMARY);
                     })
                     .center()
                     .gap(4.0);
@@ -166,7 +167,8 @@ pub(super) fn render_detail_view(
         if detail.loading {
             ui.col(|ui| {
                 icons::icon(ui, icon_p, 30.0).fg(accent);
-                ui.txt("Loading details...")
+                let ld = crate::i18n::t("cb.loading_details");
+                ui.txt(ld.as_ref())
                     .sz(crate::theme::fs(13.0))
                     .semibold()
                     .fg(TEXT_MUTED);
@@ -471,7 +473,8 @@ pub(super) fn render_detail_view(
                                     }
 
                                     ui.col(|ui| {
-                                        ui.txt("Creator").sz(crate::theme::fs(9.5)).semibold().fg(TEXT_DIM);
+                                        let cr = crate::i18n::t("cb.creator");
+                                    ui.txt(cr.as_ref()).sz(crate::theme::fs(9.5)).semibold().fg(TEXT_DIM);
                                         ui.txt(&detail.author_name)
                                             .sz(crate::theme::fs(13.0))
                                             .bold()
@@ -483,7 +486,8 @@ pub(super) fn render_detail_view(
 
                                     if !detail.author_id.is_empty() {
                                         ui.row(|ui| {
-                                            ui.txt("View Profile")
+                                            let vp = crate::i18n::t("cb.view_profile");
+                                ui.txt(vp.as_ref())
                                                 .sz(crate::theme::fs(10.0))
                                                 .semibold()
                                                 .fg(TEXT_MUTED);
@@ -521,7 +525,8 @@ pub(super) fn render_detail_view(
 
                     // Description Card
                     ui.col(|ui| {
-                        ui.txt("Description")
+                        let desc_lbl = crate::i18n::t("cb.description");
+                        ui.txt(desc_lbl.as_ref())
                             .sz(crate::theme::fs(10.5))
                             .semibold()
                             .fg(TEXT_DIM);
@@ -557,7 +562,8 @@ pub(super) fn render_detail_view(
                         ui.col(|ui| {
                             ui.row(|ui| {
                                 icons::icon(ui, icons::STAR, 12.0).fg(AMBER);
-                                ui.txt("Favorites & Lists")
+                                let fav_lbl = crate::i18n::t("cb.favorites_lists");
+                        ui.txt(fav_lbl.as_ref())
                                     .sz(crate::theme::fs(10.5))
                                     .semibold()
                                     .fg(TEXT_MUTED);
@@ -765,7 +771,8 @@ pub(super) fn render_detail_view(
                         if has_pano {
                             if ui
                                 .btn_with("mm_det_pano_toggle_360", |ui| {
-                                    ui.txt("Open 360° World Preview")
+                                    let p360 = crate::i18n::t("cb.open_360_preview");
+                                ui.txt(p360.as_ref())
                                         .sz(crate::theme::fs(10.5))
                                         .semibold()
                                         .fg(TEXT_PRIMARY)
@@ -838,7 +845,8 @@ pub(super) fn render_detail_view(
 
                                     if !detail.author_id.is_empty() {
                                         ui.row(|ui| {
-                                            ui.txt("View Profile")
+                                            let vp = crate::i18n::t("cb.view_profile");
+                                ui.txt(vp.as_ref())
                                                 .sz(crate::theme::fs(10.0))
                                                 .semibold()
                                                 .fg(TEXT_MUTED);
@@ -1057,7 +1065,8 @@ pub(super) fn render_detail_view(
                     ui.col(|ui| {
                         // Create Instance Card
                         ui.col(|ui| {
-                            ui.txt("Create New Instance")
+                            let ci = crate::i18n::t("cb.create_instance");
+                            ui.txt(ci.as_ref())
                                 .sz(crate::theme::fs(13.0))
                                 .bold()
                                 .fg(TEXT_PRIMARY);
@@ -1093,7 +1102,8 @@ pub(super) fn render_detail_view(
 
                             if detail.instances.is_empty() {
                                 ui.col(|ui| {
-                                    ui.txt("No active public/friend instances right now.")
+                                    let ni = crate::i18n::t("cb.no_instances");
+                                    ui.txt(ni.as_ref())
                                         .sz(crate::theme::fs(11.5))
                                         .fg(TEXT_DIM);
                                 })
@@ -1158,7 +1168,8 @@ pub(super) fn render_detail_view(
                                             ui.row(|ui| {
                                                 if ui
                                                     .btn_with(&format!("mm_det_join_{}", inst.id), |ui| {
-                                                        ui.txt("Join")
+                                                        let j = crate::i18n::t("common.join");
+                                            ui.txt(j.as_ref())
                                                             .sz(crate::theme::fs(11.5))
                                                             .bold()
                                                             .align(TextAlign::Center)
@@ -1181,7 +1192,8 @@ pub(super) fn render_detail_view(
 
                                                 if ui
                                                     .btn_with(&format!("mm_det_portal_{}", inst.id), |ui| {
-                                                        ui.txt("Portal")
+                                                        let p = crate::i18n::t("common.portal");
+                                            ui.txt(p.as_ref())
                                                             .sz(crate::theme::fs(11.0))
                                                             .semibold()
                                                             .align(TextAlign::Center)
@@ -1354,7 +1366,8 @@ pub(crate) fn render_instance_detail_view(
                 .btn_with("mm_id_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
-                        ui.txt("Back").sz(crate::theme::fs(11.5)).semibold().fg(TEXT_PRIMARY);
+                        let b = crate::i18n::t("common.back");
+                        ui.txt(b.as_ref()).sz(crate::theme::fs(11.5)).semibold().fg(TEXT_PRIMARY);
                     })
                     .center()
                     .gap(4.0);
@@ -1413,7 +1426,8 @@ pub(crate) fn render_instance_detail_view(
         if inst.loading {
             ui.col(|ui| {
                 icons::icon(ui, icons::INSTANCE, 28.0).fg(accent);
-                ui.txt("Loading instance details...")
+                let li = crate::i18n::t("cb.loading_instance");
+                ui.txt(li.as_ref())
                     .sz(crate::theme::fs(13.0))
                     .semibold()
                     .fg(TEXT_MUTED);
@@ -1514,7 +1528,8 @@ pub(crate) fn render_instance_detail_view(
                                 .btn_with("mm_id_open_world", |ui| {
                                     ui.row(|ui| {
                                         icons::icon(ui, icons::WORLD, 12.5).fg(TEXT_PRIMARY);
-                                        ui.txt("World Details")
+                                        let wd = crate::i18n::t("cb.world_details");
+                                ui.txt(wd.as_ref())
                                             .sz(crate::theme::fs(10.5))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
@@ -1631,7 +1646,8 @@ pub(crate) fn render_instance_detail_view(
                                     }
 
                                     ui.col(|ui| {
-                                        ui.txt("Instance Host")
+                                        let ih = crate::i18n::t("cb.instance_host");
+                            ui.txt(ih.as_ref())
                                             .sz(crate::theme::fs(9.5))
                                             .semibold()
                                             .fg(TEXT_DIM);
@@ -1798,7 +1814,8 @@ pub(crate) fn render_instance_detail_view(
 
                     if ui
                         .btn_with("mm_id_portal", |ui| {
-                            ui.txt("Drop Portal")
+                            let dp = crate::i18n::t("common.drop_portal");
+                            ui.txt(dp.as_ref())
                                 .sz(crate::theme::fs(11.5))
                                 .semibold()
                                 .align(TextAlign::Center)

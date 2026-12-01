@@ -21,7 +21,7 @@ fn action_tile(
     active_color: Color,
     hold_secs: Option<f32>,
     hold_color: Color,
-) -> (bool, bool) {
+) -> (bool, bool, Option<lumenic::Rect>) {
     let c = crate::widgets::resolve_tile_colors(active, enabled, active_color);
 
     let compact = crate::theme::fs(10.0) > 12.0;
@@ -62,13 +62,13 @@ fn action_tile(
         .bevel_rounded(7.8, 1.3)
         .opacity(if enabled { 1.0 } else { 0.52 });
 
+    let rect = resp.prev_rect();
     if !enabled {
-        return (false, false);
+        return (false, false, rect);
     }
     if let Some(secs) = hold_secs {
         let hovered = resp.hovered();
         let clicked = resp.clicked();
-        let rect = resp.prev_rect();
         let g = crate::widgets::eval_button_gestures(
             gestures,
             id,
@@ -80,9 +80,9 @@ fn action_tile(
             Some(secs),
         );
         crate::widgets::render_long_press_fill(ui, rect, g.hold_progress, hold_color);
-        (g.clicked, g.long_pressed)
+        (g.clicked, g.long_pressed, rect)
     } else {
-        (resp.clicked(), false)
+        (resp.clicked(), false, rect)
     }
 }
 
@@ -108,6 +108,7 @@ pub fn render_quick_menu(
     }
 
     crate::theme::begin_frame(state);
+    crate::i18n::set_active_locale(&state.host.ui_language);
     let accent = resolve_player_accent(state);
     state.quick.avatar_preview_rendered = false;
     let accent_border = tint_alpha(accent, 110);
@@ -476,6 +477,11 @@ pub fn render_quick_menu(
                             }
                         }
 
+                        if tab.kind == "props" {
+                            if let Some(r) = tab_resp.prev_rect() {
+                                state.quick.spotlight_rects.insert("qm_tab_props", r);
+                            }
+                        }
                         let g = crate::widgets::eval_button_gestures(
                             &mut state.quick_gestures,
                             &tab.id,
@@ -666,6 +672,8 @@ pub fn render_quick_menu(
                 crate::settings_view::render_first_use_disclaimer_modal(
                     ui, state, accent, actions, "qm",
                 );
+            } else if crate::onboarding::is_quick_tour_active(state) {
+                crate::onboarding::render_quick_tour_overlay(ui, state, accent, actions);
             } else if state.host.show_whats_new {
                 crate::settings_view::render_whats_new_modal(
                     ui, state, accent, actions, "qm",
@@ -886,7 +894,8 @@ fn render_home_center(
             ui.col(|ui| {
                 ui.row(|ui| {
                     icons::icon(ui, icons::BELL, 14.0).fg(accent);
-                    ui.txt("Notifications")
+                    let notif_lbl = crate::i18n::t("qm.notifications");
+                    ui.txt(notif_lbl.as_ref())
                         .sz(crate::theme::fs(12.0))
                         .semibold()
                         .fg(TEXT_PRIMARY);
@@ -903,7 +912,8 @@ fn render_home_center(
                             .py(1.5)
                             .bevel_rounded(3.9, 1.3);
                     } else {
-                        ui.txt("All caught up")
+                        let caught = crate::i18n::t("qm.all_caught_up");
+                        ui.txt(caught.as_ref())
                             .sz(crate::theme::fs(11.0))
                             .fg(TEXT_DIM)
                             .grow(1.0);
@@ -1010,7 +1020,8 @@ fn render_home_center(
                     .no_scrollbar();
                 } else {
                     ui.col(|ui| {
-                        ui.txt("No active notifications")
+                        let no_notifs = crate::i18n::t("qm.no_notifications");
+                        ui.txt(no_notifs.as_ref())
                             .sz(crate::theme::fs(11.0))
                             .fg(TEXT_DIM);
                     })
@@ -1045,7 +1056,8 @@ fn render_home_center(
 
                 ui.row(|ui| {
                     icons::icon(ui, icons::BOLT, 14.0).fg(accent);
-                    ui.txt("Quick Actions")
+                    let qa_lbl = crate::i18n::t("qm.quick_actions");
+                    ui.txt(qa_lbl.as_ref())
                         .sz(crate::theme::fs(12.0))
                         .semibold()
                         .fg(TEXT_PRIMARY)
@@ -1053,15 +1065,16 @@ fn render_home_center(
 
                     if reorder_mode {
                         let hint = if state.quick.qm_reorder_selected.is_some() {
-                            "Tap target"
+                            crate::i18n::t("common.tap_target")
                         } else {
-                            "Tap to swap"
+                            crate::i18n::t("common.tap_to_swap")
                         };
-                        ui.txt(hint).sz(crate::theme::fs(9.5)).fg(accent);
+                        ui.txt(hint.as_ref()).sz(crate::theme::fs(9.5)).fg(accent);
 
                         if ui
                             .btn_with("qm_act_reset_order", |ui| {
-                                ui.txt("Reset").sz(crate::theme::fs(9.5)).semibold().fg(TEXT_MUTED);
+                                let rst = crate::i18n::t("common.reset");
+                                ui.txt(rst.as_ref()).sz(crate::theme::fs(9.5)).semibold().fg(TEXT_MUTED);
                             })
                             .px(7.0)
                             .py(3.0)
@@ -1083,7 +1096,12 @@ fn render_home_center(
 
                     if ui
                         .btn_with("qm_act_reorder_toggle", |ui| {
-                            ui.txt(if reorder_mode { "Done" } else { "Reorder" })
+                            let r_lbl = if reorder_mode {
+                                crate::i18n::t("common.done")
+                            } else {
+                                crate::i18n::t("common.reorder")
+                            };
+                            ui.txt(r_lbl.as_ref())
                                 .sz(crate::theme::fs(9.5))
                                 .semibold()
                                 .fg(if reorder_mode { TEXT_PRIMARY } else { TEXT_MUTED });
@@ -1134,28 +1152,28 @@ fn render_home_center(
                             let is_selected =
                                 reorder_mode && state.quick.qm_reorder_selected == Some(slot_idx);
 
-                            let (btn_id, icon, label, status, active, enabled, tile_accent) =
+                            let (btn_id, icon, label_key, status_key, active, enabled, tile_accent) =
                                 match tile_key {
                                     "mute" => {
                                         let (ic, st, col) = if state.host.is_muted {
-                                            (icons::MIC_OFF, "Muted", RED)
+                                            (icons::MIC_OFF, "qm.tile.mic_muted", RED)
                                         } else {
-                                            (icons::MIC, "Live", EMERALD)
+                                            (icons::MIC, "qm.tile.mic_live", EMERALD)
                                         };
-                                        ("qm_tile_mute", ic, "Microphone", st, true, true, col)
+                                        ("qm_tile_mute", ic, "qm.tile.mic", st, true, true, col)
                                     }
                                     "flight" => {
                                         let st = if !state.host.flight_allowed {
-                                            "Locked"
+                                            "qm.tile.flight_locked"
                                         } else if state.host.is_flying {
-                                            "Active"
+                                            "qm.tile.active"
                                         } else {
-                                            "Off"
+                                            "qm.tile.off"
                                         };
                                         (
                                             "qm_tile_flight",
                                             icons::FLIGHT,
-                                            "Flight",
+                                            "mm.tool.flight",
                                             st,
                                             state.host.is_flying,
                                             state.host.flight_allowed,
@@ -1166,19 +1184,23 @@ fn render_home_center(
                                         let use_recal =
                                             state.host.fbt_enabled && state.host.fbt_available;
                                         let (lbl, st, act) = if use_recal {
-                                            ("Calibrate", "FBT", false)
+                                            ("qm.tile.calibrate", "qm.tile.fbt", false)
                                         } else if state.host.is_seated {
-                                            ("Seated", "Active", true)
+                                            ("mm.tool.seated", "qm.tile.active", true)
                                         } else {
-                                            ("Seated", "Standing", false)
+                                            ("mm.tool.seated", "qm.tile.standing", false)
                                         };
                                         ("qm_tile_seated", icons::SEATED, lbl, st, act, true, accent)
                                     }
                                     "camera" => (
                                         "qm_tile_camera",
                                         icons::CAMERA,
-                                        "Camera",
-                                        if state.host.camera_open { "Open" } else { "Off" },
+                                        "mm.tool.camera",
+                                        if state.host.camera_open {
+                                            "qm.tile.open"
+                                        } else {
+                                            "qm.tile.off"
+                                        },
                                         state.host.camera_open,
                                         true,
                                         accent,
@@ -1186,8 +1208,12 @@ fn render_home_center(
                                     "mirror" => (
                                         "qm_tile_mirror",
                                         icons::MIRROR,
-                                        "Mirror",
-                                        if state.host.quick_mirror_open { "Active" } else { "Off" },
+                                        "mm.tool.mirror",
+                                        if state.host.quick_mirror_open {
+                                            "qm.tile.active"
+                                        } else {
+                                            "qm.tile.off"
+                                        },
                                         state.host.quick_mirror_open,
                                         true,
                                         accent,
@@ -1195,8 +1221,8 @@ fn render_home_center(
                                     "respawn" => (
                                         "qm_tile_respawn",
                                         icons::RESPAWN,
-                                        "Respawn",
-                                        "Reset Pos",
+                                        "mm.tool.respawn",
+                                        "qm.tile.reset_pos",
                                         false,
                                         true,
                                         accent,
@@ -1208,8 +1234,8 @@ fn render_home_center(
                                             (
                                                 "qm_tile_home",
                                                 icons::HOME,
-                                                "Going Home...",
-                                                "Keep holding",
+                                                "mm.tool.going_home",
+                                                "qm.tile.keep_holding",
                                                 true,
                                                 true,
                                                 AMBER,
@@ -1218,8 +1244,8 @@ fn render_home_center(
                                             (
                                                 "qm_tile_home",
                                                 icons::HOME,
-                                                "Go Home",
-                                                "Hold to Leave",
+                                                "mm.tool.go_home",
+                                                "qm.tile.hold_to_leave",
                                                 false,
                                                 true,
                                                 accent,
@@ -1229,24 +1255,24 @@ fn render_home_center(
                                     "chat" => (
                                         "qm_tile_chat",
                                         icons::CHAT,
-                                        "Text Chat",
-                                        "Keyboard",
+                                        "mm.tool.text_chat",
+                                        "qm.tile.keyboard",
                                         false,
                                         true,
                                         accent,
                                     ),
                                     _ => {
                                         let st = if !state.host.fbt_available {
-                                            "No Trackers"
+                                            "qm.tile.no_trackers"
                                         } else if state.host.fbt_enabled {
-                                            "Enabled"
+                                            "qm.tile.enabled"
                                         } else {
-                                            "Disabled"
+                                            "qm.tile.disabled"
                                         };
                                         (
                                             "qm_tile_fbt",
                                             icons::FBT,
-                                            "Full Body",
+                                            "mm.tool.full_body",
                                             st,
                                             state.host.fbt_enabled && state.host.fbt_available,
                                             state.host.fbt_available,
@@ -1255,13 +1281,16 @@ fn render_home_center(
                                     }
                                 };
 
-                            let eff_status = if is_selected {
-                                "Selected"
+                            let label_cow = crate::i18n::t(label_key);
+                            let eff_status_cow = if is_selected {
+                                crate::i18n::t("common.selected")
                             } else if reorder_mode {
-                                "Swap"
+                                crate::i18n::t("common.swap")
                             } else {
-                                status
+                                crate::i18n::t(status_key)
                             };
+                            let label = label_cow.as_ref();
+                            let eff_status = eff_status_cow.as_ref();
                             let eff_active = if reorder_mode { is_selected } else { active };
                             let eff_enabled = if reorder_mode { true } else { enabled };
                             let eff_accent = if is_selected { AMBER } else { tile_accent };
@@ -1271,7 +1300,7 @@ fn render_home_center(
                                 None
                             };
 
-                            let (tile_clicked, tile_held) = action_tile(
+                            let (tile_clicked, tile_held, tile_rect) = action_tile(
                                 ui,
                                 &mut state.quick_gestures,
                                 btn_id,
@@ -1284,6 +1313,13 @@ fn render_home_center(
                                 hold_secs,
                                 AMBER,
                             );
+                            if let Some(r) = tile_rect {
+                                if btn_id == "qm_tile_camera" {
+                                    state.quick.spotlight_rects.insert("qm_tile_camera", r);
+                                } else if btn_id == "qm_tile_mirror" {
+                                    state.quick.spotlight_rects.insert("qm_tile_mirror", r);
+                                }
+                            }
                             if tile_held && tile_key == "home" && !reorder_mode {
                                 push_click(actions);
                                 actions.push(UiAction::GoHome);
@@ -1375,7 +1411,8 @@ fn render_home_center(
             ui.col(|ui| {
                 ui.row(|ui| {
                     icons::icon(ui, icons::HOME, 14.0).fg(accent);
-                    ui.txt("Main Menu")
+                    let mm_lbl = crate::i18n::t("qm.main_menu");
+                    ui.txt(mm_lbl.as_ref())
                         .sz(crate::theme::fs(12.0))
                         .semibold()
                         .fg(TEXT_PRIMARY);
@@ -1384,16 +1421,17 @@ fn render_home_center(
                 .gap(6.0);
 
                 ui.row(|ui| {
-                    for (id, icon, label, page) in [
-                        ("qm_nav_home", icons::HOME, "Home", "home"),
-                        ("qm_nav_worlds", icons::WORLD, "Worlds", "worlds"),
-                        ("qm_nav_avatars", icons::AVATAR, "Avatars", "avatars"),
+                    for (id, icon, label_key, page) in [
+                        ("qm_nav_home", icons::HOME, "dock.home", "home"),
+                        ("qm_nav_worlds", icons::WORLD, "dock.worlds", "worlds"),
+                        ("qm_nav_avatars", icons::AVATAR, "dock.avatars", "avatars"),
                     ] {
+                        let label = crate::i18n::t(label_key);
                         if ui
                             .btn_with(id, |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icon, 15.0).fg(accent);
-                                    ui.txt(label)
+                                    ui.txt(label.as_ref())
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_PRIMARY)
@@ -1425,16 +1463,17 @@ fn render_home_center(
                 .gap(6.0);
 
                 ui.row(|ui| {
-                    for (id, icon, label, page) in [
-                        ("qm_nav_friends", icons::PLAYERS, "Friends", "friends"),
-                        ("qm_nav_instance", icons::INSTANCE, "Instance", "currentInstance"),
-                        ("qm_nav_settings", icons::SETTINGS, "Settings", "settings"),
+                    for (id, icon, label_key, page) in [
+                        ("qm_nav_friends", icons::PLAYERS, "dock.friends", "friends"),
+                        ("qm_nav_instance", icons::INSTANCE, "mm.instance", "currentInstance"),
+                        ("qm_nav_settings", icons::SETTINGS, "dock.settings", "settings"),
                     ] {
+                        let label = crate::i18n::t(label_key);
                         if ui
                             .btn_with(id, |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icon, 15.0).fg(accent);
-                                    ui.txt(label)
+                                    ui.txt(label.as_ref())
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_PRIMARY)
@@ -1485,7 +1524,8 @@ fn render_home_center(
                 ui.col(|ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::AVATAR, 14.0).fg(accent);
-                        ui.txt("Avatar")
+                        let av_lbl = crate::i18n::t("qm.avatar");
+                        ui.txt(av_lbl.as_ref())
                             .sz(crate::theme::fs(12.0))
                             .semibold()
                             .fg(TEXT_PRIMARY)
@@ -1527,7 +1567,8 @@ fn render_home_center(
                                             TEXT_DIM
                                         });
                                     }
-                                    ui.txt("Presets")
+                                    let pr_lbl = crate::i18n::t("qm.presets");
+                                    ui.txt(pr_lbl.as_ref())
                                         .sz(btn_font)
                                         .semibold()
                                         .fg(if has_presets { TEXT_PRIMARY } else { TEXT_DIM })
@@ -1564,13 +1605,14 @@ fn render_home_center(
                             state.quick.qm_presets_open = true;
                         }
 
-                        if ui
+                        let av_set_resp = ui
                             .btn_with("qm_btn_avatar_settings", |ui| {
                                 ui.row(|ui| {
                                     if !compact_btn {
                                         icons::icon(ui, icons::SLIDERS, 12.5).fg(accent);
                                     }
-                                    ui.txt("Settings")
+                                    let st_lbl = crate::i18n::t("dock.settings");
+                                    ui.txt(st_lbl.as_ref())
                                         .sz(btn_font)
                                         .semibold()
                                         .fg(TEXT_PRIMARY)
@@ -1585,9 +1627,11 @@ fn render_home_center(
                             .bg(tint_alpha(accent, 38))
                             .hover_bg(tint_alpha(accent, 68))
                             .bd(1.0, tint_alpha(accent, 165))
-                            .bevel_rounded(6.5, 1.3)
-                            .clicked()
-                        {
+                            .bevel_rounded(6.5, 1.3);
+                        if let Some(r) = av_set_resp.prev_rect() {
+                            state.quick.spotlight_rects.insert("qm_avatar_settings", r);
+                        }
+                        if av_set_resp.clicked() {
                             state.quick.go_home_confirm = false;
                             state.main_menu.active_tab = String::from("avatarSettings");
                             push_click(actions);
@@ -1613,7 +1657,8 @@ fn render_home_center(
                     let edit_mode = state.quick.qm_pinned_edit;
                     ui.row(|ui| {
                         icons::icon(ui, icons::PIN, 13.5).fg(accent);
-                        ui.txt("Pinned")
+                        let pin_lbl = crate::i18n::t("qm.pinned");
+                        ui.txt(pin_lbl.as_ref())
                             .sz(crate::theme::fs(11.5))
                             .semibold()
                             .fg(TEXT_PRIMARY)
@@ -1621,7 +1666,12 @@ fn render_home_center(
 
                         if ui
                             .btn_with("qm_pin_edit_toggle", |ui| {
-                                ui.txt(if edit_mode { "Done" } else { "Edit" })
+                                let ed_lbl = if edit_mode {
+                                    crate::i18n::t("common.done")
+                                } else {
+                                    crate::i18n::t("common.edit")
+                                };
+                                ui.txt(ed_lbl.as_ref())
                                     .sz(crate::theme::fs(9.5))
                                     .semibold()
                                     .fg(if edit_mode { TEXT_PRIMARY } else { TEXT_MUTED });
@@ -1710,11 +1760,12 @@ fn render_home_center(
                     if pinned.is_empty() {
                         ui.col(|ui| {
                             icons::icon(ui, icons::PIN, 20.0).fg(TEXT_DIM);
-                            ui.txt(if state.host.content.pinned_items.is_empty() {
-                                "Pin items from\nMain Menu"
+                            let empty_pin = if state.host.content.pinned_items.is_empty() {
+                                crate::i18n::t("qm.pinned_empty")
                             } else {
-                                "None in filter"
-                            })
+                                crate::i18n::t("qm.pinned_empty_filter")
+                            };
+                            ui.txt(empty_pin.as_ref())
                             .sz(crate::theme::fs(10.0))
                             .align(TextAlign::Center)
                             .fg(TEXT_DIM)
@@ -1848,7 +1899,8 @@ fn render_home_center(
             ui.col(|ui| {
                 ui.row(|ui| {
                     icons::icon(ui, icons::VOLUME, 15.0).fg(accent);
-                    ui.txt("Quick Audio")
+                    let qa_lbl = crate::i18n::t("qm.quick_audio");
+                    ui.txt(qa_lbl.as_ref())
                         .sz(crate::theme::fs(12.5))
                         .semibold()
                         .fg(TEXT_PRIMARY)
@@ -1858,7 +1910,8 @@ fn render_home_center(
                         .btn_with("qm_btn_audio_settings", |ui| {
                             ui.row(|ui| {
                                 icons::icon(ui, icons::SETTINGS, 12.0).fg(accent);
-                                ui.txt("Open in Menu")
+                                let oim_lbl = crate::i18n::t("common.open_in_menu");
+                                ui.txt(oim_lbl.as_ref())
                                     .sz(crate::theme::fs(10.0))
                                     .semibold()
                                     .fg(TEXT_PRIMARY);
@@ -1889,7 +1942,7 @@ fn render_home_center(
                 let vols: [(&str, &str, &str, &mut f32, &mut i32, &mut i32, &mut i32); 3] = [
                     (
                         "qm_vol_master",
-                        "Master Volume",
+                        "qm.vol_master",
                         "AudioMaster",
                         &mut state.quick.master_slider,
                         &mut state.quick.last_host_master,
@@ -1898,7 +1951,7 @@ fn render_home_center(
                     ),
                     (
                         "qm_vol_voice",
-                        "Player Voices",
+                        "qm.vol_voice",
                         "AudioPlayerVoice",
                         &mut state.quick.voice_slider,
                         &mut state.quick.last_host_voice,
@@ -1907,7 +1960,7 @@ fn render_home_center(
                     ),
                     (
                         "qm_vol_video",
-                        "Video Player",
+                        "qm.vol_video",
                         "AudioVideoPlayer",
                         &mut state.quick.video_slider,
                         &mut state.quick.last_host_video,
@@ -1915,11 +1968,13 @@ fn render_home_center(
                         &mut state.quick.saved_video_vol,
                     ),
                 ];
-                for (id, label, key, slider_val, last_host, host_val, saved_vol) in vols {
+                for (id, label_key, key, slider_val, last_host, host_val, saved_vol) in vols {
+                    let label_cow = crate::i18n::t(label_key);
+                    let label = label_cow.as_ref();
                     let before = (slider_val.round() as i32).clamp(0, 100);
                     let muted = before == 0;
                     let txt = if muted {
-                        String::from("Muted")
+                        crate::i18n::t("qm.vol_muted").into_owned()
                     } else {
                         format!("{before}%")
                     };

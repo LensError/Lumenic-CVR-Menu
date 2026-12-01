@@ -140,7 +140,30 @@ internal static class CoreActions
         map["SetHudElementScale"] = (obj, mod) => { Settings.SetHudElementScale(obj.Value<bool>("is_vr"), obj.Value<string>("element") ?? string.Empty, obj.Value<float>("value")); mod.Hud?.TriggerLayoutPreview(); };
         map["ResetHudLayout"] = (obj, mod) => { Settings.ResetHudLayout(obj.Value<bool>("is_vr")); mod.Hud?.TriggerLayoutPreview(); };
         map["SetFontScale"] = (obj, _) => Settings.SetFontScale(obj.Value<float>("scale"));
+        map["SetUiLanguage"] = (obj, mod) => mod.ApplyUiLanguage(obj.Value<string>("code") ?? "en");
+        map["SetOnboardingCompleted"] = (obj, mod) =>
+        {
+            Settings.SetOnboardingCompleted(obj.Value<bool>("completed"));
+            mod.MarkStateDirty(StateDomain.Core);
+        };
+        map["EnsureLocalePickerFonts"] = (_, mod) => mod.EnsureLocalePickerFonts();
+        map["SwitchTourSurface"] = (obj, mod) =>
+        {
+            string surface = obj.Value<string>("surface") ?? "main";
+            if (string.Equals(surface, "quick", StringComparison.OrdinalIgnoreCase))
+            {
+                ViewManager.Instance?.UiStateToggle(show: false);
+                CVR_MenuManager.Instance?.ToggleQuickMenu(show: true);
+            }
+            else
+            {
+                CVR_MenuManager.Instance?.ToggleQuickMenu(show: false);
+                ViewManager.Instance?.UiStateToggle(show: true);
+            }
+            mod.MarkStateDirty(StateDomain.Core);
+        };
         map["ToggleUiClickSounds"] = (_, _) => Settings.SetUiClickSounds(!Settings.UiClickSounds);
+        map["SetUiClickVolume"] = (obj, _) => Settings.SetUiClickVolume(obj.Value<float>("volume"));
         map["SetUiSoundPack"] = (obj, _) => Settings.SetUiSoundPack(obj.Value<string>("pack") ?? "Glass");
         map["SetMaxRefreshHz"] = (obj, _) => Settings.SetMaxRefreshHz(obj.Value<int>("hz"));
         map["ClearRecentHistory"] = (_, mod) => { mod.RecentHistory?.ClearAll(); mod.MarkStateDirty(StateDomain.Content | StateDomain.Social); };

@@ -178,11 +178,11 @@ internal static class UiSoundPlayer
 
             float master = Mathf.Clamp01(settings.GetSettingsInt("AudioMaster", 100) / 100f);
             float uiVol = Mathf.Clamp01(settings.GetSettingsInt("AudioUi", 100) / 100f);
-            return Mathf.Clamp01(master * uiVol * 0.85f);
+            return Mathf.Clamp01(master * uiVol * 0.85f * Settings.UiClickVolume);
         }
         catch
         {
-            return 0.75f;
+            return Mathf.Clamp01(0.75f * Settings.UiClickVolume);
         }
     }
 

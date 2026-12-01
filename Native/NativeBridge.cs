@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -17,7 +18,7 @@ namespace LumenicMenu.Native;
 /// </summary>
 internal sealed class NativeBridge : IDisposable
 {
-    public const uint ExpectedAbiVersion = 8;
+    public const uint ExpectedAbiVersion = 9;
     public const uint SurfaceMain = 0;
     public const uint SurfaceQuick = 1;
 
@@ -184,6 +185,15 @@ internal sealed class NativeBridge : IDisposable
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     [return: MarshalAs(UnmanagedType.I1)]
+    private delegate bool SetLocaleOverrideFn(
+        IntPtr handle,
+        IntPtr codePtr,
+        UIntPtr codeLen,
+        IntPtr jsonPtr,
+        UIntPtr jsonLen);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    [return: MarshalAs(UnmanagedType.I1)]
     private delegate bool PushTelemetryFn(
         IntPtr handle,
         int fps,
@@ -240,11 +250,13 @@ internal sealed class NativeBridge : IDisposable
     private SetDefaultFontFamilyFn _setDefaultFontFamily;
     private PushDomainJsonFn _pushDomainJson;
     private PushStateJsonFn _pushExtensionsJson;
+    private SetLocaleOverrideFn _setLocaleOverride;
     private PushTelemetryFn _pushTelemetry;
     private StepAndReadFn _stepAndRead;
     private ReadPixelsFn _readPixels;
     private PollActionsJsonFn _pollActionsJson;
 
+    private readonly HashSet<string> _loadedFontFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     private byte[] _utf8Scratch = new byte[4096];
 
     public bool IsHealthy => !_disposed && _module != IntPtr.Zero && _handle != IntPtr.Zero;
@@ -436,6 +448,7 @@ internal sealed class NativeBridge : IDisposable
         _setDefaultFontFamily = Bind<SetDefaultFontFamilyFn>("lumenic_cvr_set_default_font_family");
         _pushDomainJson = Bind<PushDomainJsonFn>("lumenic_cvr_push_domain_json");
         _pushExtensionsJson = Bind<PushStateJsonFn>("lumenic_cvr_push_extensions_json");
+        _setLocaleOverride = Bind<SetLocaleOverrideFn>("lumenic_cvr_set_locale_override");
         _pushTelemetry = Bind<PushTelemetryFn>("lumenic_cvr_push_telemetry");
         _stepAndRead = Bind<StepAndReadFn>("lumenic_cvr_step_and_read");
         _readPixels = Bind<ReadPixelsFn>("lumenic_cvr_read_pixels");
@@ -630,11 +643,66 @@ internal sealed class NativeBridge : IDisposable
                 SetDefaultFontFamily("Noto Sans");
                 MelonLogger.Msg("[LumenicMenu] Registered ChilloutVR Noto Sans fonts as default UI font.");
             }
+
+            EnsureLanguageFontsLoaded(Settings.UiLanguage);
         }
         catch (Exception ex)
         {
             MelonLogger.Warning($"[LumenicMenu] Failed to register CVR Noto Sans fonts: {ex.Message}");
         }
+    }
+
+    public bool EnsureLanguageFontsLoaded(string langCode)
+    {
+        if (string.IsNullOrWhiteSpace(langCode))
+            return false;
+
+        string norm = langCode.Trim();
+        if (norm.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
+            return EnsureCvrFallbackFontFile("NotoSansJP.ttf");
+        if (norm.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            return EnsureCvrFallbackFontFile("NotoSansSC.ttf");
+        return false;
+    }
+
+    public bool EnsureLanguagePickerFontsLoaded()
+    {
+        bool jp = EnsureCvrFallbackFontFile("NotoSansJP.ttf");
+        bool sc = EnsureCvrFallbackFontFile("NotoSansSC.ttf");
+        return jp || sc;
+    }
+
+    private bool EnsureCvrFallbackFontFile(string fileName)
+    {
+        if (_registerFont == null || string.IsNullOrEmpty(fileName) || _loadedFontFiles.Contains(fileName))
+            return false;
+
+        try
+        {
+            string fontsDir = Path.Combine(UnityEngine.Application.streamingAssetsPath, "Cohtml", "UIResources", "Fonts");
+            string path = Path.Combine(fontsDir, fileName);
+            if (!File.Exists(path))
+            {
+                _loadedFontFiles.Add(fileName);
+                return false;
+            }
+
+            byte[] bytes = File.ReadAllBytes(path);
+            _loadedFontFiles.Add(fileName);
+            if (bytes.Length == 0)
+                return false;
+
+            if (RegisterFontBytes(string.Empty, bytes))
+            {
+                MelonLogger.Msg($"[LumenicMenu] Lazily registered CVR fallback font '{fileName}' ({bytes.Length / (1024 * 1024.0):F1} MB).");
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            MelonLogger.Warning($"[LumenicMenu] Failed to lazily register CVR font '{fileName}': {ex.Message}");
+        }
+        return false;
     }
 
     public bool RegisterFontBytes(string familyName, byte[] fontBytes)
@@ -896,6 +964,27 @@ internal sealed class NativeBridge : IDisposable
         }
     }
 
+    public bool SetLocaleOverride(string code, string json)
+    {
+        if (!IsHealthy || _setLocaleOverride == null) return false;
+        string safeCode = string.IsNullOrWhiteSpace(code) ? "en" : code.Trim();
+        string safeJson = json ?? string.Empty;
+        int maxCode = Encoding.UTF8.GetMaxByteCount(safeCode.Length);
+        int maxJson = Encoding.UTF8.GetMaxByteCount(safeJson.Length);
+        byte[] buf = EnsureScratchCapacity(maxCode + maxJson + 1);
+        int codeLen = Encoding.UTF8.GetBytes(safeCode, 0, safeCode.Length, buf, 0);
+        int jsonLen = safeJson.Length > 0 ? Encoding.UTF8.GetBytes(safeJson, 0, safeJson.Length, buf, codeLen) : 0;
+        unsafe
+        {
+            fixed (byte* basePtr = buf)
+            {
+                IntPtr codePtr = codeLen > 0 ? (IntPtr)basePtr : IntPtr.Zero;
+                IntPtr jsonPtr = jsonLen > 0 ? (IntPtr)(basePtr + codeLen) : IntPtr.Zero;
+                return _setLocaleOverride(_handle, codePtr, (UIntPtr)codeLen, jsonPtr, (UIntPtr)jsonLen);
+            }
+        }
+    }
+
     public bool PushDomainJson(uint domainId, string json)
     {
         if (!IsHealthy || _pushDomainJson == null || string.IsNullOrEmpty(json)) return false;
@@ -1003,10 +1092,12 @@ internal sealed class NativeBridge : IDisposable
             _setDefaultFontFamily = null;
             _pushDomainJson = null;
             _pushExtensionsJson = null;
+            _setLocaleOverride = null;
             _pushTelemetry = null;
             _stepAndRead = null;
             _readPixels = null;
             _pollActionsJson = null;
+            _loadedFontFiles.Clear();
 
             if (_module != IntPtr.Zero)
             {

@@ -16,10 +16,10 @@ use crate::theme::{
 
 fn kind_meta(tab_id: &str) -> (&'static str, &'static str, &'static str) {
     match tab_id {
-        "worlds" => ("Worlds", icons::WORLD, "world"),
-        "avatars" => ("Avatars", icons::AVATAR, "avatar"),
-        "props" => ("Props", icons::CUBE, "prop"),
-        _ => ("Content", icons::COMPASS, "world"),
+        "worlds" => ("dock.worlds", icons::WORLD, "world"),
+        "avatars" => ("dock.avatars", icons::AVATAR, "avatar"),
+        "props" => ("dock.props", icons::CUBE, "prop"),
+        _ => ("dock.worlds", icons::COMPASS, "world"),
     }
 }
 
@@ -93,7 +93,8 @@ pub fn render_content_browser(
         // =====================================================================
         ui.row(|ui| {
             icons::icon(ui, icon_path, 17.0).fg(accent);
-            ui.txt(title).sz(crate::theme::fs(15.0)).bold().fg(TEXT_PRIMARY);
+            let title_lbl = crate::i18n::t(title);
+            ui.txt(title_lbl.as_ref()).sz(crate::theme::fs(15.0)).bold().fg(TEXT_PRIMARY);
 
             if !list.items.is_empty() {
                 let count_txt = if list.has_more {
@@ -117,9 +118,10 @@ pub fn render_content_browser(
             // Local quick filter for current page
             ui.row(|ui| {
                 icons::icon(ui, icons::SEARCH, 13.0).fg(TEXT_MUTED);
+                let filter_ph = crate::i18n::t("cb.filter_placeholder");
                 let mut f_inp = ui
                     .input("mm_cb_filter", &mut state.main_menu.browser_local_filter)
-                    .placeholder("Filter current page...")
+                    .placeholder(filter_ph.as_ref())
                     .bg(card_inner_bg())
                     .fg(TEXT_PRIMARY)
                     .grow(1.0);
@@ -128,8 +130,8 @@ pub fn render_content_browser(
                         surface_id: 0,
                         field_id: String::from("mm_cb_filter"),
                         initial_text: state.main_menu.browser_local_filter.text(),
-                        title: String::from("Filter Page"),
-                        placeholder: String::from("Filter current page..."),
+                        title: filter_ph.clone().into_owned(),
+                        placeholder: filter_ph.into_owned(),
                         max_len: 96,
                         hidden: false,
                     });
@@ -258,7 +260,8 @@ pub fn render_content_browser(
         ui.row(|ui| {
             // --- LEFT SIDEBAR: CATEGORIES ---
             ui.col(|ui| {
-                ui.txt("Categories")
+                let cats_lbl = crate::i18n::t("cb.categories");
+                ui.txt(cats_lbl.as_ref())
                     .sz(crate::theme::fs(11.5))
                     .semibold()
                     .fg(TEXT_MUTED)
@@ -285,7 +288,8 @@ pub fn render_content_browser(
                             categories.iter().filter(|c| !c.is_system).collect();
 
                         if !recent_cats.is_empty() {
-                            ui.txt("Recent")
+                            let rec_lbl = crate::i18n::t("cb.recent");
+                            ui.txt(rec_lbl.as_ref())
                                 .sz(crate::theme::fs(10.5))
                                 .semibold()
                                 .fg(accent)
@@ -296,7 +300,8 @@ pub fn render_content_browser(
                         }
 
                         if !sys_cats.is_empty() {
-                            ui.txt("System")
+                            let sys_lbl = crate::i18n::t("cb.system");
+                            ui.txt(sys_lbl.as_ref())
                                 .sz(crate::theme::fs(10.5))
                                 .semibold()
                                 .fg(TEXT_DIM)
@@ -308,7 +313,8 @@ pub fn render_content_browser(
                         }
 
                         if !usr_cats.is_empty() {
-                            ui.txt("Favorites & Lists")
+                            let fav_lbl = crate::i18n::t("cb.favorites_lists");
+                            ui.txt(fav_lbl.as_ref())
                                 .sz(crate::theme::fs(10.5))
                                 .semibold()
                                 .fg(TEXT_DIM)
@@ -334,7 +340,7 @@ pub fn render_content_browser(
             .shadow(14.0, SHADOW_CARD);
 
             // --- RIGHT PANEL: THUMBNAIL GRID (INFINITE LAZY LOADING) ---
-            ui.col(|ui| {
+            let grid_card_rect = ui.col(|ui| {
                 let grid_id = format!("mm_cb_grid_{tab_id}");
                 if state.main_menu.cb_last_revisions.get(tab_id).copied() != Some(list.list_revision) {
                     state
@@ -371,7 +377,8 @@ pub fn render_content_browser(
                         .grow(1.0);
                         if ui
                             .btn_with(&format!("mm_cb_filter_reset_{tab_id}"), |ui| {
-                                ui.txt("Reset Filter")
+                                let rf_lbl = crate::i18n::t("cb.reset_filter");
+                                ui.txt(rf_lbl.as_ref())
                                     .sz(crate::theme::fs(10.0))
                                     .semibold()
                                     .fg(accent);
@@ -467,7 +474,8 @@ pub fn render_content_browser(
                             if list.loading_more {
                                 ui.row(|ui| {
                                     icons::icon(ui, icons::RELOAD, 12.5).fg(accent);
-                                    ui.txt("Loading more...")
+                                    let lm_lbl = crate::i18n::t("cb.loading_more");
+                                    ui.txt(lm_lbl.as_ref())
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_MUTED);
@@ -483,7 +491,8 @@ pub fn render_content_browser(
                                 ui.txt(&list.error).sz(crate::theme::fs(10.5)).fg(AMBER);
                                 if ui
                                     .btn_with(&format!("mm_cb_retry_more_{tab_id}"), |ui| {
-                                        ui.txt("Retry")
+                                        let r_lbl = crate::i18n::t("common.retry");
+                                        ui.txt(r_lbl.as_ref())
                                             .sz(crate::theme::fs(10.5))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
@@ -508,7 +517,8 @@ pub fn render_content_browser(
                             } else if list.has_more {
                                 if ui
                                     .btn_with(&format!("mm_cb_load_more_{tab_id}"), |ui| {
-                                        ui.txt("Load More")
+                                        let lm_lbl = crate::i18n::t("cb.load_more");
+                                        ui.txt(lm_lbl.as_ref())
                                             .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
@@ -589,7 +599,13 @@ pub fn render_content_browser(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD)
+            .prev_rect();
+            if tab_id == "worlds" {
+                if let Some(r) = grid_card_rect {
+                    state.main_menu.spotlight_rects.insert("cb_worlds_grid", r);
+                }
+            }
         })
         .grow(1.0)
         .gap(9.0);
@@ -647,24 +663,26 @@ pub fn render_discover_page(
     ui.col(|ui| {
         ui.row(|ui| {
             icons::icon(ui, icons::COMPASS, 17.0).fg(accent);
-            ui.txt("Discover Random Content")
+            let disc_lbl = crate::i18n::t("cb.discover_title");
+            ui.txt(disc_lbl.as_ref())
                 .sz(crate::theme::fs(15.0))
                 .bold()
                 .fg(TEXT_PRIMARY)
                 .grow(1.0);
 
-            for (idx, ic, lbl) in [
-                (0usize, icons::WORLD, "Random Worlds"),
-                (1usize, icons::AVATAR, "Random Avatars"),
-                (2usize, icons::CUBE, "Random Props"),
+            for (idx, ic, lbl_key) in [
+                (0usize, icons::WORLD, "dock.worlds"),
+                (1usize, icons::AVATAR, "dock.avatars"),
+                (2usize, icons::CUBE, "dock.props"),
             ] {
+                let lbl = crate::i18n::t(lbl_key);
                 let active = state.main_menu.discover_tab == idx;
                 if ui
                     .btn_with(&format!("mm_disc_tab_{idx}"), |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, ic, 13.0)
                                 .fg(if active { accent } else { TEXT_DIM });
-                            ui.txt(lbl)
+                            ui.txt(lbl.as_ref())
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
@@ -700,7 +718,8 @@ pub fn render_discover_page(
                 .btn_with("mm_disc_refresh", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::RELOAD, 13.5).fg(TEXT_PRIMARY);
-                        ui.txt("Roll Again").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
+                        let ra_lbl = crate::i18n::t("cb.roll_again");
+                        ui.txt(ra_lbl.as_ref()).sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
                     })
                     .center()
                     .gap(5.0);
@@ -757,7 +776,8 @@ pub fn render_discover_page(
                         .fg(TEXT_MUTED);
                     if ui
                         .btn_with("mm_disc_retry", |ui| {
-                            ui.txt("Retry")
+                            let r = crate::i18n::t("common.retry");
+                            ui.txt(r.as_ref())
                                 .sz(crate::theme::fs(11.0))
                                 .bold()
                                 .fg(TEXT_PRIMARY);
@@ -780,7 +800,8 @@ pub fn render_discover_page(
             } else if state.host.content.discover_loading && items.is_empty() {
                 ui.col(|ui| {
                     icons::icon(ui, icons::COMPASS, 30.0).fg(accent);
-                    ui.txt("Rolling random content...")
+                    let rl = crate::i18n::t("cb.rolling");
+                    ui.txt(rl.as_ref())
                         .sz(crate::theme::fs(13.0))
                         .semibold()
                         .fg(TEXT_MUTED);
@@ -791,7 +812,8 @@ pub fn render_discover_page(
             } else if items.is_empty() {
                 ui.col(|ui| {
                     icons::icon(ui, fallback_icon, 30.0).fg(TEXT_DIM);
-                    ui.txt("No random items loaded yet.")
+                    let nr = crate::i18n::t("cb.no_random_items");
+                    ui.txt(nr.as_ref())
                         .sz(crate::theme::fs(13.0))
                         .semibold()
                         .fg(TEXT_MUTED);
@@ -870,7 +892,8 @@ pub fn render_global_search_view(
                 .btn_with("mm_srch_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
-                        ui.txt(crate::main_menu::back_button_label(state, "Home"))
+                        let back_lbl = crate::main_menu::back_button_label(state, "dock.home");
+                        ui.txt(back_lbl.as_ref())
                             .sz(crate::theme::fs(11.5))
                             .semibold()
                             .fg(TEXT_PRIMARY);
@@ -891,9 +914,10 @@ pub fn render_global_search_view(
             }
 
             icons::icon(ui, icons::SEARCH, 15.0).fg(accent);
+            let srch_ph = crate::i18n::t("mm.search_placeholder");
             let mut srch_inp = ui
                 .input("mm_srch_page_input", &mut state.main_menu.search_input)
-                .placeholder("Search worlds, avatars, props, users...")
+                .placeholder(srch_ph.as_ref())
                 .bg(card_inner_bg())
                 .fg(TEXT_PRIMARY)
                 .grow(1.0);
@@ -902,8 +926,8 @@ pub fn render_global_search_view(
                     surface_id: 0,
                     field_id: String::from("mm_srch_page_input"),
                     initial_text: state.main_menu.search_input.text(),
-                    title: String::from("Search ChilloutVR"),
-                    placeholder: String::from("Search worlds, avatars, props, users..."),
+                    title: crate::i18n::t("common.search").into_owned(),
+                    placeholder: srch_ph.into_owned(),
                     max_len: 128,
                     hidden: false,
                 });
@@ -918,7 +942,8 @@ pub fn render_global_search_view(
 
             let go_clicked = ui
                 .btn_with("mm_srch_page_go", |ui| {
-                    ui.txt("Search").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
+                    let s_lbl = crate::i18n::t("common.search");
+                    ui.txt(s_lbl.as_ref()).sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
                 })
                 .px(12.0)
                 .py(6.0)
@@ -948,17 +973,18 @@ pub fn render_global_search_view(
         // Filter pills + Results grid
         ui.col(|ui| {
             ui.row(|ui| {
-                for (k, lbl) in [
-                    ("all", "All"),
-                    ("world", "Worlds"),
-                    ("avatar", "Avatars"),
-                    ("prop", "Props"),
-                    ("user", "Users"),
+                for (k, lbl_key) in [
+                    ("all", "common.all"),
+                    ("world", "dock.worlds"),
+                    ("avatar", "dock.avatars"),
+                    ("prop", "dock.props"),
+                    ("user", "dock.friends"),
                 ] {
+                    let lbl = crate::i18n::t(lbl_key);
                     let active = state.main_menu.search_filter_kind == k;
                     if ui
                         .btn_with(&format!("mm_srch_f_{k}"), |ui| {
-                            ui.txt(lbl)
+                            ui.txt(lbl.as_ref())
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .align(TextAlign::Center)
@@ -1010,7 +1036,8 @@ pub fn render_global_search_view(
             if state.host.content.search_loading {
                 ui.col(|ui| {
                     icons::icon(ui, icons::SEARCH, 28.0).fg(accent);
-                    ui.txt("Searching ChilloutVR...")
+                    let s = crate::i18n::t("cb.searching");
+                    ui.txt(s.as_ref())
                         .sz(crate::theme::fs(13.0))
                         .semibold()
                         .fg(TEXT_MUTED);
@@ -1021,7 +1048,8 @@ pub fn render_global_search_view(
             } else if results.is_empty() {
                 ui.col(|ui| {
                     icons::icon(ui, icons::SEARCH, 28.0).fg(TEXT_DIM);
-                    ui.txt("No matching results")
+                    let nr = crate::i18n::t("cb.no_results");
+                    ui.txt(nr.as_ref())
                         .sz(crate::theme::fs(13.0))
                         .semibold()
                         .fg(TEXT_MUTED);

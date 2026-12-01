@@ -268,6 +268,12 @@ public static class LumenicApi
     public static event Action<bool> OnQuickMenuToggled;
     public static event Action<bool> OnMainMenuToggled;
 
+    /// <summary>Current LumenicMenu UI language code (e.g. "en", "fi", "ja", "zh-CN").</summary>
+    public static string LanguageCode => Settings.UiLanguage;
+
+    /// <summary>Raised on Unity's main thread whenever the user switches the LumenicMenu UI language.</summary>
+    public static event Action<string> OnLanguageChanged;
+
     public static LumenicThemeApi Theme { get; } = new LumenicThemeApi();
     public static LumenicSectionsApi Sections { get; } = new LumenicSectionsApi();
 
@@ -317,6 +323,12 @@ public static class LumenicApi
     {
         try { OnMainMenuToggled?.Invoke(open); }
         catch (Exception ex) { MelonLoader.MelonLogger.Error($"[LumenicApi] OnMainMenuToggled subscriber failed: {ex}"); }
+    }
+
+    internal static void NotifyLanguageChanged(string code)
+    {
+        try { OnLanguageChanged?.Invoke(string.IsNullOrWhiteSpace(code) ? "en" : code.Trim()); }
+        catch (Exception ex) { MelonLoader.MelonLogger.Error($"[LumenicApi] OnLanguageChanged subscriber failed: {ex}"); }
     }
 
     public static ExtTabHandle RegisterQuickMenuTab(string modId, ExtTabOptions options, Action<UiBuilder> build)

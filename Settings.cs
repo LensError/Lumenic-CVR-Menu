@@ -30,6 +30,7 @@ internal static class Settings
     private static MelonPreferences_Entry<bool> _linearTextureMode;
     private static MelonPreferences_Entry<bool> _perfLogging;
     private static MelonPreferences_Entry<bool> _uiClickSounds;
+    private static MelonPreferences_Entry<float> _uiClickVolume;
     private static MelonPreferences_Entry<string> _uiSoundPack;
     private static MelonPreferences_Entry<bool> _enableRecentHistory;
     private static MelonPreferences_Entry<bool> _qmModTabsIconOnly;
@@ -40,6 +41,8 @@ internal static class Settings
     private static MelonPreferences_Entry<float> _vrMainMenuDistance;
     private static MelonPreferences_Entry<float> _vrQuickMenuScale;
     private static MelonPreferences_Entry<bool> _disclaimerAccepted;
+    private static MelonPreferences_Entry<bool> _onboardingCompleted;
+    private static MelonPreferences_Entry<string> _uiLanguage;
     private static MelonPreferences_Entry<string> _lastSeenVersion;
     private static MelonPreferences_Entry<string> _dismissedUpdateVersion;
     private static MelonPreferences_Entry<string> _qmQuickActionsOrder;
@@ -74,6 +77,7 @@ internal static class Settings
     public static bool LinearTextureMode => _linearTextureMode?.Value ?? false;
     public static bool PerfLogging => _perfLogging?.Value ?? false;
     public static bool UiClickSounds => _uiClickSounds?.Value ?? true;
+    public static float UiClickVolume => Mathf.Clamp(_uiClickVolume?.Value ?? 1.0f, 0.0f, 1.0f);
     public static string UiSoundPack => _uiSoundPack?.Value ?? "SoftSub";
     public static bool EnableRecentHistory => _enableRecentHistory?.Value ?? true;
     public static bool QmModTabsIconOnly => _qmModTabsIconOnly?.Value ?? false;
@@ -84,6 +88,8 @@ internal static class Settings
     public static float VrMainMenuDistance => Mathf.Clamp(_vrMainMenuDistance?.Value ?? 1.0f, 0.70f, 1.60f);
     public static float VrQuickMenuScale => Mathf.Clamp(_vrQuickMenuScale?.Value ?? 1.0f, 0.70f, 1.50f);
     public static bool DisclaimerAccepted => _disclaimerAccepted?.Value ?? false;
+    public static bool OnboardingCompleted => _onboardingCompleted?.Value ?? false;
+    public static string UiLanguage => string.IsNullOrWhiteSpace(_uiLanguage?.Value) ? "en" : _uiLanguage.Value.Trim();
     public static string LastSeenVersion => _lastSeenVersion?.Value ?? string.Empty;
     public static string DismissedUpdateVersion => _dismissedUpdateVersion?.Value ?? string.Empty;
     public static string QmQuickActionsOrder => _qmQuickActionsOrder?.Value ?? string.Empty;
@@ -199,6 +205,12 @@ internal static class Settings
             "CVR UI Click & Hover Sounds",
             "Plays UI feedback sounds on Lumenic hover and button clicks.");
 
+        _uiClickVolume = CreateHiddenEntry(
+            "UiClickVolume",
+            1.0f,
+            "UI Click Sound Volume",
+            "Volume multiplier (0.0-1.0) for LumenicMenu UI hover and click sounds.");
+
         _uiSoundPack = CreateHiddenEntry(
             "UiSoundPack",
             "SoftSub",
@@ -258,6 +270,18 @@ internal static class Settings
             false,
             "First-Use Disclaimer Accepted",
             "Tracks whether the LumenicMenu first-use support and bug-reporting disclaimer modal has been acknowledged.");
+
+        _onboardingCompleted = CreateHiddenEntry(
+            "OnboardingCompleted",
+            false,
+            "Onboarding Completed",
+            "Tracks whether the LumenicMenu onboarding wizard and guided tour have been completed or skipped.");
+
+        _uiLanguage = CreateHiddenEntry(
+            "UiLanguage",
+            "en",
+            "UI Language",
+            "Active LumenicMenu interface language code (e.g. en, fi, ja, zh-CN).");
 
         _lastSeenVersion = CreateHiddenEntry(
             "LastSeenVersion",
@@ -333,6 +357,7 @@ internal static class Settings
     public static void SetQmQuickActionsOrder(string csv) => SetString(_qmQuickActionsOrder, csv);
     public static void SetMmQuickToolsOrder(string csv) => SetString(_mmQuickToolsOrder, csv);
     public static void SetUiClickSounds(bool value) => SetBool(_uiClickSounds, value);
+    public static void SetUiClickVolume(float volume) => SetFloat(_uiClickVolume, volume, 0.0f, 1.0f, 0.005f);
     public static void SetMaxRefreshHz(int hz) => SetInt(_maxRefreshHz, hz, 15, 144);
     public static void SetFontScale(float scale) => SetFloat(_fontScale, scale, 0.5f, 2.5f);
     public static void SetEnableMainMenu(bool value) => SetBool(_enableMainMenu, value);
@@ -347,6 +372,12 @@ internal static class Settings
     public static void SetVrMainMenuDistance(float value) => SetFloat(_vrMainMenuDistance, Mathf.Round(value * 20f) / 20f, 0.7f, 1.6f);
     public static void SetVrQuickMenuScale(float value) => SetFloat(_vrQuickMenuScale, Mathf.Round(value * 20f) / 20f, 0.7f, 1.5f);
     public static void SetDisclaimerAccepted(bool value) => SetBool(_disclaimerAccepted, value);
+    public static void SetOnboardingCompleted(bool value) => SetBool(_onboardingCompleted, value);
+    public static void SetUiLanguage(string code)
+    {
+        string normalized = string.IsNullOrWhiteSpace(code) ? "en" : code.Trim();
+        SetString(_uiLanguage, normalized);
+    }
     public static void SetLastSeenVersion(string version) => SetString(_lastSeenVersion, version);
     public static void SetDismissedUpdateVersion(string version) => SetString(_dismissedUpdateVersion, version);
     public static void SetDesktopScrollMultiplier(float value) => SetFloat(_desktopScrollMultiplier, value, 4.0f, 64.0f, 0.01f);

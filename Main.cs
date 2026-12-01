@@ -20,7 +20,7 @@ namespace LumenicMenu;
 
 public sealed class LumenicMenuMod : MelonMod
 {
-    public const string ModVersion = "0.4.0-pre.1";
+    public const string ModVersion = "0.4.0";
     private const string InputLockReason = "LumenicMenu";
 
     public static LumenicMenuMod Instance { get; private set; }
@@ -694,6 +694,27 @@ public sealed class LumenicMenuMod : MelonMod
         MarkStateDirty(StateDomain.Core);
     }
 
+    internal void ApplyUiLanguage(string code)
+    {
+        string normalized = string.IsNullOrWhiteSpace(code) ? "en" : code.Trim();
+        Settings.SetUiLanguage(normalized);
+        _bridge?.EnsureLanguageFontsLoaded(normalized);
+        LocaleLoader.ApplyActiveLocaleOverride(_bridge, normalized);
+        Api.LumenicApi.NotifyLanguageChanged(normalized);
+        _mainSurface?.RequestForceRedraw();
+        _quickSurface?.RequestForceRedraw();
+        MarkStateDirty(StateDomain.Core);
+    }
+
+    internal void EnsureLocalePickerFonts()
+    {
+        if (_bridge != null && _bridge.EnsureLanguagePickerFontsLoaded())
+        {
+            _mainSurface?.RequestForceRedraw();
+            _quickSurface?.RequestForceRedraw();
+        }
+    }
+
     private void OnSettingsChanged()
     {
         QuickMenuUI.SyncToggles();
@@ -740,6 +761,7 @@ public sealed class LumenicMenuMod : MelonMod
         GetCurrentSurfaceDimensions(out uint mmW, out uint mmH, out uint qmW, out uint qmH);
         if (_bridge.Load(mmW, mmH, qmW, qmH, Settings.UiScale))
         {
+            LocaleLoader.ApplyActiveLocaleOverride(_bridge, Settings.UiLanguage);
             _stateBuilder?.InvalidateCache();
             _lastTelFps = int.MinValue;
             MarkStateDirty(StateDomain.All);

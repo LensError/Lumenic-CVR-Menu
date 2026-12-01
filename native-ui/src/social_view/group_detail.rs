@@ -382,7 +382,8 @@ pub fn render_group_detail_view(
         if gd.loading {
             ui.col(|ui| {
                 icons::icon(ui, icons::PLAYERS, 30.0).fg(accent);
-                ui.txt("Loading group details...")
+                let lg = crate::i18n::t("social.loading_group");
+                ui.txt(lg.as_ref())
                     .sz(crate::theme::fs(13.0))
                     .semibold()
                     .fg(TEXT_MUTED);

@@ -94,6 +94,8 @@ pub struct HostStateSnapshot {
     pub mm_quick_tools_order: Vec<String>,
     pub avatar_settings: AvatarSettingsSnapshot,
     pub ui_click_sounds: bool,
+    #[serde(default = "default_one")]
+    pub ui_click_volume: f32,
     pub ui_sound_pack: String,
     pub enable_recent_history: bool,
     #[serde(default)]
@@ -111,6 +113,12 @@ pub struct HostStateSnapshot {
     #[serde(default = "default_one")]
     pub vr_quick_menu_scale: f32,
     pub disclaimer_accepted: bool,
+    #[serde(default = "default_true")]
+    pub onboarding_completed: bool,
+    #[serde(default = "default_ui_language")]
+    pub ui_language: String,
+    #[serde(default)]
+    pub available_locales: Vec<LocaleInfoDto>,
     pub show_whats_new: bool,
     pub whats_new_notes: String,
     pub update_status: UpdateStatusDto,
@@ -146,12 +154,23 @@ pub struct HostStateSnapshot {
     pub perf_logging: bool,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LocaleInfoDto {
+    pub code: String,
+    pub native_name: String,
+    pub english_name: String,
+    pub native_validated: bool,
+    pub is_custom: bool,
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct StaticCatalogSnapshot {
     pub player_color_presets: Vec<PlayerColorPresetItem>,
     pub player_color_swatches: Vec<PlayerColorSwatchItem>,
     pub whats_new_notes: String,
+    pub available_locales: Vec<LocaleInfoDto>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -230,6 +249,8 @@ pub struct CoreStatePatch {
     pub qm_quick_actions_order: Vec<String>,
     pub mm_quick_tools_order: Vec<String>,
     pub ui_click_sounds: bool,
+    #[serde(default = "default_one")]
+    pub ui_click_volume: f32,
     pub ui_sound_pack: String,
     pub enable_recent_history: bool,
     #[serde(default)]
@@ -247,6 +268,10 @@ pub struct CoreStatePatch {
     #[serde(default = "default_one")]
     pub vr_quick_menu_scale: f32,
     pub disclaimer_accepted: bool,
+    #[serde(default = "default_true")]
+    pub onboarding_completed: bool,
+    #[serde(default = "default_ui_language")]
+    pub ui_language: String,
     pub show_whats_new: bool,
     pub update_status: UpdateStatusDto,
     pub system_alert: Option<SystemAlertDto>,
@@ -334,6 +359,7 @@ impl HostStateSnapshot {
         self.qm_quick_actions_order = patch.qm_quick_actions_order;
         self.mm_quick_tools_order = patch.mm_quick_tools_order;
         self.ui_click_sounds = patch.ui_click_sounds;
+        self.ui_click_volume = patch.ui_click_volume;
         self.ui_sound_pack = patch.ui_sound_pack;
         self.enable_recent_history = patch.enable_recent_history;
         self.qm_mod_tabs_icon_only = patch.qm_mod_tabs_icon_only;
@@ -344,6 +370,8 @@ impl HostStateSnapshot {
         self.vr_main_menu_distance = patch.vr_main_menu_distance;
         self.vr_quick_menu_scale = patch.vr_quick_menu_scale;
         self.disclaimer_accepted = patch.disclaimer_accepted;
+        self.onboarding_completed = patch.onboarding_completed;
+        self.ui_language = patch.ui_language;
         self.show_whats_new = patch.show_whats_new;
         self.update_status = patch.update_status;
         self.system_alert = patch.system_alert;
@@ -486,6 +514,7 @@ impl Default for HostStateSnapshot {
             mm_quick_tools_order: Vec::new(),
             avatar_settings: AvatarSettingsSnapshot::default(),
             ui_click_sounds: true,
+            ui_click_volume: 1.0,
             ui_sound_pack: String::from("SoftSub"),
             enable_recent_history: true,
             qm_mod_tabs_icon_only: false,
@@ -496,6 +525,9 @@ impl Default for HostStateSnapshot {
             vr_main_menu_distance: 1.0,
             vr_quick_menu_scale: 1.0,
             disclaimer_accepted: true,
+            onboarding_completed: true,
+            ui_language: default_ui_language(),
+            available_locales: Vec::new(),
             show_whats_new: false,
             whats_new_notes: String::new(),
             update_status: UpdateStatusDto::default(),
@@ -539,5 +571,9 @@ fn default_one() -> f32 {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_ui_language() -> String {
+    String::from("en")
 }
 

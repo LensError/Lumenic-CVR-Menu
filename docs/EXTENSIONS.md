@@ -56,6 +56,8 @@ internal static class LumenicIntegration
 - `LumenicApi.IsQuickMenuActive` : True when the native renderer is healthy **and** Lumenic Quick Menu is enabled (`Settings.EnableQuickMenu`).
 - `LumenicApi.IsMainMenuActive` : True when the native renderer is healthy **and** Lumenic Main Menu is enabled (`Settings.EnableMainMenu`).
 - `LumenicApi.IsActive` : `IsQuickMenuActive || IsMainMenuActive`.
+- `LumenicApi.LanguageCode` : Current LumenicMenu UI language code (e.g. `"en"`, `"fi"`, `"ja"`, `"zh-CN"`, or a custom community locale code).
+- `LumenicApi.OnLanguageChanged` : `Action<string>` event raised on Unity's main thread whenever the user switches the UI language.
 
 If your mod wants to skip BTKUILib only when Lumenic is actually running, check `LumenicApi.IsQuickMenuActive` (or subscribe to `LumenicApi.OnReady`).
 

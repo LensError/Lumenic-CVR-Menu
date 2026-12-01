@@ -109,7 +109,8 @@ pub fn render_uilib_page(
                             .btn_with("uilib_player_open_mm", |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icons::HOME, 13.5).fg(accent);
-                                    ui.txt("Main Menu").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
+                                    let mm = crate::i18n::t("qm.main_menu");
+                                ui.txt(mm.as_ref()).sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
                                 })
                                 .align_center()
                                 .gap(5.0);

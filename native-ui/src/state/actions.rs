@@ -319,6 +319,9 @@ pub enum UiAction {
         value: String,
     },
     ToggleUiClickSounds,
+    SetUiClickVolume {
+        volume: f32,
+    },
     SetUiSoundPack {
         pack: String,
     },
@@ -384,6 +387,16 @@ pub enum UiAction {
     AttemptEatBread,
     OpenLogsFolder,
     AcceptDisclaimer,
+    SetOnboardingCompleted {
+        completed: bool,
+    },
+    SetUiLanguage {
+        code: String,
+    },
+    EnsureLocalePickerFonts,
+    SwitchTourSurface {
+        surface: String,
+    },
     CheckForUpdates,
     RemindUpdateLater,
     SkipUpdateVersion {

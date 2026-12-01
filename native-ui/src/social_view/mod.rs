@@ -108,19 +108,20 @@ pub fn render_friends_page(
             .grow(1.0)
             .px(8.0);
 
-            for (idx, lbl) in [
-                (0usize, "Online"),
-                (1usize, "All"),
-                (2usize, "Offline"),
-                (3usize, "Recently Seen"),
+            for (idx, lbl_key) in [
+                (0usize, "common.online"),
+                (1usize, "common.all"),
+                (2usize, "common.offline"),
+                (3usize, "social.recently_seen"),
             ] {
                 if idx == 3 && !state.host.enable_recent_history {
                     continue;
                 }
+                let lbl = crate::i18n::t(lbl_key);
                 let active = state.main_menu.friends_filter == idx;
                 if ui
                     .btn_with(&format!("mm_fr_f_{idx}"), |ui| {
-                        ui.txt(lbl)
+                        ui.txt(lbl.as_ref())
                             .sz(crate::theme::fs(10.5))
                             .semibold()
                             .align(TextAlign::Center)
@@ -650,7 +651,8 @@ fn render_friend_card(
                 if !fr.instance_id.is_empty()
                     && ui
                         .btn_with(&format!("mm_fr_join_{}", fr.id), |ui| {
-                            ui.txt("Join")
+                            let j = crate::i18n::t("common.join");
+                            ui.txt(j.as_ref())
                                 .sz(crate::theme::fs(10.0))
                                 .bold()
                                 .align(TextAlign::Center)
@@ -673,7 +675,8 @@ fn render_friend_card(
 
                 if ui
                     .btn_with(&format!("mm_fr_inv_{}", fr.id), |ui| {
-                        ui.txt("Invite")
+                        let inv = crate::i18n::t("social.invite");
+                        ui.txt(inv.as_ref())
                             .sz(crate::theme::fs(10.0))
                             .semibold()
                             .align(TextAlign::Center)
@@ -696,7 +699,8 @@ fn render_friend_card(
 
                 if ui
                     .btn_with(&format!("mm_fr_req_{}", fr.id), |ui| {
-                        ui.txt("Req Inv")
+                        let req = crate::i18n::t("social.req_inv");
+                        ui.txt(req.as_ref())
                             .sz(crate::theme::fs(10.0))
                             .semibold()
                             .align(TextAlign::Center)
@@ -745,21 +749,22 @@ pub fn render_messages_page(
                 .fg(TEXT_PRIMARY)
                 .grow(1.0);
 
-            for (key, ic, lbl) in [
-                ("all", icons::APPS, "All"),
-                ("Invite", icons::MAIL, "Invites"),
-                ("InviteRequests", icons::BELL, "Requests"),
-                ("FriendRequests", icons::PLAYERS, "Friends"),
+            for (key, ic, lbl_key) in [
+                ("all", icons::APPS, "common.all"),
+                ("Invite", icons::MAIL, "social.invites"),
+                ("InviteRequests", icons::BELL, "social.request"),
+                ("FriendRequests", icons::PLAYERS, "dock.friends"),
                 ("Votes", icons::CHECK, "Votes"),
-                ("SystemNotif", icons::INFO, "System"),
+                ("SystemNotif", icons::INFO, "cb.system"),
             ] {
+                let lbl = crate::i18n::t(lbl_key);
                 let active = state.main_menu.messages_filter == key;
                 if ui
                     .btn_with(&format!("mm_msg_f_{key}"), |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, ic, 13.0)
                                 .fg(if active { accent } else { TEXT_DIM });
-                            ui.txt(lbl)
+                            ui.txt(lbl.as_ref())
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
