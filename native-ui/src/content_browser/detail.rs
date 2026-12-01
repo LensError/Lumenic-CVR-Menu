@@ -142,6 +142,17 @@ pub(super) fn render_detail_view(
                 .fg(TEXT_PRIMARY)
                 .ellipsis()
                 .grow(1.0);
+
+            if !detail.loading && !detail.id.is_empty() {
+                crate::widgets::copy_id_btn(
+                    ui,
+                    &mut state.main_gestures,
+                    "mm_det_copy_id",
+                    &detail.id,
+                    accent,
+                    actions,
+                );
+            }
         })
         .align_center()
         .px(12.0)
@@ -630,41 +641,6 @@ pub(super) fn render_detail_view(
             .gap(9.0);
         } else {
             ui.row(|ui| {
-                // Optional 3D Turntable Column when browsing an avatar already loaded in the instance
-                if detail.kind == "avatar" && detail.has_3d_preview {
-                    let avtr_target = format!("avatar:{}", detail.id);
-                    ui.col(|ui| {
-                        ui.row(|ui| {
-                            icons::icon(ui, icons::AVATAR, 14.0).fg(accent);
-                            ui.txt("3D Avatar")
-                                .sz(crate::theme::fs(12.0))
-                                .semibold()
-                                .fg(TEXT_PRIMARY)
-                                .grow(1.0);
-                        })
-                        .align_center()
-                        .gap(6.0);
-
-                        crate::avatar_settings_view::render_avatar_turntable_stage(
-                            ui,
-                            state,
-                            0,
-                            &avtr_target,
-                            "mm_avtr_det_turntable_drag",
-                            "",
-                            accent,
-                            actions,
-                        );
-                    })
-                    .w(242.0)
-                    .p(10.0)
-                    .gap(7.0)
-                    .bg(card_bg())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(10.5, 2.0)
-                    .shadow(14.0, SHADOW_CARD);
-                }
-
                 // Left: Banner (or 360 World Pano) + Description + Primary Actions
                 ui.col(|ui| {
                     let has_pano = detail.kind == "world" && !detail.pano_url.is_empty();
@@ -910,15 +886,14 @@ pub(super) fn render_detail_view(
                     .no_scrollbar();
 
                     // User categories / Favorites assignment strip
-                    let user_cats: Vec<(String, String)> = match detail.kind.as_str() {
-                        "avatar" => &state.host.content.avatar_categories,
-                        "prop" => &state.host.content.prop_categories,
-                        _ => &state.host.content.world_categories,
-                    }
-                    .iter()
-                    .filter(|c| !c.is_system)
-                    .map(|c| (c.key.clone(), c.name.clone()))
-                    .collect();
+                    let user_cats: Vec<(String, String)> = state
+                        .host
+                        .content
+                        .world_categories
+                        .iter()
+                        .filter(|c| !c.is_system)
+                        .map(|c| (c.key.clone(), c.name.clone()))
+                        .collect();
 
                     if !user_cats.is_empty() {
                         ui.row_wrap(|ui| {
@@ -970,90 +945,44 @@ pub(super) fn render_detail_view(
 
                     // Primary action buttons
                     ui.row(|ui| {
-                        match detail.kind.as_str() {
-                            "avatar" => {
-                                if ui
-                                    .btn_with("mm_det_wear_av", |ui| {
-                                        ui.row(|ui| {
-                                            icons::icon(ui, icons::CHECK, 15.0).fg(EMERALD);
-                                            ui.txt("Wear Avatar")
-                                                .sz(crate::theme::fs(12.5))
-                                                .bold()
-                                                .fg(TEXT_PRIMARY);
-                                        })
-                                        .center()
-                                        .grow(1.0)
-                                        .gap(6.0);
-                                    })
-                                    .grow(1.0)
-                                    .py(10.0)
-                                    .bg(tint_alpha(EMERALD, 50))
-                                    .hover_bg(tint_alpha(EMERALD, 80))
-                                    .bd(1.5, tint_alpha(EMERALD, 195))
-                                    .bevel_rounded(7.0, 1.3)
-                                    .clicked()
-                                {
-                                    push_click(actions);
-                                    actions.push(UiAction::ContentWearAvatar {
-                                        avatar_id: detail.id.clone(),
-                                    });
-                                }
-                            }
-                            "prop" => {
-                                if ui
-                                    .btn_with("mm_det_spawn_prop", |ui| {
-                                        ui.row(|ui| {
-                                            icons::icon(ui, icons::CUBE, 15.0).fg(accent);
-                                            ui.txt("Spawn Prop")
-                                                .sz(crate::theme::fs(12.5))
-                                                .bold()
-                                                .fg(TEXT_PRIMARY);
-                                        })
-                                        .center()
-                                        .grow(1.0)
-                                        .gap(6.0);
-                                    })
-                                    .grow(1.0)
-                                    .py(10.0)
-                                    .bg(tint_alpha(accent, 52))
-                                    .hover_bg(tint_alpha(accent, 85))
-                                    .bd(1.5, tint_alpha(accent, 195))
-                                    .bevel_rounded(7.0, 1.3)
-                                    .clicked()
-                                {
-                                    push_click(actions);
-                                    actions.push(UiAction::ContentSpawnProp {
-                                        prop_id: detail.id.clone(),
-                                    });
-                                }
-                            }
-                            _ => {
-                                if ui
-                                    .btn_with("mm_det_set_home", |ui| {
-                                        ui.row(|ui| {
-                                            icons::icon(ui, icons::HOME, 15.0).fg(accent);
-                                            ui.txt("Set as Home World")
-                                                .sz(crate::theme::fs(12.0))
-                                                .semibold()
-                                                .fg(TEXT_PRIMARY);
-                                        })
-                                        .center()
-                                        .grow(1.0)
-                                        .gap(6.0);
-                                    })
-                                    .grow(1.0)
-                                    .py(9.0)
-                                    .bg(tile_idle_bg())
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(1.0, border_subtle())
-                                    .bevel_rounded(7.0, 1.3)
-                                    .clicked()
-                                {
-                                    push_click(actions);
-                                    actions.push(UiAction::ContentSetHomeWorld {
-                                        world_id: detail.id.clone(),
-                                    });
-                                }
+                        let home_fb = state
+                            .main_gestures
+                            .feedback_label("mm_det_set_home")
+                            .map(|s| s.to_string());
+                        if ui
+                            .btn_with("mm_det_set_home", |ui| {
+                                ui.row(|ui| {
+                                    icons::icon(
+                                        ui,
+                                        if home_fb.is_some() { icons::CHECK } else { icons::HOME },
+                                        15.0,
+                                    )
+                                    .fg(if home_fb.is_some() { EMERALD } else { accent });
+                                    ui.txt(home_fb.as_deref().unwrap_or("Set as Home World"))
+                                        .sz(crate::theme::fs(12.0))
+                                        .semibold()
+                                        .fg(if home_fb.is_some() { EMERALD } else { TEXT_PRIMARY });
+                                })
+                                .center()
+                                .grow(1.0)
+                                .gap(6.0);
+                            })
+                            .grow(1.0)
+                            .py(9.0)
+                            .bg(if home_fb.is_some() { tint_alpha(EMERALD, 36) } else { tile_idle_bg() })
+                            .hover_bg(if home_fb.is_some() { tint_alpha(EMERALD, 52) } else { tile_idle_hover() })
+                            .bd(1.0, if home_fb.is_some() { tint_alpha(EMERALD, 165) } else { border_subtle() })
+                            .bevel_rounded(7.0, 1.3)
+                            .clicked()
+                        {
+                            push_click(actions);
+                            state
+                                .main_gestures
+                                .set_feedback("mm_det_set_home", "Home Set!", 1.6);
+                            actions.push(UiAction::ContentSetHomeWorld {
+                                world_id: detail.id.clone(),
+                            });
+                        }
 
                                 if !detail.id.is_empty() && detail.error.is_empty() {
                                     let is_pinned = state.host.content.pinned_items.iter().any(|p| {
@@ -1111,8 +1040,6 @@ pub(super) fn render_detail_view(
                                         });
                                     }
                                 }
-                            }
-                        }
                     })
                     .gap(8.0);
                 })
@@ -1134,319 +1061,21 @@ pub(super) fn render_detail_view(
                                 .sz(crate::theme::fs(13.0))
                                 .bold()
                                 .fg(TEXT_PRIMARY);
-
-                            ui.row(|ui| {
-                                for (val, lbl) in [
-                                    ("Public", "Public"),
-                                    ("FriendsOfFriends", "Friends+"),
-                                    ("Friends", "Friends"),
-                                    ("EveryoneCanInvite", "Invite+"),
-                                    ("OwnerMustInvite", "Invite"),
-                                ] {
-                                    let active = state.main_menu.create_inst_privacy == val;
-                                    if ui
-                                        .btn_with(&format!("mm_ci_p_{val}"), |ui| {
-                                            ui.txt(lbl)
-                                                .sz(crate::theme::fs(10.0))
-                                                .semibold()
-                                                .align(TextAlign::Center)
-                                                .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                                                .grow(1.0);
-                                        })
-                                        .grow(1.0)
-                                        .py(5.0)
-                                        .bg(if active {
-                                            tint_alpha(accent, 50)
-                                        } else {
-                                            tile_idle_bg()
-                                        })
-                                        .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
-                                            if active {
-                                                tint_alpha(accent, 195)
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
-                                        .bevel_rounded(5.0, 1.3)
-                                        .clicked()
-                                    {
-                                        push_click(actions);
-                                        state.main_menu.create_inst_privacy = String::from(val);
-                                    }
-                                }
-                            })
-                            .gap(4.0);
-
-                            // Group privacy row
-                            ui.row(|ui| {
-                                for (val, lbl) in [
-                                    ("Group", "Group"),
-                                    ("GroupPlus", "Group+"),
-                                    ("GroupPublic", "Group Public"),
-                                ] {
-                                    let active = state.main_menu.create_inst_privacy == val;
-                                    if ui
-                                        .btn_with(&format!("mm_ci_p_{val}"), |ui| {
-                                            ui.txt(lbl)
-                                                .sz(crate::theme::fs(10.0))
-                                                .semibold()
-                                                .align(TextAlign::Center)
-                                                .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                                                .grow(1.0);
-                                        })
-                                        .grow(1.0)
-                                        .py(5.0)
-                                        .bg(if active {
-                                            tint_alpha(accent, 50)
-                                        } else {
-                                            tile_idle_bg()
-                                        })
-                                        .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
-                                            if active {
-                                                tint_alpha(accent, 195)
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
-                                        .bevel_rounded(5.0, 1.3)
-                                        .clicked()
-                                    {
-                                        push_click(actions);
-                                        state.main_menu.create_inst_privacy = String::from(val);
-                                    }
-                                }
-                            })
-                            .gap(4.0);
-
-                            let is_group_privacy = matches!(
-                                state.main_menu.create_inst_privacy.as_str(),
-                                "Group" | "GroupPlus" | "GroupPublic"
+                            let my_groups = state.host.social.my_groups.clone();
+                            crate::widgets::render_create_instance_form(
+                                ui,
+                                "mm_ci",
+                                &detail.id,
+                                &mut state.main_menu.create_inst_privacy,
+                                &mut state.main_menu.create_inst_region,
+                                &mut state.main_menu.create_inst_group_id,
+                                &my_groups,
+                                state.host.content.creating_instance,
+                                &state.host.content.create_instance_error,
+                                true,
+                                accent,
+                                actions,
                             );
-
-                            if is_group_privacy {
-                                let my_groups = state.host.social.my_groups.clone();
-                                if !my_groups.is_empty()
-                                    && !my_groups
-                                        .iter()
-                                        .any(|g| g.id == state.main_menu.create_inst_group_id)
-                                {
-                                    state.main_menu.create_inst_group_id = my_groups[0].id.clone();
-                                }
-
-                                if my_groups.is_empty() {
-                                    ui.txt("You are not in any groups.")
-                                        .sz(crate::theme::fs(10.5))
-                                        .fg(AMBER);
-                                } else {
-                                    ui.hscroll("mm_ci_grp_pick", |ui| {
-                                        for g in &my_groups {
-                                            let active =
-                                                state.main_menu.create_inst_group_id == g.id;
-                                            let lbl = if g.tag.is_empty() {
-                                                g.name.clone()
-                                            } else {
-                                                format!("[{}] {}", g.tag, g.name)
-                                            };
-                                            if ui
-                                                .btn_with(&format!("mm_ci_g_{}", g.id), |ui| {
-                                                    ui.txt(&lbl)
-                                                        .sz(crate::theme::fs(10.0))
-                                                        .semibold()
-                                                        .fg(if active {
-                                                            TEXT_PRIMARY
-                                                        } else {
-                                                            TEXT_MUTED
-                                                        });
-                                                })
-                                                .px(9.0)
-                                                .py(4.5)
-                                                .bg(if active {
-                                                    tint_alpha(EMERALD, 48)
-                                                } else {
-                                                    card_inner_bg()
-                                                })
-                                                .hover_bg(tile_idle_hover())
-                                                .bd(
-                                                    1.0,
-                                                    if active {
-                                                        tint_alpha(EMERALD, 185)
-                                                    } else {
-                                                        border_subtle()
-                                                    },
-                                                )
-                                                .bevel_rounded(5.0, 1.3)
-                                                .clicked()
-                                            {
-                                                push_click(actions);
-                                                state.main_menu.create_inst_group_id = g.id.clone();
-                                            }
-                                        }
-                                    })
-                                    .gap(4.0)
-                                    .no_scrollbar();
-                                }
-                            }
-
-                            ui.row(|ui| {
-                                for (val, lbl) in [("Eu", "Europe"), ("Us", "US"), ("As", "Asia")] {
-                                    let active = state.main_menu.create_inst_region == val;
-                                    if ui
-                                        .btn_with(&format!("mm_ci_r_{val}"), |ui| {
-                                            ui.txt(lbl)
-                                                .sz(crate::theme::fs(10.5))
-                                                .semibold()
-                                                .align(TextAlign::Center)
-                                                .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                                                .grow(1.0);
-                                        })
-                                        .grow(1.0)
-                                        .py(5.0)
-                                        .bg(if active {
-                                            tint_alpha(accent, 50)
-                                        } else {
-                                            tile_idle_bg()
-                                        })
-                                        .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
-                                            if active {
-                                                tint_alpha(accent, 195)
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
-                                        .bevel_rounded(5.0, 1.3)
-                                        .clicked()
-                                    {
-                                        push_click(actions);
-                                        state.main_menu.create_inst_region = String::from(val);
-                                    }
-                                }
-                            })
-                            .gap(5.0);
-
-                            ui.row(|ui| {
-                                let creating = state.host.content.creating_instance;
-                                let missing_group = is_group_privacy
-                                    && state.main_menu.create_inst_group_id.is_empty();
-                                let disabled = creating || missing_group;
-                                if ui
-                                    .btn_with("mm_ci_create", |ui| {
-                                        ui.txt(if creating {
-                                            "Creating..."
-                                        } else {
-                                            "Create & Join"
-                                        })
-                                        .sz(crate::theme::fs(11.0))
-                                        .bold()
-                                        .align(TextAlign::Center)
-                                        .fg(TEXT_PRIMARY)
-                                        .grow(1.0);
-                                    })
-                                    .grow(1.4)
-                                    .py(6.0)
-                                    .bg(if creating {
-                                        tint_alpha(AMBER, 45)
-                                    } else {
-                                        tint_alpha(EMERALD, 52)
-                                    })
-                                    .hover_bg(if disabled {
-                                        tint_alpha(AMBER, 45)
-                                    } else {
-                                        tint_alpha(EMERALD, 85)
-                                    })
-                                    .bd(
-                                        1.5,
-                                        if creating {
-                                            tint_alpha(AMBER, 180)
-                                        } else {
-                                            tint_alpha(EMERALD, 195)
-                                        },
-                                    )
-                                    .bevel_rounded(6.0, 1.3)
-                                    .opacity(if disabled { 0.55 } else { 1.0 })
-                                    .clicked()
-                                    && !disabled
-                                {
-                                    push_click(actions);
-                                    actions.push(UiAction::ContentCreateInstance {
-                                        world_id: detail.id.clone(),
-                                        privacy: state.main_menu.create_inst_privacy.clone(),
-                                        region: state.main_menu.create_inst_region.clone(),
-                                        group_id: if is_group_privacy {
-                                            state.main_menu.create_inst_group_id.clone()
-                                        } else {
-                                            String::new()
-                                        },
-                                        drop_portal: false,
-                                    });
-                                }
-
-                                if ui
-                                    .btn_with("mm_ci_portal", |ui| {
-                                        ui.txt(if creating {
-                                            "Creating..."
-                                        } else {
-                                            "Create & Drop Portal"
-                                        })
-                                        .sz(crate::theme::fs(11.0))
-                                        .bold()
-                                        .align(TextAlign::Center)
-                                        .fg(TEXT_PRIMARY)
-                                        .grow(1.0);
-                                    })
-                                    .grow(1.0)
-                                    .py(6.0)
-                                    .bg(if creating {
-                                        tint_alpha(AMBER, 45)
-                                    } else {
-                                        tint_alpha(accent, 48)
-                                    })
-                                    .hover_bg(if disabled {
-                                        tint_alpha(AMBER, 45)
-                                    } else {
-                                        tint_alpha(accent, 82)
-                                    })
-                                    .bd(
-                                        1.5,
-                                        if creating {
-                                            tint_alpha(AMBER, 180)
-                                        } else {
-                                            tint_alpha(accent, 195)
-                                        },
-                                    )
-                                    .bevel_rounded(6.0, 1.3)
-                                    .opacity(if disabled { 0.55 } else { 1.0 })
-                                    .clicked()
-                                    && !disabled
-                                {
-                                    push_click(actions);
-                                    actions.push(UiAction::ContentCreateInstance {
-                                        world_id: detail.id.clone(),
-                                        privacy: state.main_menu.create_inst_privacy.clone(),
-                                        region: state.main_menu.create_inst_region.clone(),
-                                        group_id: if is_group_privacy {
-                                            state.main_menu.create_inst_group_id.clone()
-                                        } else {
-                                            String::new()
-                                        },
-                                        drop_portal: true,
-                                    });
-                                }
-                            })
-                            .align_center()
-                            .gap(5.0);
-
-                            if !state.host.content.create_instance_error.is_empty() {
-                                ui.txt(&state.host.content.create_instance_error)
-                                    .sz(crate::theme::fs(10.5))
-                                    .fg(AMBER)
-                                    .wrap();
-                            }
                         })
                         .p(11.0)
                         .gap(7.0)
@@ -1704,16 +1333,7 @@ pub(crate) fn render_instance_member_strip(
 }
 
 fn instance_privacy_color(privacy: &str, accent: Color) -> Color {
-    let lower = privacy.to_ascii_lowercase();
-    if lower.contains("public") {
-        EMERALD
-    } else if lower.contains("invite") {
-        AMBER
-    } else if lower.contains("group") {
-        Color::rgb(56, 189, 248)
-    } else {
-        accent
-    }
+    crate::widgets::privacy_badge_color(privacy, accent)
 }
 
 pub(crate) fn render_instance_detail_view(
@@ -1769,6 +1389,17 @@ pub(crate) fn render_instance_detail_view(
             })
             .gap(1.0)
             .grow(1.0);
+
+            if !inst.loading && !inst.id.is_empty() {
+                crate::widgets::copy_id_btn(
+                    ui,
+                    &mut state.main_gestures,
+                    "mm_id_copy_id",
+                    &inst.id,
+                    accent,
+                    actions,
+                );
+            }
         })
         .align_center()
         .px(12.0)

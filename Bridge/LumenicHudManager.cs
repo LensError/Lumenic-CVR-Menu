@@ -44,7 +44,6 @@ internal sealed class LumenicHudManager : IDisposable
 
     private static readonly FieldInfo CohtmlHudViewField = AccessTools.Field(typeof(CohtmlHud), "hudView");
     private static readonly FieldInfo CohtmlHudRendererField = AccessTools.Field(typeof(CohtmlHud), "_hudRenderer");
-    private static readonly FieldInfo CohtmlHudCanvasField = AccessTools.Field(typeof(CohtmlHud), "_hudCanvas");
     private static readonly FieldInfo PortalTextField = AccessTools.Field(typeof(PortalHudIndicator), "text");
 
     private enum HudIcon
@@ -1560,9 +1559,17 @@ internal sealed class LumenicHudManager : IDisposable
         }
         if (!string.Equals(entry.ColorToken, tok, StringComparison.Ordinal))
         {
+            bool wasAccent = string.Equals(entry.ColorToken, "accent", StringComparison.OrdinalIgnoreCase);
+            bool isAccent = string.Equals(tok, "accent", StringComparison.OrdinalIgnoreCase);
             entry.ColorToken = tok;
             if (entry.IconImage != null)
+            {
+                if (wasAccent && !isAccent)
+                    _accentImages.Remove(entry.IconImage);
+                else if (!wasAccent && isAccent && !_accentImages.Contains(entry.IconImage))
+                    _accentImages.Add(entry.IconImage);
                 entry.IconImage.color = ResolveBadgeColor(tok);
+            }
         }
     }
 

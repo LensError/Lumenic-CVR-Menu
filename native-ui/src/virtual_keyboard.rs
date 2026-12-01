@@ -13,7 +13,6 @@ pub fn commit_virtual_keyboard(
     match field_id {
         "mm_search_input" | "mm_srch_page_input" => {
             state.main_menu.search_input = TextEditState::with_text(text);
-            state.main_menu.last_search = String::from(text);
             let trimmed = text.trim();
             if !trimmed.is_empty() {
                 if state.main_menu.active_tab != "search" {
@@ -55,6 +54,10 @@ pub fn commit_virtual_keyboard(
         "mm_prof_bio" => {
             let clipped: String = text.trim().chars().take(512).collect();
             state.main_menu.profile_bio_input = TextEditState::with_text(&clipped);
+        }
+        "mm_ud_note_input" => {
+            let clipped: String = text.trim().chars().take(512).collect();
+            state.main_menu.user_note_input = TextEditState::with_text(&clipped);
         }
         "mm_aas_new_profile" => {
             let trimmed: String = text.trim().chars().take(12).collect();

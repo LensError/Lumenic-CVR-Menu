@@ -21,20 +21,9 @@ fn format_number(v: f64, is_int: bool) -> String {
     }
 }
 
-fn parse_hex_color(hex: &str) -> Option<Color> {
-    let s = hex.trim().strip_prefix('#').unwrap_or(hex.trim());
-    if s.len() != 6 {
-        return None;
-    }
-    let r = u8::from_str_radix(&s[0..2], 16).ok()?;
-    let g = u8::from_str_radix(&s[2..4], 16).ok()?;
-    let b = u8::from_str_radix(&s[4..6], 16).ok()?;
-    Some(Color::rgb(r, g, b))
-}
-
 fn render_color_swatch_bar(ui: &mut UiContext, colors: &[String], height: f32) {
-    let c0 = colors.first().and_then(|s| parse_hex_color(s));
-    let c1 = colors.get(1).and_then(|s| parse_hex_color(s));
+    let c0 = colors.first().and_then(|s| crate::theme::parse_hex_color(s));
+    let c1 = colors.get(1).and_then(|s| crate::theme::parse_hex_color(s));
     let Some(first) = c0 else {
         return;
     };
@@ -840,6 +829,12 @@ pub fn render_uix_mod_settings(
                                 hidden: false,
                             });
                         }
+                        crate::widgets::search_clear_btn(
+                            ui,
+                            "mm_uix_cat_search_clear",
+                            &mut state.main_menu.uix_search_input,
+                            actions,
+                        );
                     })
                     .align_center()
                     .gap(6.0);
@@ -905,7 +900,7 @@ pub fn render_uix_mod_settings(
                                 let btn_id = format!("mm_uix_cat_{cat_id}");
                                 let cat_accent = colors
                                     .first()
-                                    .and_then(|s| parse_hex_color(s))
+                                    .and_then(|s| crate::theme::parse_hex_color(s))
                                     .unwrap_or(accent);
                                 if ui
                                     .btn_with(&btn_id, |ui| {

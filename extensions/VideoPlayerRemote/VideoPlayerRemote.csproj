@@ -26,11 +26,6 @@
       <Private>false</Private>
       <SpecificVersion>false</SpecificVersion>
     </Reference>
-    <Reference Include="BTKUILib">
-      <HintPath>$(CVRPath)/Mods/BTKUILib.dll</HintPath>
-      <Private>false</Private>
-      <SpecificVersion>false</SpecificVersion>
-    </Reference>
     <Reference Include="LumenicMenu">
       <HintPath Condition="Exists('..\..\bin\Release\netstandard2.1\LumenicMenu.dll')">..\..\bin\Release\netstandard2.1\LumenicMenu.dll</HintPath>
       <HintPath Condition="!Exists('..\..\bin\Release\netstandard2.1\LumenicMenu.dll')">$(CVRPath)/Mods/LumenicMenu.dll</HintPath>

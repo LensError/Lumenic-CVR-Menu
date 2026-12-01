@@ -195,9 +195,6 @@ internal sealed class NativeBridge : IDisposable
         UIntPtr dateLen);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate uint StepFn(IntPtr handle, uint surfaceId, float dtSecs, [MarshalAs(UnmanagedType.I1)] bool forceRedraw);
-
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate uint StepAndReadFn(
         IntPtr handle,
         uint surfaceId,
@@ -241,11 +238,9 @@ internal sealed class NativeBridge : IDisposable
     private FreeDecodedFn _freeDecoded;
     private RegisterFontFn _registerFont;
     private SetDefaultFontFamilyFn _setDefaultFontFamily;
-    private PushStateJsonFn _pushStateJson;
     private PushDomainJsonFn _pushDomainJson;
     private PushStateJsonFn _pushExtensionsJson;
     private PushTelemetryFn _pushTelemetry;
-    private StepFn _step;
     private StepAndReadFn _stepAndRead;
     private ReadPixelsFn _readPixels;
     private PollActionsJsonFn _pollActionsJson;
@@ -439,11 +434,9 @@ internal sealed class NativeBridge : IDisposable
         _freeDecoded = Bind<FreeDecodedFn>("lumenic_cvr_free_decoded");
         _registerFont = Bind<RegisterFontFn>("lumenic_cvr_register_font");
         _setDefaultFontFamily = Bind<SetDefaultFontFamilyFn>("lumenic_cvr_set_default_font_family");
-        _pushStateJson = Bind<PushStateJsonFn>("lumenic_cvr_push_state_json");
         _pushDomainJson = Bind<PushDomainJsonFn>("lumenic_cvr_push_domain_json");
         _pushExtensionsJson = Bind<PushStateJsonFn>("lumenic_cvr_push_extensions_json");
         _pushTelemetry = Bind<PushTelemetryFn>("lumenic_cvr_push_telemetry");
-        _step = Bind<StepFn>("lumenic_cvr_step");
         _stepAndRead = Bind<StepAndReadFn>("lumenic_cvr_step_and_read");
         _readPixels = Bind<ReadPixelsFn>("lumenic_cvr_read_pixels");
         _pollActionsJson = Bind<PollActionsJsonFn>("lumenic_cvr_poll_actions_json");
@@ -469,10 +462,8 @@ internal sealed class NativeBridge : IDisposable
             && _freeDecoded != null
             && _registerFont != null
             && _setDefaultFontFamily != null
-            && _pushStateJson != null
             && _pushDomainJson != null
             && _pushTelemetry != null
-            && _step != null
             && _stepAndRead != null
             && _readPixels != null
             && _pollActionsJson != null;
@@ -905,21 +896,6 @@ internal sealed class NativeBridge : IDisposable
         }
     }
 
-    public bool PushStateJson(string json)
-    {
-        if (!IsHealthy || string.IsNullOrEmpty(json)) return false;
-        int maxBytes = Encoding.UTF8.GetMaxByteCount(json.Length);
-        byte[] buf = EnsureScratchCapacity(maxBytes);
-        int byteCount = Encoding.UTF8.GetBytes(json, 0, json.Length, buf, 0);
-        unsafe
-        {
-            fixed (byte* ptr = buf)
-            {
-                return _pushStateJson(_handle, (IntPtr)ptr, (UIntPtr)byteCount);
-            }
-        }
-    }
-
     public bool PushDomainJson(uint domainId, string json)
     {
         if (!IsHealthy || _pushDomainJson == null || string.IsNullOrEmpty(json)) return false;
@@ -954,12 +930,6 @@ internal sealed class NativeBridge : IDisposable
                 return _pushTelemetry(_handle, fps, gamePing, voicePing, cPtr, (UIntPtr)cLen, dPtr, (UIntPtr)dLen);
             }
         }
-    }
-
-    public uint Step(uint surfaceId, float dtSecs, bool forceRedraw)
-    {
-        if (!IsHealthy) return StepFlagErrorOrPanic;
-        return _step(_handle, surfaceId, dtSecs, forceRedraw);
     }
 
     public uint StepAndRead(uint surfaceId, float dtSecs, bool forceRedraw, IntPtr dstPtr, int dstLen)
@@ -1031,11 +1001,9 @@ internal sealed class NativeBridge : IDisposable
             _freeDecoded = null;
             _registerFont = null;
             _setDefaultFontFamily = null;
-            _pushStateJson = null;
             _pushDomainJson = null;
             _pushExtensionsJson = null;
             _pushTelemetry = null;
-            _step = null;
             _stepAndRead = null;
             _readPixels = null;
             _pollActionsJson = null;

@@ -4,13 +4,13 @@ mod user_detail;
 pub use group_detail::render_group_detail_view;
 pub use user_detail::render_user_detail_view;
 
-use lumenic::{Color, ImageFit, TextAlign, UiContext};
+use lumenic::{Color, TextAlign, UiContext};
 
 use crate::content_browser::render_instance_detail_view;
 use crate::icons;
 use crate::state::{AppState, FriendEntryItem, RecentUserEntryItem, UiAction};
 use crate::theme::{
-    push_click, tint_alpha, AMBER, border_subtle, card_bg, card_inner_bg, EMERALD, RED,
+    push_click, tint_alpha, border_subtle, card_bg, card_inner_bg, EMERALD, RED,
     SHADOW_CARD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 
@@ -96,6 +96,12 @@ pub fn render_friends_page(
                         hidden: false,
                     });
                 }
+                crate::widgets::search_clear_btn(
+                    ui,
+                    "mm_fr_search_clear",
+                    &mut state.main_menu.friends_search_input,
+                    actions,
+                );
             })
             .align_center()
             .gap(6.0)
@@ -195,38 +201,88 @@ pub fn render_friends_page(
                     .cloned()
                     .collect();
 
+                if !q.is_empty() && !state.host.social.recent_users.is_empty() {
+                    ui.row(|ui| {
+                        ui.txt(&format!(
+                            "Showing {} of {} recently seen",
+                            filtered_recent.len(),
+                            state.host.social.recent_users.len()
+                        ))
+                        .sz(crate::theme::fs(10.5))
+                        .fg(TEXT_MUTED)
+                        .grow(1.0);
+                        if ui
+                            .btn_with("mm_fr_recent_reset", |ui| {
+                                ui.txt("Reset").sz(crate::theme::fs(10.0)).semibold().fg(accent);
+                            })
+                            .px(8.0)
+                            .py(3.0)
+                            .bg(tint_alpha(accent, 26))
+                            .hover_bg(tint_alpha(accent, 52))
+                            .bd(1.0, tint_alpha(accent, 130))
+                            .bevel_rounded(5.0, 1.0)
+                            .clicked()
+                        {
+                            push_click(actions);
+                            state.main_menu.friends_search_input.set_text("");
+                        }
+                    })
+                    .align_center()
+                    .px(4.0);
+                }
+
                 if filtered_recent.is_empty() {
-                    ui.col(|ui| {
-                        icons::icon(ui, icons::PLAYERS, 30.0).fg(TEXT_DIM);
-                        ui.txt(if state.host.social.recent_users.is_empty() {
+                    let has_q = !q.is_empty();
+                    if crate::widgets::empty_state(
+                        ui,
+                        icons::PLAYERS,
+                        if state.host.social.recent_users.is_empty() {
                             "No recently seen users yet"
                         } else {
                             "No recently seen users match your search"
-                        })
-                        .sz(crate::theme::fs(13.0))
-                        .semibold()
-                        .fg(TEXT_MUTED);
-                    })
-                    .center()
-                    .grow(1.0)
-                    .gap(6.0);
+                        },
+                        if has_q {
+                            "Clear the search query to see everyone you met recently."
+                        } else {
+                            "Players you meet in instances will appear here."
+                        },
+                        if has_q {
+                            Some(("mm_fr_recent_empty_clr", "Clear Search"))
+                        } else {
+                            None
+                        },
+                        accent,
+                        actions,
+                    ) {
+                        state.main_menu.friends_search_input.set_text("");
+                    }
                 } else {
-                    ui.scroll("mm_fr_recent_grid", |ui| {
-                        for chunk in filtered_recent.chunks(2) {
-                            ui.row(|ui| {
-                                for u in chunk {
-                                    render_recent_user_card(ui, state, u, accent, actions);
-                                }
-                                for _ in chunk.len()..2 {
-                                    ui.col(|_| {}).grow(1.0);
-                                }
-                            })
-                            .gap(8.0);
-                        }
-                    })
-                    .grow(1.0)
-                    .gap(8.0)
-                    .no_scrollbar();
+                    let recent_rect = ui
+                        .scroll("mm_fr_recent_grid", |ui| {
+                            for chunk in filtered_recent.chunks(2) {
+                                ui.row(|ui| {
+                                    for u in chunk {
+                                        render_recent_user_card(ui, state, u, accent, actions);
+                                    }
+                                    for _ in chunk.len()..2 {
+                                        ui.col(|_| {}).grow(1.0);
+                                    }
+                                })
+                                .gap(8.0);
+                            }
+                        })
+                        .grow(1.0)
+                        .gap(8.0)
+                        .no_scrollbar()
+                        .prev_rect();
+                    crate::widgets::scroll_to_top_overlay(
+                        ui,
+                        "mm_fr_recent_grid",
+                        "mm_fr_recent_top",
+                        recent_rect,
+                        accent,
+                        actions,
+                    );
                 }
             } else {
                 let filtered: Vec<FriendEntryItem> = state
@@ -249,38 +305,97 @@ pub fn render_friends_page(
                     .cloned()
                     .collect();
 
+                if !q.is_empty() && !state.host.social.friends.is_empty() {
+                    ui.row(|ui| {
+                        ui.txt(&format!(
+                            "Showing {} of {} friends",
+                            filtered.len(),
+                            state.host.social.friends.len()
+                        ))
+                        .sz(crate::theme::fs(10.5))
+                        .fg(TEXT_MUTED)
+                        .grow(1.0);
+                        if ui
+                            .btn_with("mm_fr_filter_reset", |ui| {
+                                ui.txt("Reset").sz(crate::theme::fs(10.0)).semibold().fg(accent);
+                            })
+                            .px(8.0)
+                            .py(3.0)
+                            .bg(tint_alpha(accent, 26))
+                            .hover_bg(tint_alpha(accent, 52))
+                            .bd(1.0, tint_alpha(accent, 130))
+                            .bevel_rounded(5.0, 1.0)
+                            .clicked()
+                        {
+                            push_click(actions);
+                            state.main_menu.friends_search_input.set_text("");
+                        }
+                    })
+                    .align_center()
+                    .px(4.0);
+                }
+
                 if filtered.is_empty() {
-                    ui.col(|ui| {
-                        icons::icon(ui, icons::PLAYERS, 30.0).fg(TEXT_DIM);
-                        ui.txt(if filter_mode == 0 {
+                    let has_q = !q.is_empty();
+                    let btn = if has_q {
+                        Some(("mm_fr_empty_clr", "Clear Search"))
+                    } else if filter_mode == 0 {
+                        Some(("mm_fr_empty_all", "Show All Friends"))
+                    } else {
+                        None
+                    };
+                    if crate::widgets::empty_state(
+                        ui,
+                        icons::PLAYERS,
+                        if filter_mode == 0 && !has_q {
                             "No friends online"
                         } else {
                             "No friends match your filter"
-                        })
-                        .sz(crate::theme::fs(13.0))
-                        .semibold()
-                        .fg(TEXT_MUTED);
-                    })
-                    .center()
-                    .grow(1.0)
-                    .gap(6.0);
-                } else {
-                    ui.scroll("mm_fr_grid", |ui| {
-                        for chunk in filtered.chunks(3) {
-                            ui.row(|ui| {
-                                for fr in chunk {
-                                    render_friend_card(ui, state, fr, accent, actions);
-                                }
-                                for _ in chunk.len()..3 {
-                                    ui.col(|_| {}).grow(1.0);
-                                }
-                            })
-                            .gap(8.0);
+                        },
+                        if has_q {
+                            "Try another name or reset the search box."
+                        } else if filter_mode == 0 {
+                            "Switch to All to browse offline friends."
+                        } else {
+                            "Your friends list is currently empty."
+                        },
+                        btn,
+                        accent,
+                        actions,
+                    ) {
+                        if has_q {
+                            state.main_menu.friends_search_input.set_text("");
+                        } else {
+                            state.main_menu.friends_filter = 1;
                         }
-                    })
-                    .grow(1.0)
-                    .gap(8.0)
-                    .no_scrollbar();
+                    }
+                } else {
+                    let fr_rect = ui
+                        .scroll("mm_fr_grid", |ui| {
+                            for chunk in filtered.chunks(3) {
+                                ui.row(|ui| {
+                                    for fr in chunk {
+                                        render_friend_card(ui, state, fr, accent, actions);
+                                    }
+                                    for _ in chunk.len()..3 {
+                                        ui.col(|_| {}).grow(1.0);
+                                    }
+                                })
+                                .gap(8.0);
+                            }
+                        })
+                        .grow(1.0)
+                        .gap(8.0)
+                        .no_scrollbar()
+                        .prev_rect();
+                    crate::widgets::scroll_to_top_overlay(
+                        ui,
+                        "mm_fr_grid",
+                        "mm_fr_top",
+                        fr_rect,
+                        accent,
+                        actions,
+                    );
                 }
             }
         })
@@ -297,16 +412,7 @@ pub fn render_friends_page(
 }
 
 fn privacy_badge_color(privacy: &str, accent: Color) -> Color {
-    let lower = privacy.to_ascii_lowercase();
-    if lower.contains("public") {
-        EMERALD
-    } else if lower.contains("invite") {
-        AMBER
-    } else if lower.contains("group") {
-        Color::rgb(56, 189, 248)
-    } else {
-        accent
-    }
+    crate::widgets::privacy_badge_color(privacy, accent)
 }
 
 fn render_recent_user_card(
@@ -329,37 +435,15 @@ fn render_recent_user_card(
         .btn_with(&format!("mm_recent_u_{}", u.id), |ui| {
             ui.row(|ui| {
                 // Avatar PFP
-                if let Some(tex) = state.main_textures.get(&u.image_key) {
-                    ui.img(tex)
-                        .w(46.0)
-                        .h(46.0)
-                        .fit(ImageFit::Cover)
-                        .hexagon_pointy()
-                        .r(3.5)
-                        .bd(1.5, tint_alpha(accent, 195));
-                } else {
-                    let initial = u
-                        .name
-                        .chars()
-                        .next()
-                        .unwrap_or('?')
-                        .to_ascii_uppercase()
-                        .to_string();
-                    ui.col(|ui| {
-                        ui.txt(&initial)
-                            .sz(crate::theme::fs(16.0))
-                            .bold()
-                            .align(TextAlign::Center)
-                            .fg(accent);
-                    })
-                    .center()
-                    .w(46.0)
-                    .h(46.0)
-                    .bg(tint_alpha(accent, 30))
-                    .bd(1.5, tint_alpha(accent, 165))
-                    .hexagon_pointy()
-                    .r(3.5);
-                }
+                crate::widgets::hex_avatar(
+                    ui,
+                    state.main_textures.get(&u.image_key),
+                    &u.name,
+                    '?',
+                    46.0,
+                    accent,
+                    1.5,
+                );
 
                 // Details column: Name + Rank + Timestamp, World + Privacy badge
                 ui.col(|ui| {
@@ -455,35 +539,15 @@ fn render_friend_card(
         if ui
             .btn_with(&format!("mm_frc_{}", fr.id), |ui| {
                 ui.row(|ui| {
-                    if let Some(tex) = state.main_textures.get(&fr.image_key) {
-                        ui.img(tex)
-                            .w(42.0)
-                            .h(42.0)
-                            .fit(ImageFit::Cover)
-                            .hexagon_pointy().r(3.5)
-                            .bd(1.5, status_col);
-                    } else {
-                        let initial = fr
-                            .name
-                            .chars()
-                            .next()
-                            .unwrap_or('?')
-                            .to_ascii_uppercase()
-                            .to_string();
-                        ui.col(|ui| {
-                            ui.txt(&initial)
-                                .sz(crate::theme::fs(15.0))
-                                .bold()
-                                .align(TextAlign::Center)
-                                .fg(status_col);
-                        })
-                        .center()
-                        .w(42.0)
-                        .h(42.0)
-                        .bg(tint_alpha(status_col, 32))
-                        .bd(1.5, status_col)
-                        .hexagon_pointy().r(3.5);
-                    }
+                    crate::widgets::hex_avatar(
+                        ui,
+                        state.main_textures.get(&fr.image_key),
+                        &fr.name,
+                        '?',
+                        42.0,
+                        status_col,
+                        1.5,
+                    );
 
                     ui.col(|ui| {
                         ui.row(|ui| {
@@ -662,237 +726,6 @@ fn render_friend_card(
     .bg(card_inner_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(8.0, 1.3);
-}
-
-/// Renders the Phase 3C Current Instance page (Instance summary + live player roster).
-pub fn render_current_instance_page(
-    ui: &mut UiContext,
-    state: &mut AppState,
-    accent: Color,
-    actions: &mut Vec<UiAction>,
-) {
-    if let Some(gd) = state.host.social.group_detail.take() {
-        render_group_detail_view(ui, state, &gd, accent, actions);
-        state.host.social.group_detail = Some(gd);
-        return;
-    }
-    if let Some(detail) = state.host.social.user_detail.take() {
-        render_user_detail_view(ui, state, &detail, accent, actions);
-        state.host.social.user_detail = Some(detail);
-        return;
-    }
-
-    let world = if state.host.world_name.is_empty() {
-        String::from("Local World")
-    } else {
-        state.host.world_name.clone()
-    };
-    let inst = if state.host.instance_name.is_empty() {
-        String::from("Local Instance")
-    } else {
-        state.host.instance_name.clone()
-    };
-    let privacy = if state.host.instance_privacy.is_empty() {
-        String::from("Unknown")
-    } else {
-        state.host.instance_privacy.clone()
-    };
-
-    ui.col(|ui| {
-        // Header bar
-        ui.row(|ui| {
-            if ui
-                .btn_with("mm_ci_back_home", |ui| {
-                    ui.row(|ui| {
-                        icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
-                        ui.txt(crate::main_menu::back_button_label(state, "Home"))
-                            .sz(crate::theme::fs(11.5))
-                            .semibold()
-                            .fg(TEXT_PRIMARY);
-                    })
-                    .center()
-                    .gap(4.0);
-                })
-                .px(10.0)
-                .py(6.0)
-                .bg(tile_idle_bg())
-                .hover_bg(tile_idle_hover())
-                .bd(1.0, border_subtle())
-                .bevel_rounded(6.0, 1.3)
-                .clicked()
-            {
-                push_click(actions);
-                crate::main_menu::nav_go_back(state, "home", actions);
-            }
-
-            icons::icon(ui, icons::INSTANCE, 17.0).fg(accent);
-            ui.col(|ui| {
-                ui.txt(&inst).sz(crate::theme::fs(14.5)).bold().fg(TEXT_PRIMARY).ellipsis();
-                ui.txt(&format!("{world}  |  {privacy}"))
-                    .sz(crate::theme::fs(11.0))
-                    .fg(TEXT_MUTED)
-                    .ellipsis();
-            })
-            .gap(1.0)
-            .grow(1.0);
-
-            let cnt = format!("{} Players", state.host.social.instance_players.len().max(1));
-            ui.txt(&cnt)
-                .sz(crate::theme::fs(11.0))
-                .bold()
-                .fg(EMERALD)
-                .bg(tint_alpha(EMERALD, 30))
-                .px(9.0)
-                .py(4.0)
-                .bevel_rounded(5.0, 1.3);
-
-            if ui
-                .btn_with("mm_ci_drop_portal", |ui| {
-                    ui.txt("Drop Portal")
-                        .sz(crate::theme::fs(11.0))
-                        .semibold()
-                        .fg(TEXT_PRIMARY);
-                })
-                .px(11.0)
-                .py(5.5)
-                .bg(tint_alpha(accent, 42))
-                .hover_bg(tint_alpha(accent, 75))
-                .bd(1.0, tint_alpha(accent, 175))
-                .bevel_rounded(6.0, 1.3)
-                .clicked()
-            {
-                push_click(actions);
-                actions.push(UiAction::ContentDropCurrentInstancePortal);
-            }
-        })
-        .align_center()
-        .px(12.0)
-        .py(8.0)
-        .gap(9.0)
-        .bg(card_bg())
-        .bd(1.0, border_subtle())
-        .bevel_rounded(10.0, 2.0)
-        .shadow(14.0, SHADOW_CARD);
-
-        // Player Roster Grid (3 columns)
-        ui.col(|ui| {
-            let players = state.host.social.instance_players.clone();
-            if players.is_empty() {
-                ui.col(|ui| {
-                    ui.txt("No players in instance").sz(crate::theme::fs(13.0)).fg(TEXT_MUTED);
-                })
-                .center()
-                .grow(1.0);
-            } else {
-                ui.scroll("mm_ci_players_scroll", |ui| {
-                    for chunk in players.chunks(3) {
-                        ui.row(|ui| {
-                            for p in chunk {
-                                let bd_col = if p.is_local {
-                                    tint_alpha(accent, 180)
-                                } else if p.is_friend {
-                                    tint_alpha(EMERALD, 160)
-                                } else {
-                                    border_subtle()
-                                };
-                                if ui
-                                    .btn_with(&format!("mm_cip_{}", p.id), |ui| {
-                                        ui.row(|ui| {
-                                            if let Some(tex) = state.main_textures.get(&p.image_key) {
-                                                ui.img(tex)
-                                                    .w(44.0)
-                                                    .h(44.0)
-                                                    .fit(ImageFit::Cover)
-                                                    .hexagon_pointy().r(3.5)
-                                                    .bd(1.5, bd_col);
-                                            } else {
-                                                let init = p
-                                                    .name
-                                                    .chars()
-                                                    .next()
-                                                    .unwrap_or('P')
-                                                    .to_ascii_uppercase()
-                                                    .to_string();
-                                                ui.col(|ui| {
-                                                    ui.txt(&init)
-                                                        .sz(crate::theme::fs(16.0))
-                                                        .bold()
-                                                        .align(TextAlign::Center)
-                                                        .fg(accent);
-                                                })
-                                                .center()
-                                                .w(44.0)
-                                                .h(44.0)
-                                                .bg(tint_alpha(accent, 30))
-                                                .bd(1.5, bd_col)
-                                                .hexagon_pointy().r(3.5);
-                                            }
-
-                                            ui.col(|ui| {
-                                                ui.txt(&p.name)
-                                                    .sz(crate::theme::fs(12.5))
-                                                    .semibold()
-                                                    .fg(TEXT_PRIMARY)
-                                                    .ellipsis();
-                                                let special_rank = crate::theme::is_special_rank(&p.rank);
-                                                let sub = if p.is_friend {
-                                                    if !special_rank {
-                                                        String::from("Friend")
-                                                    } else {
-                                                        format!("Friend  |  {}", p.rank)
-                                                    }
-                                                } else if !special_rank {
-                                                    String::from("Player")
-                                                } else {
-                                                    p.rank.clone()
-                                                };
-                                                ui.txt(&sub).sz(crate::theme::fs(10.5)).fg(TEXT_MUTED).ellipsis();
-                                            })
-                                            .gap(2.0)
-                                            .grow(1.0);
-                                        })
-                                        .align_center()
-                                        .gap(10.0)
-                                        .grow(1.0);
-                                    })
-                                    .grow(1.0)
-                                    .p(10.0)
-                                    .bg(card_inner_bg())
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(1.0, bd_col)
-                                    .bevel_rounded(8.0, 1.3)
-                                    .clicked()
-                                {
-                                    push_click(actions);
-                                    crate::main_menu::push_nav_history(state);
-                                    state.main_menu.user_detail_tab = 0;
-                                    actions.push(UiAction::SocialLoadUserDetail {
-                                        user_id: p.id.clone(),
-                                    });
-                                }
-                            }
-                            for _ in chunk.len()..3 {
-                                ui.col(|_| {}).grow(1.0);
-                            }
-                        })
-                        .gap(8.0);
-                    }
-                })
-                .grow(1.0)
-                .gap(8.0)
-                .no_scrollbar();
-            }
-        })
-        .grow(1.0)
-        .p(10.0)
-        .gap(8.0)
-        .bg(card_bg())
-        .bd(1.0, border_subtle())
-        .bevel_rounded(10.5, 2.0)
-        .shadow(14.0, SHADOW_CARD);
-    })
-    .grow(1.0)
-    .gap(9.0);
 }
 
 /// Renders the Phase 3C Messages / Invites / Friend Requests page.

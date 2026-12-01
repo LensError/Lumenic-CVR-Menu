@@ -69,7 +69,6 @@ pub struct MainMenuState {
     pub group_selected_members: HashSet<String>,
     pub group_mass_confirm: bool,
     pub search_input: TextEditState,
-    pub last_search: String,
     pub mm_root_rect: Option<[f32; 4]>,
     pub uix_selected_category: String,
     pub uix_search_input: TextEditState,
@@ -142,7 +141,6 @@ impl Default for MainMenuState {
             group_selected_members: HashSet::new(),
             group_mass_confirm: false,
             search_input: TextEditState::new(),
-            last_search: String::new(),
             mm_root_rect: None,
             uix_selected_category: String::new(),
             uix_search_input: TextEditState::new(),
@@ -204,26 +202,21 @@ pub struct QuickMenuState {
     pub last_host_master: i32,
     pub last_host_voice: i32,
     pub last_host_video: i32,
+    pub saved_master_vol: i32,
+    pub saved_voice_vol: i32,
+    pub saved_video_vol: i32,
     /// Per-element UILib slider shadow values (element_id -> (current, last_synced_host)).
     pub uilib_sliders: HashMap<String, (f32, f32)>,
     /// Number input modal state.
     pub modal_number_edit: TextEditState,
     pub modal_number_revision: u64,
     pub modal_number_error: String,
-    /// Last synced 3D Studio Box target ("none" | "home_minime" | "player_details") and quad bounds.
-    pub last_studio_target: String,
-    pub last_studio_bounds: [f32; 7],
-    /// Logical [x, y, w, h] of the transparent 3D studio chamber so the menu-wide background shader
-    /// punches a clean transparent cutout behind MiniMe / Player 3D Avatar.
-    pub studio_cutout_rect: Option<[f32; 4]>,
     /// Logical [x, y, w, h] of the Quick Menu root container for framing the menu-wide glow shader.
     pub qm_root_rect: Option<[f32; 4]>,
     /// Whether the clickable FPS / System Info telemetry modal popout is open.
     pub show_info_modal: bool,
     /// Logical [x, y, w, h] of the bottom UILib tab strip hscroll for touch-drag panning.
     pub tab_strip_rect: Option<[f32; 4]>,
-    /// Accumulated horizontal drag distance on the tab strip (used in preview/WASM mode).
-    pub tab_strip_drag_dist: f32,
     pub avatar_preview_rect: Option<[f32; 4]>,
     pub avatar_preview_dragging: bool,
     pub last_avatar_preview_sync: Option<[f32; 4]>,
@@ -252,17 +245,16 @@ impl Default for QuickMenuState {
             last_host_master: 100,
             last_host_voice: 100,
             last_host_video: 100,
+            saved_master_vol: 100,
+            saved_voice_vol: 100,
+            saved_video_vol: 100,
             uilib_sliders: HashMap::new(),
             modal_number_edit: TextEditState::new(),
             modal_number_revision: 0,
             modal_number_error: String::new(),
-            last_studio_target: String::new(),
-            last_studio_bounds: [0.0; 7],
-            studio_cutout_rect: None,
             qm_root_rect: None,
             show_info_modal: false,
             tab_strip_rect: None,
-            tab_strip_drag_dist: 0.0,
             avatar_preview_rect: None,
             avatar_preview_dragging: false,
             last_avatar_preview_sync: None,
@@ -305,6 +297,79 @@ impl ExtTextInputSlot {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct ButtonGestureState {
+    pub left_down: bool,
+    pub prev_left_down: bool,
+    pub frame_dt: f32,
+    pub active_id: String,
+    pub elapsed_secs: f32,
+    pub triggered: bool,
+    pub suppress_click_id: String,
+    pub charging_this_frame: bool,
+    pub started_sound_emitted: bool,
+    pub pending_sound: Option<&'static str>,
+    pub button_feedback: HashMap<String, (String, f32)>,
+}
+
+impl ButtonGestureState {
+    pub fn begin_frame(&mut self, left_down: bool, dt_secs: f32) {
+        self.prev_left_down = self.left_down;
+        self.left_down = left_down;
+        self.frame_dt = dt_secs.clamp(0.0, 0.25);
+        self.charging_this_frame = false;
+
+        if !self.button_feedback.is_empty() && self.frame_dt > 0.0 {
+            self.button_feedback.retain(|_, (_, rem)| {
+                *rem -= self.frame_dt;
+                *rem > 0.0
+            });
+        }
+
+        if !left_down {
+            self.active_id.clear();
+            self.elapsed_secs = 0.0;
+            self.triggered = false;
+            self.started_sound_emitted = false;
+            // Keep suppress_click_id alive only for the single release frame (true -> false).
+            if !self.prev_left_down {
+                self.suppress_click_id.clear();
+            }
+        }
+    }
+
+    pub fn end_frame(&mut self) {
+        if self.left_down && !self.charging_this_frame && !self.triggered {
+            self.active_id.clear();
+            self.elapsed_secs = 0.0;
+            self.started_sound_emitted = false;
+        }
+    }
+
+    pub fn needs_redraw(&self) -> bool {
+        (self.left_down && self.charging_this_frame && !self.triggered)
+            || !self.button_feedback.is_empty()
+    }
+
+    pub fn set_feedback(&mut self, widget_id: &str, label: &str, duration_secs: f32) {
+        self.button_feedback.insert(
+            widget_id.to_owned(),
+            (label.to_owned(), duration_secs.clamp(0.4, 5.0)),
+        );
+    }
+
+    pub fn feedback_label(&self, widget_id: &str) -> Option<&str> {
+        self.button_feedback.get(widget_id).map(|(lbl, _)| lbl.as_str())
+    }
+
+    pub fn is_charging(&self, widget_id: &str) -> bool {
+        self.left_down
+            && !self.triggered
+            && self.active_id == widget_id
+            && self.elapsed_secs > 0.12
+    }
+}
+
 /// Complete pure-Rust UI state shared between Main Menu and Quick Menu renderers.
 #[derive(Default)]
 pub struct AppState {
@@ -313,10 +378,30 @@ pub struct AppState {
     pub extensions_rev: u64,
     pub main_menu: MainMenuState,
     pub quick: QuickMenuState,
+    pub main_gestures: ButtonGestureState,
+    pub quick_gestures: ButtonGestureState,
     pub main_textures: SurfaceTextureCache,
     pub quick_textures: SurfaceTextureCache,
     pub ext_sliders: HashMap<String, (f32, f32, f32)>,
     pub ext_text_inputs: HashMap<String, ExtTextInputSlot>,
     pub ext_scroll_counts: HashMap<String, usize>,
+}
+
+impl AppState {
+    pub fn gesture_state(&self, surface_id: u32) -> &ButtonGestureState {
+        if surface_id == 0 {
+            &self.main_gestures
+        } else {
+            &self.quick_gestures
+        }
+    }
+
+    pub fn gesture_state_mut(&mut self, surface_id: u32) -> &mut ButtonGestureState {
+        if surface_id == 0 {
+            &mut self.main_gestures
+        } else {
+            &mut self.quick_gestures
+        }
+    }
 }
 

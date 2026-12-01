@@ -74,7 +74,7 @@ IDisposable mirrorHandler = LumenicApi.RegisterQuickMenuMirrorHandler(
     isActive: () => MirrorIsOpen);
 ```
 
-The toggle callback returns `true` when it handled the request and `false` to fall back to the native portable mirror. The active callback updates the tile's Active/Off state. Dispose the handle to unregister the replacement.
+The toggle callback returns `true` when it handled the request and `false` to fall back to the native portable mirror. The active callback updates the Quick Menu tile's Active/Off state. Call `LumenicApi.NotifyQuickMenuMirrorStateChanged()` whenever the mirror opens or closes outside the Quick Menu tile (for example, from a settings panel or auto-close). Dispose the handle to unregister the replacement.
 
 ### Shared Quick Menu Hub (`RegisterQuickMenuHubEntry`) & Main Menu Tabs
 
@@ -455,6 +455,7 @@ LumenicApi.Sections.Inject("my.mod", LumenicSections.QmHomeActions, ExtSlotPosit
 - **Interactive** (all support `bool disabled = false`):
   - `Button(string id, string label, Action onClick, string icon = null, string variant = null, bool active = false, bool disabled = false, float? size = null, string fg = null, string tooltip = null, ExtStyle style = null)`
     - `variant`: `null`/`"default"` | `"accent"` | `"danger"` | `"emerald"` | `"ghost"`
+    - Gesture overload: `Button(id, label, onClick, new ExtButtonGestures { OnDoubleClick = ..., OnLongPress = ..., LongPressSeconds = 0.55f, LongPressColor = "danger" }, ...)` (also available on `IconButton` and `CustomButton`). Long press renders a sweeping bottom fill bar while held and suppresses the release click once triggered.
   - `IconButton(string id, string icon, Action onClick, string variant = null, bool active = false, bool disabled = false, float? iconSize = null, string fg = null, string tooltip = null, ExtStyle style = null)`
   - `CustomButton(string id, Action<UiBuilder> content, Action onClick, string variant = null, bool active = false, bool disabled = false, string tooltip = null, ExtStyle style = null)`
   - `Toggle(string id, string label, bool value, Action<bool> onChange, string icon = null, bool disabled = false, float? size = null, string tooltip = null, ExtStyle style = null)`

@@ -4,10 +4,6 @@ use serde::Serialize;
 #[derive(Clone, Debug, Serialize)]
 #[serde(tag = "type")]
 pub enum UiAction {
-    SwitchToVanilla { target: String },
-    TogglePerfLogging,
-    ToggleLinearTexture,
-    DummyPing { source: String, count: u32 },
     PlayUiSound { sound: String },
     ToggleMute,
     ToggleFlight,
@@ -21,7 +17,6 @@ pub enum UiAction {
     GoHome,
     OpenTextChat,
     OpenMainMenuPage { page: String },
-    OpenVanillaPage { page: String },
     OpenLocalPlayerQmPage,
     OpenPlayerInMainMenu,
     RemoveMyProps,
@@ -35,6 +30,7 @@ pub enum UiAction {
     MediaPlayPause,
     MediaNext,
     QuitApplication,
+    DisconnectInstance,
     SetAudioVolume { key: String, value: i32 },
     NotificationButtonClick { button_id: String },
     NotificationDismiss { message_id: String },
@@ -269,6 +265,10 @@ pub enum UiAction {
         group_id: String,
         target_id: String,
     },
+    SocialJoinGroup {
+        group_id: String,
+        request_only: bool,
+    },
     SocialLeaveGroup {
         group_id: String,
     },
@@ -477,16 +477,6 @@ pub enum UiAction {
         h: f32,
     },
 
-    SyncStudioStage {
-        target: String,
-        local_x: f32,
-        local_y: f32,
-        height_units: f32,
-        min_x: f32,
-        max_x: f32,
-        min_y: f32,
-        max_y: f32,
-    },
     FetchLegalDoc {
         doc_id: String,
         force: bool,

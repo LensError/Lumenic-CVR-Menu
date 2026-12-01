@@ -70,22 +70,6 @@ namespace VideoPlayerRemote
         public CVRVideoPlayer EffectiveTarget =>
             FollowSelectedPlayer ? VideoPlayerTracker.SelectedPlayer : PinnedPlayer;
 
-        public string DisplayLabel
-        {
-            get
-            {
-                var target = EffectiveTarget;
-                string source = FollowSelectedPlayer
-                    ? "Auto"
-                    : (VideoPlayerTracker.IsValid(target) ? VideoPlayerTracker.GetShortName(target) : "Unbound");
-                string tags = "";
-                if (PinToLocalSpace) tags += " [Local]";
-                if (FollowPlayspace) tags += " [Playspace]";
-                if (GrabLocked) tags += " [Locked]";
-                return $"Screen #{Id} ({WidthScale:F1}m, {source}){tags}";
-            }
-        }
-
         public void SetScale(float widthMeters)
         {
             WidthScale = Mathf.Clamp(widthMeters, 0.3f, 4.0f);

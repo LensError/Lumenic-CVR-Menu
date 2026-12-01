@@ -131,7 +131,8 @@ internal sealed class HostStateBuilder
         public bool fbt_enabled;
         public bool camera_open;
         public bool mirror_open;
-        public bool minime_enabled;
+        public bool quick_mirror_open;
+        public bool prop_delete_mode;
 
         public int audio_master;
         public int audio_voice;
@@ -146,7 +147,6 @@ internal sealed class HostStateBuilder
         public byte accent2_r;
         public byte accent2_g;
         public byte accent2_b;
-        public bool has_player_accent;
         public bool colorize_menu;
         public bool use_primary_as_emission;
 
@@ -199,17 +199,12 @@ internal sealed class HostStateBuilder
         public uint mm_height;
         public uint qm_width;
         public uint qm_height;
-        public float mm_step_ms;
-        public float mm_readback_ms;
-        public float mm_upload_ms;
-        public float mm_blit_ms;
         public float qm_step_ms;
         public float qm_readback_ms;
         public float qm_upload_ms;
         public float qm_blit_ms;
         public int max_refresh_hz;
         public float font_scale;
-        public bool linear_texture;
         public bool perf_logging;
     }
 
@@ -538,7 +533,7 @@ internal sealed class HostStateBuilder
         }
         catch (Exception ex)
         {
-            DiagLog.WarnOnce("HostState.WorldName", ex);
+            DiagLog.WarnOnce("HostState.InstanceInfo", ex);
         }
 
         var dto = new CoreStateDto
@@ -559,8 +554,12 @@ internal sealed class HostStateBuilder
             fbt_available = fbtAvail,
             fbt_enabled = fbtEnabled,
             camera_open = PortableCameraController.Instance != null && PortableCameraController.Instance.IsOpen,
-            mirror_open = LumenicApi.IsQuickMenuMirrorActive() || IsPortableMirrorOpen(),
-            minime_enabled = AvatarStageManager.IsMiniMeEnabledInQuickMenu(),
+            mirror_open = IsPortableMirrorOpen(),
+            quick_mirror_open = LumenicApi.HasQuickMenuMirrorHandler()
+                ? LumenicApi.IsQuickMenuMirrorActive()
+                : IsPortableMirrorOpen(),
+            // CVR's PlayerSetup.EnterPropDeleteMode sets propGuidForSpawn = "DETELE" (upstream spelling).
+            prop_delete_mode = string.Equals(PlayerSetup.Instance?.propGuidForSpawn, "DETELE", StringComparison.Ordinal),
 
             audio_master = audioMaster,
             audio_voice = audioVoice,
@@ -575,7 +574,6 @@ internal sealed class HostStateBuilder
             accent2_r = p2.r,
             accent2_g = p2.g,
             accent2_b = p2.b,
-            has_player_accent = hasAccent,
             colorize_menu = colorizeMenu,
             use_primary_as_emission = usePrimaryAsEmission,
 
@@ -628,17 +626,12 @@ internal sealed class HostStateBuilder
             mm_height = mmH,
             qm_width = qmW,
             qm_height = qmH,
-            mm_step_ms = Settings.PerfLogging ? (float)Math.Round(mainSurface.LastStepMs, 2) : 0f,
-            mm_readback_ms = Settings.PerfLogging ? (float)Math.Round(mainSurface.LastReadbackMs, 2) : 0f,
-            mm_upload_ms = Settings.PerfLogging ? (float)Math.Round(mainSurface.LastUploadMs, 2) : 0f,
-            mm_blit_ms = Settings.PerfLogging ? (float)Math.Round(mainSurface.LastBlitMs, 2) : 0f,
             qm_step_ms = Settings.PerfLogging ? (float)Math.Round(quickSurface.LastStepMs, 2) : 0f,
             qm_readback_ms = Settings.PerfLogging ? (float)Math.Round(quickSurface.LastReadbackMs, 2) : 0f,
             qm_upload_ms = Settings.PerfLogging ? (float)Math.Round(quickSurface.LastUploadMs, 2) : 0f,
             qm_blit_ms = Settings.PerfLogging ? (float)Math.Round(quickSurface.LastBlitMs, 2) : 0f,
             max_refresh_hz = Settings.MaxRefreshHz,
             font_scale = Settings.FontScale,
-            linear_texture = Settings.LinearTextureMode,
             perf_logging = Settings.PerfLogging
         };
 

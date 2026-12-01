@@ -29,7 +29,8 @@ pub struct HostStateSnapshot {
     pub fbt_enabled: bool,
     pub camera_open: bool,
     pub mirror_open: bool,
-    pub minime_enabled: bool,
+    pub quick_mirror_open: bool,
+    pub prop_delete_mode: bool,
 
     // Quick audio volumes (0..=100)
     pub audio_master: i32,
@@ -47,7 +48,6 @@ pub struct HostStateSnapshot {
     pub accent2_r: u8,
     pub accent2_g: u8,
     pub accent2_b: u8,
-    pub has_player_accent: bool,
     pub colorize_menu: bool,
     pub use_primary_as_emission: bool,
     pub player_color_presets: Vec<PlayerColorPresetItem>,
@@ -137,17 +137,12 @@ pub struct HostStateSnapshot {
     pub qm_height: u32,
     #[serde(default)]
     pub mm_open_seq: u32,
-    pub mm_step_ms: f32,
-    pub mm_readback_ms: f32,
-    pub mm_upload_ms: f32,
-    pub mm_blit_ms: f32,
     pub qm_step_ms: f32,
     pub qm_readback_ms: f32,
     pub qm_upload_ms: f32,
     pub qm_blit_ms: f32,
     pub max_refresh_hz: u32,
     pub font_scale: f32,
-    pub linear_texture: bool,
     pub perf_logging: bool,
 }
 
@@ -198,7 +193,8 @@ pub struct CoreStatePatch {
     pub fbt_enabled: bool,
     pub camera_open: bool,
     pub mirror_open: bool,
-    pub minime_enabled: bool,
+    pub quick_mirror_open: bool,
+    pub prop_delete_mode: bool,
 
     pub audio_master: i32,
     pub audio_voice: i32,
@@ -213,7 +209,6 @@ pub struct CoreStatePatch {
     pub accent2_r: u8,
     pub accent2_g: u8,
     pub accent2_b: u8,
-    pub has_player_accent: bool,
     pub colorize_menu: bool,
     pub use_primary_as_emission: bool,
 
@@ -274,17 +269,12 @@ pub struct CoreStatePatch {
     pub mm_height: u32,
     pub qm_width: u32,
     pub qm_height: u32,
-    pub mm_step_ms: f32,
-    pub mm_readback_ms: f32,
-    pub mm_upload_ms: f32,
-    pub mm_blit_ms: f32,
     pub qm_step_ms: f32,
     pub qm_readback_ms: f32,
     pub qm_upload_ms: f32,
     pub qm_blit_ms: f32,
     pub max_refresh_hz: u32,
     pub font_scale: f32,
-    pub linear_texture: bool,
     pub perf_logging: bool,
 }
 
@@ -307,7 +297,8 @@ impl HostStateSnapshot {
         self.fbt_enabled = patch.fbt_enabled;
         self.camera_open = patch.camera_open;
         self.mirror_open = patch.mirror_open;
-        self.minime_enabled = patch.minime_enabled;
+        self.quick_mirror_open = patch.quick_mirror_open;
+        self.prop_delete_mode = patch.prop_delete_mode;
 
         self.audio_master = patch.audio_master;
         self.audio_voice = patch.audio_voice;
@@ -322,7 +313,6 @@ impl HostStateSnapshot {
         self.accent2_r = patch.accent2_r;
         self.accent2_g = patch.accent2_g;
         self.accent2_b = patch.accent2_b;
-        self.has_player_accent = patch.has_player_accent;
         self.colorize_menu = patch.colorize_menu;
         self.use_primary_as_emission = patch.use_primary_as_emission;
 
@@ -376,17 +366,12 @@ impl HostStateSnapshot {
         self.mm_height = patch.mm_height;
         self.qm_width = patch.qm_width;
         self.qm_height = patch.qm_height;
-        self.mm_step_ms = patch.mm_step_ms;
-        self.mm_readback_ms = patch.mm_readback_ms;
-        self.mm_upload_ms = patch.mm_upload_ms;
-        self.mm_blit_ms = patch.mm_blit_ms;
         self.qm_step_ms = patch.qm_step_ms;
         self.qm_readback_ms = patch.qm_readback_ms;
         self.qm_upload_ms = patch.qm_upload_ms;
         self.qm_blit_ms = patch.qm_blit_ms;
         self.max_refresh_hz = patch.max_refresh_hz;
         self.font_scale = patch.font_scale;
-        self.linear_texture = patch.linear_texture;
         self.perf_logging = patch.perf_logging;
     }
 }
@@ -455,7 +440,8 @@ impl Default for HostStateSnapshot {
             fbt_enabled: false,
             camera_open: false,
             mirror_open: false,
-            minime_enabled: true,
+            quick_mirror_open: false,
+            prop_delete_mode: false,
             audio_master: 100,
             audio_voice: 100,
             audio_video_player: 100,
@@ -468,7 +454,6 @@ impl Default for HostStateSnapshot {
             accent2_r: 228,
             accent2_g: 54,
             accent2_b: 0,
-            has_player_accent: false,
             colorize_menu: false,
             use_primary_as_emission: false,
             player_color_presets: Vec::new(),
@@ -533,17 +518,12 @@ impl Default for HostStateSnapshot {
             mm_height: 1440,
             qm_width: 2048,
             qm_height: 2048,
-            mm_step_ms: 0.0,
-            mm_readback_ms: 0.0,
-            mm_upload_ms: 0.0,
-            mm_blit_ms: 0.0,
             qm_step_ms: 0.0,
             qm_readback_ms: 0.0,
             qm_upload_ms: 0.0,
             qm_blit_ms: 0.0,
             max_refresh_hz: 60,
             font_scale: 1.0,
-            linear_texture: false,
             perf_logging: false,
         }
     }

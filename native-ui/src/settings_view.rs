@@ -832,7 +832,7 @@ pub fn render_settings_page(
                     render_legal_sub_tabs(ui, state, accent, actions);
                 }
 
-                ui.scroll("mm_set_body_scroll", |ui| {
+                let body_scroll_rect = ui.scroll("mm_set_body_scroll", |ui| {
                     if q.is_empty() && active_cat == "lumenic" {
                         if state.main_menu.lumenic_sub_tab == 2 {
                             render_about_lumenic_section(ui, state, accent, actions);
@@ -961,22 +961,41 @@ pub fn render_settings_page(
                         flush_bucket(ui, state, &cur_group, &mut bucket);
 
                         if total_hits == 0 {
-                            ui.col(|ui| {
-                                icons::icon(ui, icons::SEARCH, 26.0).fg(TEXT_DIM);
-                                ui.txt("No matching settings")
-                                    .sz(crate::theme::fs(12.5))
-                                    .semibold()
-                                    .fg(TEXT_MUTED);
-                            })
-                            .center()
-                            .py(36.0)
-                            .gap(6.0);
+                            if crate::widgets::empty_state(
+                                ui,
+                                icons::SEARCH,
+                                "No matching settings",
+                                if !q.is_empty() {
+                                    "Try a broader keyword or clear your search query."
+                                } else {
+                                    "No settings available in this category."
+                                },
+                                if !q.is_empty() {
+                                    Some(("mm_set_empty_clr", "Clear Search"))
+                                } else {
+                                    None
+                                },
+                                accent,
+                                actions,
+                            ) {
+                                state.main_menu.settings_search_input.set_text("");
+                            }
                         }
                     }
                 })
                 .grow(1.0)
                 .gap(9.0)
-                .no_scrollbar();
+                .no_scrollbar()
+                .prev_rect();
+
+                crate::widgets::scroll_to_top_overlay(
+                    ui,
+                    "mm_set_body_scroll",
+                    "mm_set_body_top",
+                    body_scroll_rect,
+                    accent,
+                    actions,
+                );
             })
             .grow(1.0)
             .h_frac(1.0)
@@ -1769,118 +1788,87 @@ fn render_lumenic_settings(
         if show_clear {
             hits += 3;
             ui.row(|ui| {
-                let clear_hist_armed =
-                    state.main_menu.safety_confirm_action == "clear_recent_history";
-                if ui
-                    .btn_with("mm_set_lm_clr_hist", |ui| {
-                        ui.txt(if clear_hist_armed {
-                            "Confirm Clear History?"
-                        } else {
-                            "Clear Recent History"
+                for (btn_id, idle_lbl, hold_lbl, done_lbl, col, action) in [
+                    (
+                        "mm_set_lm_clr_hist",
+                        "Clear Recent History",
+                        "Clearing History...",
+                        "Cleared!",
+                        crate::theme::AMBER,
+                        UiAction::ClearRecentHistory,
+                    ),
+                    (
+                        "mm_set_lm_clr_pins",
+                        "Clear Pinned Items",
+                        "Clearing Pins...",
+                        "Cleared!",
+                        crate::theme::RED,
+                        UiAction::ClearPinnedItems,
+                    ),
+                    (
+                        "mm_set_lm_rst_tiles",
+                        "Reset Tile Layouts",
+                        "Resetting Tiles...",
+                        "Reset!",
+                        accent,
+                        UiAction::ResetTileLayouts,
+                    ),
+                ] {
+                    let holding = state.main_gestures.is_charging(btn_id);
+                    let fb = state
+                        .main_gestures
+                        .feedback_label(btn_id)
+                        .map(|s| s.to_string());
+                    let lbl = if let Some(ref f) = fb {
+                        f.as_str()
+                    } else if holding {
+                        hold_lbl
+                    } else {
+                        idle_lbl
+                    };
+                    let btn_col = if fb.is_some() { EMERALD } else { col };
+                    let resp = ui
+                        .btn_with(btn_id, |ui| {
+                            ui.txt(lbl)
+                                .sz(crate::theme::fs(10.5))
+                                .semibold()
+                                .align(TextAlign::Center)
+                                .fg(if holding { TEXT_PRIMARY } else { btn_col })
+                                .grow(1.0);
                         })
-                        .sz(crate::theme::fs(10.5))
-                        .semibold()
-                        .align(TextAlign::Center)
-                        .fg(if clear_hist_armed {
-                            TEXT_PRIMARY
+                        .grow(1.0)
+                        .py(7.0)
+                        .bg(if fb.is_some() {
+                            tint_alpha(EMERALD, 36)
                         } else {
-                            crate::theme::AMBER
+                            tile_idle_bg()
                         })
-                        .grow(1.0);
-                    })
-                    .grow(1.0)
-                    .py(7.0)
-                    .bg(if clear_hist_armed {
-                        tint_alpha(crate::theme::AMBER, 75)
-                    } else {
-                        tile_idle_bg()
-                    })
-                    .hover_bg(tint_alpha(crate::theme::AMBER, 95))
-                    .bd(1.0, tint_alpha(crate::theme::AMBER, 165))
-                    .bevel_rounded(6.0, 1.3)
-                    .clicked()
-                {
-                    push_click(actions);
-                    if clear_hist_armed {
-                        state.main_menu.safety_confirm_action.clear();
-                        actions.push(UiAction::ClearRecentHistory);
-                    } else {
-                        state.main_menu.safety_confirm_action =
-                            String::from("clear_recent_history");
-                    }
-                }
-
-                let clear_pins_armed = state.main_menu.safety_confirm_action == "clear_pins";
-                if ui
-                    .btn_with("mm_set_lm_clr_pins", |ui| {
-                        ui.txt(if clear_pins_armed {
-                            "Confirm Clear Pins?"
-                        } else {
-                            "Clear Pinned Items"
-                        })
-                        .sz(crate::theme::fs(10.5))
-                        .semibold()
-                        .align(TextAlign::Center)
-                        .fg(if clear_pins_armed {
-                            TEXT_PRIMARY
-                        } else {
-                            crate::theme::RED
-                        })
-                        .grow(1.0);
-                    })
-                    .grow(1.0)
-                    .py(7.0)
-                    .bg(if clear_pins_armed {
-                        tint_alpha(crate::theme::RED, 75)
-                    } else {
-                        tile_idle_bg()
-                    })
-                    .hover_bg(tint_alpha(crate::theme::RED, 95))
-                    .bd(1.0, tint_alpha(crate::theme::RED, 165))
-                    .bevel_rounded(6.0, 1.3)
-                    .clicked()
-                {
-                    push_click(actions);
-                    if clear_pins_armed {
-                        state.main_menu.safety_confirm_action.clear();
-                        actions.push(UiAction::ClearPinnedItems);
-                    } else {
-                        state.main_menu.safety_confirm_action = String::from("clear_pins");
-                    }
-                }
-
-                let reset_tiles_armed = state.main_menu.safety_confirm_action == "reset_tiles";
-                if ui
-                    .btn_with("mm_set_lm_rst_tiles", |ui| {
-                        ui.txt(if reset_tiles_armed {
-                            "Confirm Reset Tiles?"
-                        } else {
-                            "Reset Tile Layouts"
-                        })
-                        .sz(crate::theme::fs(10.5))
-                        .semibold()
-                        .align(TextAlign::Center)
-                        .fg(TEXT_PRIMARY)
-                        .grow(1.0);
-                    })
-                    .grow(1.0)
-                    .py(7.0)
-                    .bg(if reset_tiles_armed {
-                        tint_alpha(accent, 65)
-                    } else {
-                        tile_idle_bg()
-                    })
-                    .hover_bg(tile_idle_hover())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(6.0, 1.3)
-                    .clicked()
-                {
-                    push_click(actions);
-                    if reset_tiles_armed {
-                        state.main_menu.safety_confirm_action.clear();
-                        actions.push(UiAction::ResetTileLayouts);
-                    } else {
-                        state.main_menu.safety_confirm_action = String::from("reset_tiles");
+                        .hover_bg(tint_alpha(btn_col, 75))
+                        .bd(1.0, tint_alpha(btn_col, 165))
+                        .bevel_rounded(6.0, 1.3);
+                    let hovered = resp.hovered();
+                    let clicked = resp.clicked();
+                    let rect = resp.prev_rect();
+                    let g = crate::widgets::eval_button_gestures(
+                        &mut state.main_gestures,
+                        btn_id,
+                        true,
+                        hovered,
+                        clicked,
+                        false,
+                        false,
+                        Some(0.60),
+                    );
+                    crate::widgets::render_long_press_fill(
+                        ui,
+                        rect,
+                        g.hold_progress,
+                        col,
+                    );
+                    if g.long_pressed {
+                        push_click(actions);
+                        state.main_gestures.set_feedback(btn_id, done_lbl, 1.6);
+                        actions.push(action);
                     }
                 }
             })
@@ -3564,59 +3552,60 @@ pub fn render_dropdown_modal(
                         .align_center()
                         .gap(8.0);
 
+                        let row_est = crate::theme::fs(11.5) + 25.0;
+                        let list_h = ((dropdown.options.len() as f32) * row_est).clamp(44.0, 340.0);
                         ui.scroll(&format!("{prefix}_dd_scroll"), |ui| {
-                            ui.col(|ui| {
-                                for (idx, opt) in dropdown.options.iter().enumerate() {
-                                    if ui
-                                        .btn_with(&format!("{prefix}_dd_opt_{idx}"), |ui| {
-                                            ui.row(|ui| {
-                                                ui.txt(&opt.label)
-                                                    .sz(crate::theme::fs(11.5))
-                                                    .semibold()
-                                                    .fg(if opt.selected {
-                                                        TEXT_PRIMARY
-                                                    } else {
-                                                        TEXT_MUTED
-                                                    })
-                                                    .grow(1.0)
-                                                    .wrap();
-                                                if opt.selected {
-                                                    icons::icon(ui, icons::CHECK, 14.0).fg(accent);
-                                                }
-                                            })
-                                            .align_center()
-                                            .gap(8.0)
-                                            .grow(1.0);
-                                        })
-                                        .w_frac(1.0)
-                                        .px(10.0)
-                                        .py(7.5)
-                                        .bg(if opt.selected {
-                                            tint_alpha(accent, 48)
-                                        } else {
-                                            tile_idle_bg()
-                                        })
-                                        .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
+                            for (idx, opt) in dropdown.options.iter().enumerate() {
+                                if ui
+                                    .btn_with(&format!("{prefix}_dd_opt_{idx}"), |ui| {
+                                        ui.row(|ui| {
+                                            ui.txt(&opt.label)
+                                                .sz(crate::theme::fs(11.5))
+                                                .semibold()
+                                                .fg(if opt.selected {
+                                                    TEXT_PRIMARY
+                                                } else {
+                                                    TEXT_MUTED
+                                                })
+                                                .grow(1.0)
+                                                .wrap();
                                             if opt.selected {
-                                                accent
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
-                                        .bevel_rounded(6.5, 1.3)
-                                        .clicked()
-                                    {
-                                        push_click(actions);
-                                        actions.push(opt.action.clone());
-                                        keep_open = false;
-                                    }
+                                                icons::icon(ui, icons::CHECK, 14.0).fg(accent);
+                                            }
+                                        })
+                                        .align_center()
+                                        .gap(8.0)
+                                        .grow(1.0);
+                                    })
+                                    .w_frac(1.0)
+                                    .px(10.0)
+                                    .py(7.5)
+                                    .bg(if opt.selected {
+                                        tint_alpha(accent, 48)
+                                    } else {
+                                        tile_idle_bg()
+                                    })
+                                    .hover_bg(tile_idle_hover())
+                                    .bd(
+                                        1.0,
+                                        if opt.selected {
+                                            accent
+                                        } else {
+                                            border_subtle()
+                                        },
+                                    )
+                                    .bevel_rounded(6.5, 1.3)
+                                    .clicked()
+                                {
+                                    push_click(actions);
+                                    actions.push(opt.action.clone());
+                                    keep_open = false;
                                 }
-                            })
-                            .gap(5.0);
+                            }
                         })
-                        .max_h(320.0);
+                        .w_frac(1.0)
+                        .h(list_h)
+                        .gap(5.0);
                     })
                     .w(card_w)
                     .p(14.0)

@@ -100,6 +100,18 @@ public sealed class ExtDropdownStyle
     [JsonProperty("shadow", NullValueHandling = NullValueHandling.Ignore)] public float? Shadow { get; set; }
 }
 
+/// <summary>
+/// Optional secondary gestures (double-click and long-press with hold-progress visual)
+/// for extension buttons.
+/// </summary>
+public sealed class ExtButtonGestures
+{
+    public Action OnDoubleClick { get; set; }
+    public Action OnLongPress { get; set; }
+    public float LongPressSeconds { get; set; } = 0.55f;
+    public string LongPressColor { get; set; }
+}
+
 internal sealed class ExtNodeDto
 {
     [JsonProperty("kind")] public string Kind { get; set; } = string.Empty;
@@ -136,6 +148,10 @@ internal sealed class ExtNodeDto
     [JsonProperty("password", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Password { get; set; }
     [JsonProperty("searchable", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Searchable { get; set; }
     [JsonProperty("dropdown_style", NullValueHandling = NullValueHandling.Ignore)] public ExtDropdownStyle DropdownStyle { get; set; }
+    [JsonProperty("has_double_click", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool HasDoubleClick { get; set; }
+    [JsonProperty("has_long_press", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool HasLongPress { get; set; }
+    [JsonProperty("long_press_secs", DefaultValueHandling = DefaultValueHandling.Ignore)] public float LongPressSecs { get; set; }
+    [JsonProperty("long_press_color", NullValueHandling = NullValueHandling.Ignore)] public string LongPressColor { get; set; }
 
     [JsonProperty("children", NullValueHandling = NullValueHandling.Ignore)] public List<ExtNodeDto> Children { get; set; }
 }
@@ -143,6 +159,8 @@ internal sealed class ExtNodeDto
 internal sealed class ExtCallbackTable
 {
     public readonly Dictionary<string, Action> Clicks = new Dictionary<string, Action>(StringComparer.Ordinal);
+    public readonly Dictionary<string, Action> DoubleClicks = new Dictionary<string, Action>(StringComparer.Ordinal);
+    public readonly Dictionary<string, Action> LongPresses = new Dictionary<string, Action>(StringComparer.Ordinal);
     public readonly Dictionary<string, Action<bool>> BoolChanges = new Dictionary<string, Action<bool>>(StringComparer.Ordinal);
     public readonly Dictionary<string, Action<float>> FloatChanges = new Dictionary<string, Action<float>>(StringComparer.Ordinal);
     public readonly Dictionary<string, Action<int>> IntChanges = new Dictionary<string, Action<int>>(StringComparer.Ordinal);
@@ -330,11 +348,26 @@ public sealed class UiBuilder
         string fg = null,
         string tooltip = null,
         ExtStyle style = null)
+        => Button(id, label, onClick, gestures: null, icon, variant, active, disabled, size, fg, tooltip, style);
+
+    public void Button(
+        string id,
+        string label,
+        Action onClick,
+        ExtButtonGestures gestures,
+        string icon = null,
+        string variant = null,
+        bool active = false,
+        bool disabled = false,
+        float? size = null,
+        string fg = null,
+        string tooltip = null,
+        ExtStyle style = null)
     {
         if (!string.IsNullOrEmpty(id) && onClick != null)
             _callbacks.Clicks[id] = onClick;
 
-        _nodes.Add(new ExtNodeDto
+        var node = new ExtNodeDto
         {
             Kind = "button",
             Id = id,
@@ -347,7 +380,9 @@ public sealed class UiBuilder
             Fg = fg,
             Tooltip = tooltip,
             Style = style
-        });
+        };
+        ApplyButtonGestures(id, node, gestures);
+        _nodes.Add(node);
     }
 
     public void IconButton(
@@ -365,10 +400,38 @@ public sealed class UiBuilder
         Button(id, string.Empty, onClick, icon, variant, active, disabled, iconSize, fg, tooltip, style);
     }
 
+    public void IconButton(
+        string id,
+        string icon,
+        Action onClick,
+        ExtButtonGestures gestures,
+        string variant = null,
+        bool active = false,
+        bool disabled = false,
+        float? iconSize = null,
+        string fg = null,
+        string tooltip = null,
+        ExtStyle style = null)
+    {
+        Button(id, string.Empty, onClick, gestures, icon, variant, active, disabled, iconSize, fg, tooltip, style);
+    }
+
     public void CustomButton(
         string id,
         Action<UiBuilder> content,
         Action onClick,
+        string variant = null,
+        bool active = false,
+        bool disabled = false,
+        string tooltip = null,
+        ExtStyle style = null)
+        => CustomButton(id, content, onClick, gestures: null, variant, active, disabled, tooltip, style);
+
+    public void CustomButton(
+        string id,
+        Action<UiBuilder> content,
+        Action onClick,
+        ExtButtonGestures gestures,
         string variant = null,
         bool active = false,
         bool disabled = false,
@@ -384,7 +447,27 @@ public sealed class UiBuilder
             n.Active = active;
             n.Disabled = disabled;
             n.Tooltip = tooltip;
+            ApplyButtonGestures(id, n, gestures);
         });
+    }
+
+    private void ApplyButtonGestures(string id, ExtNodeDto node, ExtButtonGestures gestures)
+    {
+        if (gestures == null || string.IsNullOrEmpty(id))
+            return;
+
+        if (gestures.OnDoubleClick != null)
+        {
+            _callbacks.DoubleClicks[id] = gestures.OnDoubleClick;
+            node.HasDoubleClick = true;
+        }
+        if (gestures.OnLongPress != null)
+        {
+            _callbacks.LongPresses[id] = gestures.OnLongPress;
+            node.HasLongPress = true;
+            node.LongPressSecs = gestures.LongPressSeconds > 0f ? gestures.LongPressSeconds : 0.55f;
+            node.LongPressColor = gestures.LongPressColor;
+        }
     }
 
     public void Toggle(

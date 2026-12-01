@@ -284,30 +284,28 @@ internal sealed class CalendarApiService : IDisposable
 
     private void RegisterEventImages(CalendarEvent ev)
     {
-        if (!string.IsNullOrEmpty(ev.LogoImageKey) && !string.IsNullOrEmpty(ev.ResolvedLogoUrl))
+        TryRegisterImage(ev.LogoImageKey, ev.ResolvedLogoUrl, includeQuickMenu: true);
+        TryRegisterImage(ev.BannerImageKey, ev.ResolvedBannerUrl, includeQuickMenu: false);
+    }
+
+    private void TryRegisterImage(string key, string url, bool includeQuickMenu)
+    {
+        if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(url))
+            return;
+
+        bool shouldRegister;
+        lock (_registeredImageKeys)
         {
-            bool shouldRegister;
-            lock (_registeredImageKeys)
-            {
-                if (_registeredImageKeys.Count >= MaxRegisteredImageKeys)
-                    _registeredImageKeys.Clear();
-                shouldRegister = _registeredImageKeys.Add(ev.LogoImageKey);
-            }
-            if (shouldRegister)
-                LumenicApi.RegisterImageUrl(ev.LogoImageKey, ev.ResolvedLogoUrl, ExtSurface.MainMenu);
+            if (_registeredImageKeys.Count >= MaxRegisteredImageKeys)
+                _registeredImageKeys.Clear();
+            shouldRegister = _registeredImageKeys.Add(key);
         }
 
-        if (!string.IsNullOrEmpty(ev.BannerImageKey) && !string.IsNullOrEmpty(ev.ResolvedBannerUrl))
+        if (shouldRegister)
         {
-            bool shouldRegister;
-            lock (_registeredImageKeys)
-            {
-                if (_registeredImageKeys.Count >= MaxRegisteredImageKeys)
-                    _registeredImageKeys.Clear();
-                shouldRegister = _registeredImageKeys.Add(ev.BannerImageKey);
-            }
-            if (shouldRegister)
-                LumenicApi.RegisterImageUrl(ev.BannerImageKey, ev.ResolvedBannerUrl, ExtSurface.MainMenu);
+            LumenicApi.RegisterImageUrl(key, url, ExtSurface.MainMenu);
+            if (includeQuickMenu)
+                LumenicApi.RegisterImageUrl(key, url, ExtSurface.QuickMenu);
         }
     }
 
@@ -330,7 +328,7 @@ internal sealed class CalendarApiService : IDisposable
         return Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
     }
 
-    private static void SortEvents(List<CalendarEvent> list)
+    internal static void SortEvents(List<CalendarEvent> list)
     {
         DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
         list.Sort((a, b) =>

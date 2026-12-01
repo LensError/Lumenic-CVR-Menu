@@ -7,8 +7,6 @@ use crate::state::{AppState, UiAction};
 
 // Official ChilloutVR brand palette defaults (used when Colorize Menu is OFF).
 pub const CVR_ORANGE: Color = Color::rgb(228, 54, 0);    // #E43600
-pub const CVR_DARK: Color = Color::rgb(34, 34, 34);      // #222222
-pub const COD_GRAY: Color = Color::rgb(26, 26, 26);      // #1A1A1A
 pub const WHISKY_SOUR: Color = Color::rgb(240, 165, 48); // #F0A530
 pub const APPLE_GREEN: Color = Color::rgb(55, 189, 60);  // #37BD3C
 
@@ -366,22 +364,6 @@ pub fn fs(base: f32) -> f32 {
     })
 }
 
-#[inline]
-pub fn fs_title(base: f32) -> f32 {
-    ACTIVE_THEME.with(|t| {
-        let th = t.get();
-        (base * th.font_scale * th.title_scale).clamp(6.0, 72.0)
-    })
-}
-
-#[inline]
-pub fn fs_caption(base: f32) -> f32 {
-    ACTIVE_THEME.with(|t| {
-        let th = t.get();
-        (base * th.font_scale * th.caption_scale).clamp(6.0, 48.0)
-    })
-}
-
 /// Scales fixed container heights/widths (notifications, clock, tabs, pills) proportionally
 /// with `font_scale` so larger text never clips or overflows.
 #[inline]
@@ -507,15 +489,6 @@ void main() {
     if (ptrActive < 0.01) {
         frag_color = vec4(0.0);
         return;
-    }
-
-    float hasCutout = u_uniforms[6];
-    vec4 cutRect = vec4(u_uniforms[7], u_uniforms[8], u_uniforms[9], u_uniforms[10]);
-    if (hasCutout > 0.5) {
-        if (v_uv.x >= cutRect.x && v_uv.x <= cutRect.z && v_uv.y >= cutRect.y && v_uv.y <= cutRect.w) {
-            frag_color = vec4(0.0);
-            return;
-        }
     }
 
     vec2 res = max(u_resolution, vec2(1.0));

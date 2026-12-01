@@ -16,12 +16,13 @@ public sealed class UiShowcaseMod : MelonMod
 {
     private ShowcaseUi _ui;
     private bool _lumenicBound;
+    private bool _waitingForReady;
 
     public override void OnLateInitializeMelon()
     {
         if (MelonBase.RegisteredMelons.Any(m => m.Info.Name == "LumenicMenu"))
         {
-            InitializeLumenic();
+            TryInitializeLumenic();
         }
         else
         {
@@ -30,9 +31,37 @@ public sealed class UiShowcaseMod : MelonMod
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TryInitializeLumenic()
+    {
+        if (_lumenicBound)
+            return;
+        if (LumenicApi.IsAvailable)
+        {
+            InitializeLumenic();
+            return;
+        }
+        if (!_waitingForReady)
+        {
+            _waitingForReady = true;
+            LumenicApi.OnReady += OnLumenicReady;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void OnLumenicReady()
+    {
+        if (_waitingForReady)
+        {
+            _waitingForReady = false;
+            LumenicApi.OnReady -= OnLumenicReady;
+        }
+        InitializeLumenic();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private void InitializeLumenic()
     {
-        if (!LumenicApi.IsAvailable)
+        if (_lumenicBound)
             return;
 
         _ui = new ShowcaseUi();
@@ -46,11 +75,20 @@ public sealed class UiShowcaseMod : MelonMod
 
     private void Cleanup()
     {
+        if (_waitingForReady)
+            UnsubscribeReady();
         if (!_lumenicBound)
             return;
 
         _lumenicBound = false;
         CleanupLumenic();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void UnsubscribeReady()
+    {
+        _waitingForReady = false;
+        LumenicApi.OnReady -= OnLumenicReady;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

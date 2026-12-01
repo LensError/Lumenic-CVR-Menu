@@ -15,6 +15,7 @@ namespace SimpleMirror
         private SimpleMirrorController _mirror;
         private SimpleMirrorUi _ui;
         private bool _initialized;
+        private bool _waitingForReady;
 
         public override void OnInitializeMelon()
         {
@@ -23,16 +24,17 @@ namespace SimpleMirror
 
         public override void OnLateInitializeMelon()
         {
-            if (!MelonBase.RegisteredMelons.Any(m => m.Info.Name == "LumenicMenu") || !LumenicApi.IsAvailable)
+            if (!MelonBase.RegisteredMelons.Any(m => m.Info.Name == "LumenicMenu"))
             {
                 MelonLogger.Error("[SimpleMirror] LumenicMenu is required but not loaded.");
                 return;
             }
-            InitializeLumenic();
+            TryInitializeLumenic();
         }
 
         public override void OnUpdate()
         {
+            Settings.TickPendingSave();
             if (_initialized)
                 _mirror?.Tick();
         }
@@ -42,8 +44,38 @@ namespace SimpleMirror
         public override void OnApplicationQuit() => Cleanup();
 
         [MethodImpl(MethodImplOptions.NoInlining)]
+        private void TryInitializeLumenic()
+        {
+            if (_initialized)
+                return;
+            if (LumenicApi.IsAvailable)
+            {
+                InitializeLumenic();
+                return;
+            }
+            if (!_waitingForReady)
+            {
+                _waitingForReady = true;
+                LumenicApi.OnReady += OnLumenicReady;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void OnLumenicReady()
+        {
+            if (_waitingForReady)
+            {
+                _waitingForReady = false;
+                LumenicApi.OnReady -= OnLumenicReady;
+            }
+            InitializeLumenic();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private void InitializeLumenic()
         {
+            if (_initialized)
+                return;
             _mirror = new SimpleMirrorController();
             _ui = new SimpleMirrorUi(_mirror);
             _ui.Register();
@@ -54,6 +86,13 @@ namespace SimpleMirror
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void Cleanup()
         {
+            if (_waitingForReady)
+            {
+                _waitingForReady = false;
+                LumenicApi.OnReady -= OnLumenicReady;
+            }
+            Settings.FlushPendingSave();
+
             if (!_initialized)
                 return;
             _initialized = false;

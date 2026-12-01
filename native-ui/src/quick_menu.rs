@@ -11,6 +11,7 @@ use crate::uilib_view::{render_uilib_modal, render_uilib_page, render_uilib_toas
 #[allow(clippy::too_many_arguments)]
 fn action_tile(
     ui: &mut UiContext,
+    gestures: &mut crate::state::ButtonGestureState,
     id: &str,
     icon_path: &str,
     label: &str,
@@ -18,7 +19,9 @@ fn action_tile(
     active: bool,
     enabled: bool,
     active_color: Color,
-) -> bool {
+    hold_secs: Option<f32>,
+    hold_color: Color,
+) -> (bool, bool) {
     let c = crate::widgets::resolve_tile_colors(active, enabled, active_color);
 
     let compact = crate::theme::fs(10.0) > 12.0;
@@ -59,7 +62,28 @@ fn action_tile(
         .bevel_rounded(7.8, 1.3)
         .opacity(if enabled { 1.0 } else { 0.52 });
 
-    enabled && resp.clicked()
+    if !enabled {
+        return (false, false);
+    }
+    if let Some(secs) = hold_secs {
+        let hovered = resp.hovered();
+        let clicked = resp.clicked();
+        let rect = resp.prev_rect();
+        let g = crate::widgets::eval_button_gestures(
+            gestures,
+            id,
+            true,
+            hovered,
+            clicked,
+            false,
+            false,
+            Some(secs),
+        );
+        crate::widgets::render_long_press_fill(ui, rect, g.hold_progress, hold_color);
+        (g.clicked, g.long_pressed)
+    } else {
+        (resp.clicked(), false)
+    }
 }
 
 /// Renders the Milestone 2+ Obsidian Slate + Player Accent Quick Menu with Player PFP and UILib Mods.
@@ -97,7 +121,6 @@ pub fn render_quick_menu(
         ui,
         state.quick.qm_root_rect,
         accent,
-        state.quick.studio_cutout_rect,
     );
 
     let outer_resp = ui
@@ -453,14 +476,24 @@ pub fn render_quick_menu(
                             }
                         }
 
-                        if tab.kind == "props" && tab_resp.double_clicked() && !suppress_tab_click {
+                        let g = crate::widgets::eval_button_gestures(
+                            &mut state.quick_gestures,
+                            &tab.id,
+                            !suppress_tab_click,
+                            tab_resp.hovered(),
+                            tab_resp.clicked(),
+                            tab_resp.double_clicked(),
+                            tab.kind == "props",
+                            None,
+                        );
+                        if g.double_clicked {
                             state.quick.go_home_confirm = false;
                             push_click(actions);
                             crate::main_menu::nav_reset_to_tab(state, "props", actions);
                             actions.push(UiAction::OpenMainMenuPage {
                                 page: String::from("props"),
                             });
-                        } else if tab_resp.clicked() && !suppress_tab_click {
+                        } else if g.clicked {
                             state.quick.go_home_confirm = false;
                             push_click(actions);
                             actions.push(UiAction::UiLibSelectTab {
@@ -712,20 +745,7 @@ pub fn render_quick_menu(
 }
 
 fn info_stat_row(ui: &mut UiContext, label: &str, value: &str, value_col: Color) {
-    ui.row(|ui| {
-        ui.txt(label).sz(crate::theme::fs(11.5)).fg(TEXT_MUTED).grow(1.0);
-        ui.txt(value)
-            .sz(crate::theme::fs(11.5))
-            .semibold()
-            .align(TextAlign::Right)
-            .fg(value_col);
-    })
-    .align_center()
-    .px(9.0)
-    .py(6.0)
-    .bg(card_inner_bg())
-    .bd(1.0, border_subtle())
-    .bevel_rounded(5.0, 1.3);
+    crate::widgets::info_stat_row(ui, label, value, value_col, 9.0);
 }
 
 fn render_system_info_modal(
@@ -1167,8 +1187,8 @@ fn render_home_center(
                                         "qm_tile_mirror",
                                         icons::MIRROR,
                                         "Mirror",
-                                        if state.host.mirror_open { "Active" } else { "Off" },
-                                        state.host.mirror_open,
+                                        if state.host.quick_mirror_open { "Active" } else { "Off" },
+                                        state.host.quick_mirror_open,
                                         true,
                                         accent,
                                     ),
@@ -1182,12 +1202,14 @@ fn render_home_center(
                                         accent,
                                     ),
                                     "home" => {
-                                        if state.quick.go_home_confirm {
+                                        let holding = !reorder_mode
+                                            && state.quick_gestures.is_charging("qm_tile_home");
+                                        if holding {
                                             (
                                                 "qm_tile_home",
                                                 icons::HOME,
-                                                "Confirm Home?",
-                                                "Tap again",
+                                                "Going Home...",
+                                                "Keep holding",
                                                 true,
                                                 true,
                                                 AMBER,
@@ -1197,7 +1219,7 @@ fn render_home_center(
                                                 "qm_tile_home",
                                                 icons::HOME,
                                                 "Go Home",
-                                                "Leave World",
+                                                "Hold to Leave",
                                                 false,
                                                 true,
                                                 accent,
@@ -1243,9 +1265,15 @@ fn render_home_center(
                             let eff_active = if reorder_mode { is_selected } else { active };
                             let eff_enabled = if reorder_mode { true } else { enabled };
                             let eff_accent = if is_selected { AMBER } else { tile_accent };
+                            let hold_secs = if !reorder_mode && tile_key == "home" {
+                                Some(0.55)
+                            } else {
+                                None
+                            };
 
-                            if action_tile(
+                            let (tile_clicked, tile_held) = action_tile(
                                 ui,
+                                &mut state.quick_gestures,
                                 btn_id,
                                 icon,
                                 label,
@@ -1253,7 +1281,13 @@ fn render_home_center(
                                 eff_active,
                                 eff_enabled,
                                 eff_accent,
-                            ) {
+                                hold_secs,
+                                AMBER,
+                            );
+                            if tile_held && tile_key == "home" && !reorder_mode {
+                                push_click(actions);
+                                actions.push(UiAction::GoHome);
+                            } else if tile_clicked {
                                 if reorder_mode {
                                     push_click(actions);
                                     if let Some(prev) = state.quick.qm_reorder_selected {
@@ -1299,18 +1333,7 @@ fn render_home_center(
                                             push_click(actions);
                                             actions.push(UiAction::Respawn);
                                         }
-                                        "home" => {
-                                            if state.quick.go_home_confirm {
-                                                state.quick.go_home_confirm = false;
-                                                push_click(actions);
-                                                actions.push(UiAction::GoHome);
-                                            } else {
-                                                state.quick.go_home_confirm = true;
-                                                actions.push(UiAction::PlayUiSound {
-                                                    sound: String::from("Select"),
-                                                });
-                                            }
-                                        }
+                                        "home" => {}
                                         "chat" => {
                                             state.quick.go_home_confirm = false;
                                             push_click(actions);
@@ -1455,22 +1478,6 @@ fn render_home_center(
         // =====================================================================
         // RIGHT COLUMN: GPU AVATAR TURNTABLE + AVATAR SETTINGS (TOP) + QUICK AUDIO (BOTTOM)
         // =====================================================================
-        state.quick.studio_cutout_rect = None;
-        if state.quick.last_studio_target != "none" {
-            state.quick.last_studio_target = String::from("none");
-            state.quick.last_studio_bounds = [0.0; 7];
-            actions.push(UiAction::SyncStudioStage {
-                target: String::from("none"),
-                local_x: 0.0,
-                local_y: 0.0,
-                height_units: 0.0,
-                min_x: 0.0,
-                max_x: 0.0,
-                min_y: 0.0,
-                max_y: 0.0,
-            });
-        }
-
         ui.col(|ui| {
             // Top Right Split: Thinner 3D Avatar Turntable (Left, ~55%) + Pinned Quick-Use List (Right, ~45%)
             ui.row(|ui| {
@@ -1879,82 +1886,131 @@ fn render_home_center(
                 .align_center()
                 .gap(6.0);
 
-                let master_before = state.quick.master_slider.round() as i32;
-                let master_txt = format!("{}%", master_before.clamp(0, 100));
-                if crate::widgets::styled_slider(
-                    ui,
-                    "qm_vol_master",
-                    "Master Volume",
-                    &master_txt,
-                    &mut state.quick.master_slider,
-                    0.0..=100.0,
-                    accent,
-                    true,
-                    true,
-                )
-                .changed
-                {
-                    let next = (state.quick.master_slider.round() as i32).clamp(0, 100);
-                    if next != master_before {
-                        state.quick.last_host_master = next;
-                        state.host.audio_master = next;
-                        actions.push(UiAction::SetAudioVolume {
-                            key: String::from("AudioMaster"),
-                            value: next,
-                        });
-                    }
-                }
+                let vols: [(&str, &str, &str, &mut f32, &mut i32, &mut i32, &mut i32); 3] = [
+                    (
+                        "qm_vol_master",
+                        "Master Volume",
+                        "AudioMaster",
+                        &mut state.quick.master_slider,
+                        &mut state.quick.last_host_master,
+                        &mut state.host.audio_master,
+                        &mut state.quick.saved_master_vol,
+                    ),
+                    (
+                        "qm_vol_voice",
+                        "Player Voices",
+                        "AudioPlayerVoice",
+                        &mut state.quick.voice_slider,
+                        &mut state.quick.last_host_voice,
+                        &mut state.host.audio_voice,
+                        &mut state.quick.saved_voice_vol,
+                    ),
+                    (
+                        "qm_vol_video",
+                        "Video Player",
+                        "AudioVideoPlayer",
+                        &mut state.quick.video_slider,
+                        &mut state.quick.last_host_video,
+                        &mut state.host.audio_video_player,
+                        &mut state.quick.saved_video_vol,
+                    ),
+                ];
+                for (id, label, key, slider_val, last_host, host_val, saved_vol) in vols {
+                    let before = (slider_val.round() as i32).clamp(0, 100);
+                    let muted = before == 0;
+                    let txt = if muted {
+                        String::from("Muted")
+                    } else {
+                        format!("{before}%")
+                    };
+                    ui.row(|ui| {
+                        let mute_btn_id = format!("{id}_mute");
+                        if ui
+                            .btn_with(&mute_btn_id, |ui| {
+                                icons::icon(
+                                    ui,
+                                    if muted {
+                                        icons::VOLUME_OFF
+                                    } else {
+                                        icons::VOLUME
+                                    },
+                                    14.0,
+                                )
+                                .fg(if muted { RED } else { accent });
+                            })
+                            .w(24.0)
+                            .h(24.0)
+                            .p(0.0)
+                            .center()
+                            .bg(if muted {
+                                tint_alpha(RED, 34)
+                            } else {
+                                tile_idle_bg()
+                            })
+                            .hover_bg(if muted {
+                                tint_alpha(RED, 58)
+                            } else {
+                                tile_idle_hover()
+                            })
+                            .bd(
+                                1.0,
+                                if muted {
+                                    tint_alpha(RED, 165)
+                                } else {
+                                    border_subtle()
+                                },
+                            )
+                            .bevel_rounded(6.0, 1.2)
+                            .clicked()
+                        {
+                            push_click(actions);
+                            let next = if muted {
+                                (*saved_vol).clamp(1, 100)
+                            } else {
+                                *saved_vol = before.clamp(1, 100);
+                                0
+                            };
+                            *slider_val = next as f32;
+                            *last_host = next;
+                            *host_val = next;
+                            actions.push(UiAction::SetAudioVolume {
+                                key: String::from(key),
+                                value: next,
+                            });
+                        }
 
-                let voice_before = state.quick.voice_slider.round() as i32;
-                let voice_txt = format!("{}%", voice_before.clamp(0, 100));
-                if crate::widgets::styled_slider(
-                    ui,
-                    "qm_vol_voice",
-                    "Player Voices",
-                    &voice_txt,
-                    &mut state.quick.voice_slider,
-                    0.0..=100.0,
-                    accent,
-                    true,
-                    true,
-                )
-                .changed
-                {
-                    let next = (state.quick.voice_slider.round() as i32).clamp(0, 100);
-                    if next != voice_before {
-                        state.quick.last_host_voice = next;
-                        state.host.audio_voice = next;
-                        actions.push(UiAction::SetAudioVolume {
-                            key: String::from("AudioPlayerVoice"),
-                            value: next,
-                        });
-                    }
-                }
-
-                let video_before = state.quick.video_slider.round() as i32;
-                let video_txt = format!("{}%", video_before.clamp(0, 100));
-                if crate::widgets::styled_slider(
-                    ui,
-                    "qm_vol_video",
-                    "Video Player",
-                    &video_txt,
-                    &mut state.quick.video_slider,
-                    0.0..=100.0,
-                    accent,
-                    true,
-                    true,
-                )
-                .changed
-                {
-                    let next = (state.quick.video_slider.round() as i32).clamp(0, 100);
-                    if next != video_before {
-                        state.quick.last_host_video = next;
-                        state.host.audio_video_player = next;
-                        actions.push(UiAction::SetAudioVolume {
-                            key: String::from("AudioVideoPlayer"),
-                            value: next,
-                        });
-                    }
+                        ui.col(|ui| {
+                            if crate::widgets::styled_slider(
+                                ui,
+                                id,
+                                label,
+                                &txt,
+                                slider_val,
+                                0.0..=100.0,
+                                if muted { RED } else { accent },
+                                true,
+                                true,
+                            )
+                            .changed
+                            {
+                                let next = (slider_val.round() as i32).clamp(0, 100);
+                                if next > 0 {
+                                    *saved_vol = next;
+                                }
+                                if next != before {
+                                    *last_host = next;
+                                    *host_val = next;
+                                    actions.push(UiAction::SetAudioVolume {
+                                        key: String::from(key),
+                                        value: next,
+                                    });
+                                }
+                            }
+                        })
+                        .grow(1.0);
+                    })
+                    .align_center()
+                    .gap(7.0);
                 }
             })
             .p(11.0)
@@ -2018,283 +2074,21 @@ fn render_qm_world_instance_modal(
                         .gap(8.0);
 
                         ui.txt("Privacy").sz(crate::theme::fs(10.5)).semibold().fg(TEXT_MUTED);
-                        ui.row(|ui| {
-                            for (val, lbl) in [
-                                ("Public", "Public"),
-                                ("FriendsOfFriends", "Friends+"),
-                                ("Friends", "Friends"),
-                                ("EveryoneCanInvite", "Invite+"),
-                                ("OwnerMustInvite", "Invite"),
-                            ] {
-                                let active = state.quick.qm_world_privacy == val;
-                                if ui
-                                    .btn_with(&format!("qm_wm_priv_{val}"), |ui| {
-                                        ui.txt(lbl)
-                                            .sz(crate::theme::fs(10.0))
-                                            .semibold()
-                                            .align(TextAlign::Center)
-                                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                                            .grow(1.0);
-                                    })
-                                    .grow(1.0)
-                                    .py(6.0)
-                                    .bg(if active {
-                                        tint_alpha(accent, 48)
-                                    } else {
-                                        tile_idle_bg()
-                                    })
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(
-                                        1.0,
-                                        if active {
-                                            tint_alpha(accent, 190)
-                                        } else {
-                                            border_subtle()
-                                        },
-                                    )
-                                    .bevel_rounded(5.5, 1.3)
-                                    .clicked()
-                                {
-                                    push_click(actions);
-                                    state.quick.qm_world_privacy = String::from(val);
-                                }
-                            }
-                        })
-                        .gap(5.0);
-
-                        ui.row(|ui| {
-                            for (val, lbl) in [
-                                ("Group", "Group"),
-                                ("GroupPlus", "Group+"),
-                                ("GroupPublic", "Group Public"),
-                            ] {
-                                let active = state.quick.qm_world_privacy == val;
-                                if ui
-                                    .btn_with(&format!("qm_wm_priv_{val}"), |ui| {
-                                        ui.txt(lbl)
-                                            .sz(crate::theme::fs(10.0))
-                                            .semibold()
-                                            .align(TextAlign::Center)
-                                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                                            .grow(1.0);
-                                    })
-                                    .grow(1.0)
-                                    .py(6.0)
-                                    .bg(if active {
-                                        tint_alpha(accent, 48)
-                                    } else {
-                                        tile_idle_bg()
-                                    })
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(
-                                        1.0,
-                                        if active {
-                                            tint_alpha(accent, 190)
-                                        } else {
-                                            border_subtle()
-                                        },
-                                    )
-                                    .bevel_rounded(5.5, 1.3)
-                                    .clicked()
-                                {
-                                    push_click(actions);
-                                    state.quick.qm_world_privacy = String::from(val);
-                                }
-                            }
-                        })
-                        .gap(5.0);
-
-                        let is_group_privacy = matches!(
-                            state.quick.qm_world_privacy.as_str(),
-                            "Group" | "GroupPlus" | "GroupPublic"
+                        let my_groups = state.host.social.my_groups.clone();
+                        crate::widgets::render_create_instance_form(
+                            ui,
+                            "qm_wm",
+                            world_id,
+                            &mut state.quick.qm_world_privacy,
+                            &mut state.quick.qm_world_region,
+                            &mut state.quick.qm_world_group_id,
+                            &my_groups,
+                            state.host.content.creating_instance,
+                            &state.host.content.create_instance_error,
+                            false,
+                            accent,
+                            actions,
                         );
-
-                        if is_group_privacy {
-                            let my_groups = state.host.social.my_groups.clone();
-                            if !my_groups.is_empty()
-                                && !my_groups
-                                    .iter()
-                                    .any(|g| g.id == state.quick.qm_world_group_id)
-                            {
-                                state.quick.qm_world_group_id = my_groups[0].id.clone();
-                            }
-
-                            if my_groups.is_empty() {
-                                ui.txt("You are not in any groups.")
-                                    .sz(crate::theme::fs(10.5))
-                                    .fg(AMBER);
-                            } else {
-                                ui.hscroll("qm_wm_grp_pick", |ui| {
-                                    for g in &my_groups {
-                                        let active = state.quick.qm_world_group_id == g.id;
-                                        let lbl = if g.tag.is_empty() {
-                                            g.name.clone()
-                                        } else {
-                                            format!("[{}] {}", g.tag, g.name)
-                                        };
-                                        if ui
-                                            .btn_with(&format!("qm_wm_g_{}", g.id), |ui| {
-                                                ui.txt(&lbl)
-                                                    .sz(crate::theme::fs(10.0))
-                                                    .semibold()
-                                                    .fg(if active {
-                                                        TEXT_PRIMARY
-                                                    } else {
-                                                        TEXT_MUTED
-                                                    });
-                                            })
-                                            .px(9.0)
-                                            .py(5.0)
-                                            .bg(if active {
-                                                tint_alpha(EMERALD, 48)
-                                            } else {
-                                                card_inner_bg()
-                                            })
-                                            .hover_bg(tile_idle_hover())
-                                            .bd(
-                                                1.0,
-                                                if active {
-                                                    tint_alpha(EMERALD, 185)
-                                                } else {
-                                                    border_subtle()
-                                                },
-                                            )
-                                            .bevel_rounded(5.0, 1.3)
-                                            .clicked()
-                                        {
-                                            push_click(actions);
-                                            state.quick.qm_world_group_id = g.id.clone();
-                                        }
-                                    }
-                                })
-                                .gap(4.0)
-                                .no_scrollbar();
-                            }
-                        }
-
-                        ui.txt("Region").sz(crate::theme::fs(10.5)).semibold().fg(TEXT_MUTED);
-                        ui.row(|ui| {
-                            for (val, lbl) in [("Eu", "EU"), ("Us", "US"), ("As", "Asia")] {
-                                let active = state.quick.qm_world_region == val;
-                                if ui
-                                    .btn_with(&format!("qm_wm_reg_{val}"), |ui| {
-                                        ui.txt(lbl)
-                                            .sz(crate::theme::fs(10.5))
-                                            .semibold()
-                                            .align(TextAlign::Center)
-                                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                                            .grow(1.0);
-                                    })
-                                    .grow(1.0)
-                                    .py(6.5)
-                                    .bg(if active {
-                                        tint_alpha(accent, 48)
-                                    } else {
-                                        tile_idle_bg()
-                                    })
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(
-                                        1.0,
-                                        if active {
-                                            tint_alpha(accent, 190)
-                                        } else {
-                                            border_subtle()
-                                        },
-                                    )
-                                    .bevel_rounded(5.5, 1.3)
-                                    .clicked()
-                                {
-                                    push_click(actions);
-                                    state.quick.qm_world_region = String::from(val);
-                                }
-                            }
-                        })
-                        .gap(6.0);
-
-                        if !state.host.content.create_instance_error.is_empty() {
-                            ui.txt(&state.host.content.create_instance_error)
-                                .sz(crate::theme::fs(10.5))
-                                .fg(AMBER)
-                                .wrap();
-                        }
-
-                        let busy = state.host.content.creating_instance;
-                        ui.row(|ui| {
-                            if ui
-                                .btn_with("qm_wm_create", |ui| {
-                                    ui.txt(if busy {
-                                        "Creating Instance..."
-                                    } else {
-                                        "Create & Join"
-                                    })
-                                    .sz(crate::theme::fs(11.5))
-                                    .bold()
-                                    .align(TextAlign::Center)
-                                    .fg(TEXT_PRIMARY)
-                                    .grow(1.0);
-                                })
-                                .grow(1.0)
-                                .py(9.0)
-                                .bg(tint_alpha(EMERALD, 52))
-                                .hover_bg(tint_alpha(EMERALD, 85))
-                                .bd(1.5, tint_alpha(EMERALD, 195))
-                                .bevel_rounded(6.5, 1.3)
-                                .opacity(if busy { 0.6 } else { 1.0 })
-                                .clicked()
-                                && !busy
-                            {
-                                push_click(actions);
-                                actions.push(UiAction::ContentCreateInstance {
-                                    world_id: String::from(world_id),
-                                    privacy: state.quick.qm_world_privacy.clone(),
-                                    region: state.quick.qm_world_region.clone(),
-                                    group_id: if is_group_privacy {
-                                        state.quick.qm_world_group_id.clone()
-                                    } else {
-                                        String::new()
-                                    },
-                                    drop_portal: false,
-                                });
-                            }
-
-                            if ui
-                                .btn_with("qm_wm_portal", |ui| {
-                                    ui.txt(if busy {
-                                        "Creating Instance..."
-                                    } else {
-                                        "Create & Drop Portal"
-                                    })
-                                    .sz(crate::theme::fs(11.0))
-                                    .bold()
-                                    .align(TextAlign::Center)
-                                    .fg(TEXT_PRIMARY)
-                                    .grow(1.0);
-                                })
-                                .grow(1.0)
-                                .py(9.0)
-                                .bg(tint_alpha(accent, 48))
-                                .hover_bg(tint_alpha(accent, 82))
-                                .bd(1.5, tint_alpha(accent, 195))
-                                .bevel_rounded(6.5, 1.3)
-                                .opacity(if busy { 0.6 } else { 1.0 })
-                                .clicked()
-                                && !busy
-                            {
-                                push_click(actions);
-                                actions.push(UiAction::ContentCreateInstance {
-                                    world_id: String::from(world_id),
-                                    privacy: state.quick.qm_world_privacy.clone(),
-                                    region: state.quick.qm_world_region.clone(),
-                                    group_id: if is_group_privacy {
-                                        state.quick.qm_world_group_id.clone()
-                                    } else {
-                                        String::new()
-                                    },
-                                    drop_portal: true,
-                                });
-                            }
-                        })
-                        .gap(8.0);
 
                         ui.row(|ui| {
                             if ui

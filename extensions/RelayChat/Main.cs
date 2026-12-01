@@ -18,15 +18,44 @@ namespace RelayChat
         private ChatService _service;
         private LumenicChatUi _ui;
         private NotificationAudio _audio;
+        private bool _initialized;
+        private bool _waitingForReady;
         private bool _cleanedUp;
 
         public override void OnLateInitializeMelon()
         {
-            if (!MelonBase.RegisteredMelons.Any(m => m.Info.Name == "LumenicMenu") || !LumenicApi.IsAvailable)
+            if (!MelonBase.RegisteredMelons.Any(m => m.Info.Name == "LumenicMenu"))
             {
                 MelonLogger.Error("[RelayChat] LumenicMenu is required but not loaded. RelayChat will not initialize.");
                 return;
             }
+
+            if (LumenicApi.IsAvailable)
+            {
+                InitializeLumenic();
+            }
+            else if (!_waitingForReady)
+            {
+                _waitingForReady = true;
+                LumenicApi.OnReady += OnLumenicReady;
+            }
+        }
+
+        private void OnLumenicReady()
+        {
+            if (_waitingForReady)
+            {
+                _waitingForReady = false;
+                LumenicApi.OnReady -= OnLumenicReady;
+            }
+            InitializeLumenic();
+        }
+
+        private void InitializeLumenic()
+        {
+            if (_initialized || _cleanedUp)
+                return;
+            _initialized = true;
 
             Settings.Init();
 
@@ -101,6 +130,12 @@ namespace RelayChat
             if (_cleanedUp)
                 return;
             _cleanedUp = true;
+
+            if (_waitingForReady)
+            {
+                _waitingForReady = false;
+                LumenicApi.OnReady -= OnLumenicReady;
+            }
 
             LumenicApi.OnQuickMenuToggled -= OnQuickMenuToggled;
             LumenicApi.OnMainMenuToggled -= OnMainMenuToggled;

@@ -21,10 +21,14 @@ internal static class UiSoundPlayer
     private static AudioClip _glassHover;
     private static AudioClip _glassClick;
     private static AudioClip _glassSelect;
+    private static AudioClip _glassLongPressStart;
+    private static AudioClip _glassLongPress;
 
     private static AudioClip _subHover;
     private static AudioClip _subClick;
     private static AudioClip _subSelect;
+    private static AudioClip _subLongPressStart;
+    private static AudioClip _subLongPress;
 
     private static float _lastHoverTime = -10f;
 
@@ -36,8 +40,9 @@ internal static class UiSoundPlayer
         string pack = Settings.UiSoundPack?.Trim() ?? "Glass";
         if (string.Equals(pack, "Vanilla", StringComparison.OrdinalIgnoreCase))
         {
-            // Suppress custom hover in Vanilla mode; let clicks fall through to CVR InterfaceAudio.
-            return string.Equals(soundName, "Hover", StringComparison.OrdinalIgnoreCase);
+            // Suppress custom hover/start ticks in Vanilla mode; let clicks/confirm fall through to CVR InterfaceAudio.
+            return string.Equals(soundName, "Hover", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(soundName, "LongPressStart", StringComparison.OrdinalIgnoreCase);
         }
 
         EnsureInitialized();
@@ -78,6 +83,22 @@ internal static class UiSoundPlayer
             return true;
         }
 
+        if (string.Equals(soundName, "LongPressStart", StringComparison.OrdinalIgnoreCase))
+        {
+            AudioClip clip = useSub ? _subLongPressStart : _glassLongPressStart;
+            if (clip != null)
+                _source.PlayOneShot(clip, volume * 0.48f);
+            return true;
+        }
+
+        if (string.Equals(soundName, "LongPress", StringComparison.OrdinalIgnoreCase))
+        {
+            AudioClip clip = useSub ? _subLongPress : _glassLongPress;
+            if (clip != null)
+                _source.PlayOneShot(clip, volume * 0.88f);
+            return true;
+        }
+
         return false;
     }
 
@@ -86,9 +107,13 @@ internal static class UiSoundPlayer
         DestroyClip(ref _glassHover);
         DestroyClip(ref _glassClick);
         DestroyClip(ref _glassSelect);
+        DestroyClip(ref _glassLongPressStart);
+        DestroyClip(ref _glassLongPress);
         DestroyClip(ref _subHover);
         DestroyClip(ref _subClick);
         DestroyClip(ref _subSelect);
+        DestroyClip(ref _subLongPressStart);
+        DestroyClip(ref _subLongPress);
 
         if (_hostObj != null)
         {
@@ -133,10 +158,14 @@ internal static class UiSoundPlayer
         _glassHover ??= BuildClip("LumenicGlassHover", SynthesizeGlassHover());
         _glassClick ??= BuildClip("LumenicGlassClick", SynthesizeGlassClick());
         _glassSelect ??= BuildClip("LumenicGlassSelect", SynthesizeGlassSelect());
+        _glassLongPressStart ??= BuildClip("LumenicGlassLongPressStart", SynthesizeGlassLongPressStart());
+        _glassLongPress ??= BuildClip("LumenicGlassLongPress", SynthesizeGlassLongPress());
 
         _subHover ??= BuildClip("LumenicSubHover", SynthesizeSubHover());
         _subClick ??= BuildClip("LumenicSubClick", SynthesizeSubClick());
         _subSelect ??= BuildClip("LumenicSubSelect", SynthesizeSubSelect());
+        _subLongPressStart ??= BuildClip("LumenicSubLongPressStart", SynthesizeSubLongPressStart());
+        _subLongPress ??= BuildClip("LumenicSubLongPress", SynthesizeSubLongPress());
     }
 
     private static float ResolveUiVolume()
@@ -269,6 +298,94 @@ internal static class UiSoundPlayer
             float f = 260f + 320f * Mathf.Exp(-t / 0.006f);
             ph += twoPi * f / SampleRate;
             samples[i] = (Mathf.Sin(ph) * 0.78f + Mathf.Sin(ph * 1.5f) * 0.18f) * e * 0.70f;
+        }
+        return Normalize(samples);
+    }
+
+    // Palette A: Subtle rising crystal breath when long press starts charging (52 ms)
+    private static float[] SynthesizeGlassLongPressStart()
+    {
+        int n = (int)(SampleRate * 0.052f);
+        float[] samples = new float[n];
+        const float twoPi = 2f * Mathf.PI;
+        float ph = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = (float)i / SampleRate;
+            float e = EnvAd(t, 0.012f, 0.014f);
+            float f = 760f + 280f * (t / 0.052f);
+            ph += twoPi * f / SampleRate;
+            samples[i] = (Mathf.Sin(ph) * 0.72f + Mathf.Sin(ph * 1.5f) * 0.18f) * e * 0.42f;
+        }
+        return Normalize(samples);
+    }
+
+    // Palette A: Crisp two-step crystal fifth lock when long press completes (115 ms)
+    private static float[] SynthesizeGlassLongPress()
+    {
+        int n = (int)(SampleRate * 0.115f);
+        float[] samples = new float[n];
+        const float twoPi = 2f * Mathf.PI;
+        float ph1 = 0f;
+        float ph2 = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = (float)i / SampleRate;
+            float e1 = EnvAd(t, 0.002f, 0.022f);
+            ph1 += twoPi * 880f / SampleRate;
+            float s = Mathf.Sin(ph1) * e1 * 0.48f;
+            if (t >= 0.026f)
+            {
+                float t2 = t - 0.026f;
+                float e2 = EnvAd(t2, 0.002f, 0.026f);
+                ph2 += twoPi * 1320f / SampleRate;
+                s += (Mathf.Sin(ph2) * 0.62f + Mathf.Sin(ph2 * 1.5f) * 0.20f) * e2 * 0.58f;
+            }
+            samples[i] = s;
+        }
+        return Normalize(samples);
+    }
+
+    // Palette D: Subtle warm rising sub-swell when long press starts charging (55 ms)
+    private static float[] SynthesizeSubLongPressStart()
+    {
+        int n = (int)(SampleRate * 0.055f);
+        float[] samples = new float[n];
+        const float twoPi = 2f * Mathf.PI;
+        float ph = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = (float)i / SampleRate;
+            float e = EnvAd(t, 0.014f, 0.015f);
+            float f = 190f + 95f * (t / 0.055f);
+            ph += twoPi * f / SampleRate;
+            samples[i] = (Mathf.Sin(ph) * 0.82f + Mathf.Sin(ph * 1.5f) * 0.14f) * e * 0.46f;
+        }
+        return Normalize(samples);
+    }
+
+    // Palette D: Warm rising two-pulse sub confirmation lock when long press completes (120 ms)
+    private static float[] SynthesizeSubLongPress()
+    {
+        int n = (int)(SampleRate * 0.120f);
+        float[] samples = new float[n];
+        const float twoPi = 2f * Mathf.PI;
+        float ph1 = 0f;
+        float ph2 = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = (float)i / SampleRate;
+            float e1 = EnvAd(t, 0.003f, 0.024f);
+            ph1 += twoPi * 220f / SampleRate;
+            float s = Mathf.Sin(ph1) * e1 * 0.52f;
+            if (t >= 0.028f)
+            {
+                float t2 = t - 0.028f;
+                float e2 = EnvAd(t2, 0.003f, 0.028f);
+                ph2 += twoPi * 330f / SampleRate;
+                s += (Mathf.Sin(ph2) * 0.76f + Mathf.Sin(ph2 * 1.5f) * 0.18f) * e2 * 0.62f;
+            }
+            samples[i] = s;
         }
         return Normalize(samples);
     }

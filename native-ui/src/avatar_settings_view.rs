@@ -415,7 +415,7 @@ pub fn render_avatar_settings_page(
                     state.main_menu.aas_profile_edit_mode = next_edit_mode;
                     if next_edit_mode {
                         state.main_menu.aas_profile_editor_target =
-                            if profiles.iter().any(|profile| profile == &active_profile_display) {
+                            if profiles.iter().any(|profile| profile == active_profile_display) {
                                 active_profile_display.to_owned()
                             } else {
                                 profiles.first().cloned().unwrap_or_default()
@@ -573,7 +573,7 @@ pub fn render_avatar_settings_page(
                     .or_else(|| {
                         profiles
                             .iter()
-                            .position(|profile| profile == &active_profile_display)
+                            .position(|profile| profile == active_profile_display)
                     })
                     .or_else(|| (!profiles.is_empty()).then_some(0));
 
@@ -764,7 +764,7 @@ pub fn render_avatar_settings_page(
                         actions.push(UiAction::OpenVirtualKeyboard {
                             surface_id: 0,
                             field_id: String::from("mm_aas_new_profile"),
-                            initial_text: state.main_menu.aas_new_profile_input.text().to_owned(),
+                            initial_text: state.main_menu.aas_new_profile_input.text(),
                             title: String::from("New Avatar Profile"),
                             placeholder: String::from("Profile name..."),
                             max_len: 12,
@@ -1017,24 +1017,35 @@ pub fn render_avatar_settings_page(
                 .grow(1.0)
                 .gap(8.0);
             } else {
-                ui.scroll("mm_aas_scroll", |ui| {
-                    for chunk in entries.chunks(2) {
-                        ui.row(|ui| {
-                            for entry in chunk {
-                                render_param_card(ui, state, entry, accent, actions);
-                            }
-                            if chunk.len() == 1 {
-                                ui.col(|_| {}).grow(1.0);
-                            }
-                        })
-                        .gap(8.0);
-                    }
-                })
-                .grow(1.0)
-                .gap(8.0);
+                let aas_rect = ui
+                    .scroll("mm_aas_scroll", |ui| {
+                        for chunk in entries.chunks(2) {
+                            ui.row(|ui| {
+                                for entry in chunk {
+                                    render_param_card(ui, state, entry, accent, actions);
+                                }
+                                if chunk.len() == 1 {
+                                    ui.col(|_| {}).grow(1.0);
+                                }
+                            })
+                            .gap(8.0);
+                        }
+                    })
+                    .grow(1.0)
+                    .gap(8.0)
+                    .prev_rect();
+                crate::widgets::scroll_to_top_overlay(
+                    ui,
+                    "mm_aas_scroll",
+                    "mm_aas_top",
+                    aas_rect,
+                    accent,
+                    actions,
+                );
             }
         })
         .grow(1.0)
+        .h_frac(1.0)
         .p(11.0)
         .gap(9.0)
         .bg(card_bg())

@@ -18,8 +18,6 @@ namespace VideoPlayerRemote
         private static bool _snapped;
         private static bool _creationFailed;
 
-        public static bool IsActive => _root != null && _root.activeSelf;
-
         public static void Init()
         {
             GameEvents.OnWorldLeave += HandleWorldLeave;

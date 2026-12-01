@@ -328,6 +328,7 @@ struct PointerDragState {
     last_glow_pos: [f32; 2],
     is_dragging_scroll: bool,
     ignore_drag: bool,
+    started_on_slider: bool,
 }
 
 /// Opaque native host owned by C# via pointer and strictly accessed on Unity's main thread.
@@ -622,7 +623,14 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_move(
                     r.contains(updated_drag.press_pos[0], updated_drag.press_pos[1])
                 });
                 let drag_threshold = if hnd.state.host.is_vr { 14.0 } else { 8.0 };
-                let wants_scroll = if in_tab_strip {
+                let wants_scroll = if updated_drag.started_on_slider {
+                    if total_dx.abs() > drag_threshold && total_dx.abs() >= total_dy.abs() {
+                        updated_drag.ignore_drag = true;
+                        false
+                    } else {
+                        total_dy.abs() > drag_threshold && total_dy.abs() > total_dx.abs() * 1.35
+                    }
+                } else if in_tab_strip {
                     total_dx.abs() > drag_threshold && total_dx.abs() > total_dy.abs() * 1.15
                 } else {
                     total_dx.hypot(total_dy) > drag_threshold
@@ -692,14 +700,18 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_down(
         let mut new_drag = None;
         if let Some(surf) = hnd.host.surface_mut(sid) {
             let hovered_id = surf.ui().hovered_id();
-            let is_slider_or_input = hovered_id.is_some_and(|hid| {
+            let is_slider = hovered_id.is_some_and(|hid| {
+                surf.ui()
+                    .semantics()
+                    .iter()
+                    .any(|n| n.id == hid && matches!(n.role, lumenic::Role::Slider))
+            });
+            let is_input_or_divider = hovered_id.is_some_and(|hid| {
                 surf.ui().semantics().iter().any(|n| {
                     n.id == hid
                         && matches!(
                             n.role,
-                            lumenic::Role::Slider
-                                | lumenic::Role::TextInput
-                                | lumenic::Role::SplitDivider
+                            lumenic::Role::TextInput | lumenic::Role::SplitDivider
                         )
                 })
             });
@@ -709,7 +721,7 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_down(
                 let in_preview = preview_rect.is_some_and(|[rx, ry, rw, rh]| {
                     lumenic::Rect::new(rx, ry, rw, rh).contains(pos[0], pos[1])
                 });
-                let ignore = is_slider_or_input || in_preview || surf.ui().is_text_input_focused();
+                let ignore = is_input_or_divider || in_preview || surf.ui().is_text_input_focused();
                 new_drag = Some(PointerDragState {
                     is_left_down: true,
                     press_pos: pos,
@@ -717,6 +729,7 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_down(
                     last_glow_pos: pos,
                     is_dragging_scroll: false,
                     ignore_drag: ignore,
+                    started_on_slider: is_slider,
                 });
             }
         }
@@ -1719,6 +1732,11 @@ fn step_surface_inner(
         }
     }
 
+    let left_down = hnd
+        .drag_state_mut(surface_id)
+        .map(|d| d.is_left_down)
+        .unwrap_or(false);
+
     let HostHandle {
         host,
         state,
@@ -1727,6 +1745,10 @@ fn step_surface_inner(
         quick_last_hovered,
         ..
     } = hnd;
+
+    state
+        .gesture_state_mut(surface_id)
+        .begin_frame(left_down, safe_dt);
 
     let render_fn = |ui: &mut lumenic::UiContext, app: &mut lumenic::App| {
         if surface_id == SURFACE_MAIN {
@@ -1765,6 +1787,18 @@ fn step_surface_inner(
         }
         (rendered, pixels_read)
     };
+
+    state.gesture_state_mut(surface_id).end_frame();
+    if let Some(sound) = state.gesture_state_mut(surface_id).pending_sound.take() {
+        actions.push(UiAction::PlayUiSound {
+            sound: String::from(sound),
+        });
+    }
+    if state.gesture_state(surface_id).needs_redraw() {
+        if let Some(surf) = host.surface_mut(sid) {
+            surf.mark_dirty();
+        }
+    }
 
     let mut flags = 0u32;
     if rendered {
@@ -2932,6 +2966,84 @@ mod tests {
     }
 
     #[test]
+    fn ffi_dropdown_modal_drag_scroll_in_vr() {
+        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        assert!(!handle.is_null());
+
+        unsafe {
+            {
+                let hnd = &mut *handle;
+                hnd.state.host.disclaimer_accepted = true;
+                hnd.state.host.show_whats_new = false;
+                hnd.state.host.is_vr = true;
+                hnd.state.main_menu.active_tab = String::from("avatarSettings");
+                hnd.state.main_menu.active_dropdown = Some(crate::state::ActiveDropdown {
+                    title: String::from("Outfit Preset"),
+                    options: (0..18)
+                        .map(|i| crate::state::DropdownOption {
+                            label: format!("Outfit {i}"),
+                            selected: i == 0,
+                            action: UiAction::AvatarSetParam {
+                                param: String::from("Outfit"),
+                                value: i as f32,
+                            },
+                        })
+                        .collect(),
+                });
+            }
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+
+            let (scroll_rect, max_y) = {
+                let hnd = &*handle;
+                let surf = hnd.host.surface(hnd.main_surface).expect("main surface");
+                let r = surf
+                    .ui()
+                    .semantics()
+                    .iter()
+                    .find(|n| n.label.contains("Outfit 2"))
+                    .map(|n| n.bounds)
+                    .expect("Outfit 2 rect");
+                (r, surf.ui().scroll_max_y("mm_dd_scroll"))
+            };
+            assert!(
+                max_y > 40.0,
+                "expected 18-option dropdown to overflow vertically, got max_y={max_y}"
+            );
+
+            let cx = scroll_rect.x + scroll_rect.w * 0.5;
+            let start_y = scroll_rect.y + scroll_rect.h * 0.6;
+            lumenic_cvr_pointer_move(handle, SURFACE_MAIN, cx, start_y);
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+            lumenic_cvr_pointer_down(handle, SURFACE_MAIN, 0);
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+
+            for step in 1..=8 {
+                lumenic_cvr_pointer_move(handle, SURFACE_MAIN, cx, start_y - (step as f32) * 18.0);
+                let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+            }
+            lumenic_cvr_pointer_up(handle, SURFACE_MAIN, 0);
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+
+            let offset_y = {
+                let hnd = &*handle;
+                let surf = hnd.host.surface(hnd.main_surface).expect("main surface");
+                surf.ui().scroll_offset("mm_dd_scroll")
+            };
+            assert!(
+                offset_y > 10.0,
+                "expected VR drag to scroll mm_dd_scroll, got offset_y={offset_y}"
+            );
+            assert!(
+                (&*handle).state.main_menu.active_dropdown.is_some(),
+                "VR drag-scroll must not accidentally click an option and close the dropdown"
+            );
+
+            lumenic_cvr_destroy(handle);
+        }
+    }
+
+    #[test]
     fn image_header_precheck_rejects_oversized_png_and_allows_valid() {
         let mut png_bomb = Vec::from(&b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"[..]);
         png_bomb.extend_from_slice(&30_000u32.to_be_bytes());
@@ -2947,6 +3059,160 @@ mod tests {
         gif_bomb.extend_from_slice(&5000u16.to_le_bytes());
         gif_bomb.extend_from_slice(&5000u16.to_le_bytes());
         assert!(check_image_header_dimensions(&gif_bomb, "test").is_err());
+    }
+
+    #[test]
+    fn ffi_main_menu_props_long_press_triggers_delete_mode_and_suppresses_click() {
+        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        assert!(!handle.is_null());
+
+        unsafe {
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+            let props_rect = {
+                let hnd = &*handle;
+                hnd.host
+                    .surface(hnd.main_surface)
+                    .unwrap()
+                    .ui()
+                    .semantics()
+                    .iter()
+                    .find(|n| n.label == "Props" && n.bounds.y > 600.0)
+                    .map(|n| n.bounds)
+                    .expect("expected Main Menu Props dock button")
+            };
+            let cx = props_rect.x + props_rect.w * 0.5;
+            let cy = props_rect.y + props_rect.h * 0.5;
+
+            lumenic_cvr_pointer_move(handle, SURFACE_MAIN, cx, cy);
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+            lumenic_cvr_pointer_down(handle, SURFACE_MAIN, 0);
+
+            // Step without moving the pointer until the 0.55s hold threshold is crossed.
+            for _ in 0..7 {
+                let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.1, false);
+            }
+
+            let mut out_ptr = std::ptr::null();
+            let mut out_len = 0usize;
+            assert!(lumenic_cvr_poll_actions_json(
+                handle,
+                &mut out_ptr,
+                &mut out_len
+            ));
+            let json = std::str::from_utf8(slice::from_raw_parts(out_ptr, out_len)).unwrap();
+            assert!(
+                json.contains("TogglePropDeleteMode"),
+                "expected TogglePropDeleteMode on long press, got: {json}"
+            );
+
+            // Releasing after long press must NOT navigate to the Props tab.
+            lumenic_cvr_pointer_up(handle, SURFACE_MAIN, 0);
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+            assert_eq!(
+                (&*handle).state.main_menu.active_tab,
+                "home",
+                "releasing after long press must suppress normal tab navigation click"
+            );
+
+            lumenic_cvr_destroy(handle);
+        }
+    }
+
+    #[test]
+    fn ffi_ext_button_long_press_and_double_click_dispatch() {
+        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        assert!(!handle.is_null());
+
+        unsafe {
+            let ext_json = r#"{
+                "qm_active_page": {
+                    "ext_id": "test.ext",
+                    "tab_id": "main",
+                    "page_id": "main",
+                    "title": "Gesture Test",
+                    "root": {
+                        "kind": "button",
+                        "id": "g_btn",
+                        "text": "Hold Or Double",
+                        "has_double_click": true,
+                        "has_long_press": true,
+                        "long_press_secs": 0.4
+                    }
+                }
+            }"#;
+            assert!(lumenic_cvr_push_extensions_json(
+                handle,
+                ext_json.as_ptr(),
+                ext_json.len()
+            ));
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
+
+            let btn_rect = {
+                let hnd = &*handle;
+                hnd.host
+                    .surface(hnd.quick_surface)
+                    .unwrap()
+                    .ui()
+                    .semantics()
+                    .iter()
+                    .find(|n| n.label == "Hold Or Double")
+                    .map(|n| n.bounds)
+                    .expect("expected extension gesture button")
+            };
+            let cx = btn_rect.x + btn_rect.w * 0.5;
+            let cy = btn_rect.y + btn_rect.h * 0.5;
+
+            lumenic_cvr_pointer_move(handle, SURFACE_QUICK, cx, cy);
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
+
+            // 1. Long press emits "long_press" and suppresses release "click".
+            lumenic_cvr_pointer_down(handle, SURFACE_QUICK, 0);
+            for _ in 0..6 {
+                let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.1, false);
+            }
+            lumenic_cvr_pointer_up(handle, SURFACE_QUICK, 0);
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
+
+            let mut out_ptr = std::ptr::null();
+            let mut out_len = 0usize;
+            assert!(lumenic_cvr_poll_actions_json(
+                handle,
+                &mut out_ptr,
+                &mut out_len
+            ));
+            let lp_json = std::str::from_utf8(slice::from_raw_parts(out_ptr, out_len)).unwrap();
+            assert!(
+                lp_json.contains("\"kind\":\"long_press\""),
+                "expected long_press ExtEvent, got: {lp_json}"
+            );
+            assert!(
+                !lp_json.contains("\"kind\":\"click\""),
+                "release after long_press must not also emit click, got: {lp_json}"
+            );
+
+            // 2. Quick double click emits "double_click".
+            lumenic_cvr_pointer_down(handle, SURFACE_QUICK, 0);
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
+            lumenic_cvr_pointer_up(handle, SURFACE_QUICK, 0);
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
+            lumenic_cvr_pointer_down(handle, SURFACE_QUICK, 0);
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
+            lumenic_cvr_pointer_up(handle, SURFACE_QUICK, 0);
+            let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
+
+            assert!(lumenic_cvr_poll_actions_json(
+                handle,
+                &mut out_ptr,
+                &mut out_len
+            ));
+            let dc_json = std::str::from_utf8(slice::from_raw_parts(out_ptr, out_len)).unwrap();
+            assert!(
+                dc_json.contains("\"kind\":\"double_click\""),
+                "expected double_click ExtEvent, got: {dc_json}"
+            );
+
+            lumenic_cvr_destroy(handle);
+        }
     }
 }
 }

@@ -431,7 +431,6 @@ internal sealed class SocialService
             bucket.Loading = true;
             bucket.Error = string.Empty;
             detailSeq = _userDetailSeq;
-            _qmDirty = true;
         }
         _onDirty?.Invoke();
 
@@ -800,6 +799,62 @@ internal sealed class SocialService
         _onDirty?.Invoke();
     }
 
+    private void RunGroupMutation(
+        string groupId,
+        ApiConnection.ApiOperation operation,
+        object payload,
+        string fallbackError,
+        Action<GroupDetailDto> onSuccess,
+        bool trackSaving = true)
+    {
+        if (trackSaving)
+        {
+            lock (_lock)
+            {
+                if (_groupDetail != null && string.Equals(_groupDetail.Id, groupId, StringComparison.OrdinalIgnoreCase))
+                {
+                    _groupDetail.Saving = true;
+                    _groupDetail.StatusMsg = string.Empty;
+                    _groupDetail.Error = string.Empty;
+                }
+            }
+            _onDirty?.Invoke();
+        }
+
+        Task.Run(async () =>
+        {
+            try
+            {
+                var resp = await ApiConnection.MakeRequest<object>(operation, payload).ConfigureAwait(false);
+                lock (_lock)
+                {
+                    if (_groupDetail != null && string.Equals(_groupDetail.Id, groupId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (trackSaving)
+                            _groupDetail.Saving = false;
+                        if (resp != null && resp.IsSuccessStatusCode)
+                            onSuccess(_groupDetail);
+                        else
+                            _groupDetail.Error = resp?.Message ?? fallbackError;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                lock (_lock)
+                {
+                    if (_groupDetail != null && string.Equals(_groupDetail.Id, groupId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (trackSaving)
+                            _groupDetail.Saving = false;
+                        _groupDetail.Error = ex.Message;
+                    }
+                }
+            }
+            _onDirty?.Invoke();
+        });
+    }
+
     public void UpdateGroupSettings(string groupId, bool listed, int memberPubIdx, int eventPubIdx, int joinPrivIdx)
     {
         if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(groupId))
@@ -816,65 +871,26 @@ internal sealed class SocialService
         var eventPub = (ABI_RC.Core.Networking.API.Responses.GroupResponses.GroupEnums.SettingEventPublicity)eventPubIdx;
         var joinPriv = (ABI_RC.Core.Networking.API.Responses.GroupResponses.GroupEnums.SettingPrivacyJoin)joinPrivIdx;
 
-        lock (_lock)
-        {
-            if (_groupDetail != null && string.Equals(_groupDetail.Id, groupId, StringComparison.OrdinalIgnoreCase))
+        RunGroupMutation(
+            groupId,
+            ApiConnection.ApiOperation.GroupSettingsUpdate,
+            new
             {
-                _groupDetail.Saving = true;
-                _groupDetail.StatusMsg = string.Empty;
-                _groupDetail.Error = string.Empty;
-            }
-        }
-        _onDirty?.Invoke();
-
-        Task.Run(async () =>
-        {
-            try
+                groupId,
+                listed,
+                memberPublicity = memberPub.ToString(),
+                eventPublicity = eventPub.ToString(),
+                privacyJoin = joinPriv.ToString()
+            },
+            "Failed to save group settings.",
+            g =>
             {
-                var resp = await ApiConnection.MakeRequest<object>(
-                    ApiConnection.ApiOperation.GroupSettingsUpdate,
-                    new
-                    {
-                        groupId,
-                        listed,
-                        memberPublicity = memberPub.ToString(),
-                        eventPublicity = eventPub.ToString(),
-                        privacyJoin = joinPriv.ToString()
-                    }).ConfigureAwait(false);
-
-                lock (_lock)
-                {
-                    if (_groupDetail != null && string.Equals(_groupDetail.Id, groupId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        _groupDetail.Saving = false;
-                        if (resp != null && resp.IsSuccessStatusCode)
-                        {
-                            _groupDetail.SettingListed = listed;
-                            _groupDetail.SettingMemberPublicity = memberPubIdx;
-                            _groupDetail.SettingEventPublicity = eventPubIdx;
-                            _groupDetail.SettingPrivacyJoin = joinPrivIdx;
-                            _groupDetail.StatusMsg = "Group settings saved.";
-                        }
-                        else
-                        {
-                            _groupDetail.Error = resp?.Message ?? "Failed to save group settings.";
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                lock (_lock)
-                {
-                    if (_groupDetail != null && string.Equals(_groupDetail.Id, groupId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        _groupDetail.Saving = false;
-                        _groupDetail.Error = ex.Message;
-                    }
-                }
-            }
-            _onDirty?.Invoke();
-        });
+                g.SettingListed = listed;
+                g.SettingMemberPublicity = memberPubIdx;
+                g.SettingEventPublicity = eventPubIdx;
+                g.SettingPrivacyJoin = joinPrivIdx;
+                g.StatusMsg = "Group settings saved.";
+            });
     }
 
     public void UpdateGroupName(string groupId, string newName)
@@ -883,54 +899,16 @@ internal sealed class SocialService
             return;
 
         string trimmed = newName.Trim();
-        lock (_lock)
-        {
-            if (_groupDetail != null && _groupDetail.Id == groupId)
+        RunGroupMutation(
+            groupId,
+            ApiConnection.ApiOperation.GroupNameUpdate,
+            new { groupId, name = trimmed },
+            "Failed to update group name.",
+            g =>
             {
-                _groupDetail.Saving = true;
-                _groupDetail.StatusMsg = string.Empty;
-                _groupDetail.Error = string.Empty;
-            }
-        }
-        _onDirty?.Invoke();
-
-        Task.Run(async () =>
-        {
-            try
-            {
-                var resp = await ApiConnection.MakeRequest<object>(
-                    ApiConnection.ApiOperation.GroupNameUpdate,
-                    new { groupId, name = trimmed });
-                lock (_lock)
-                {
-                    if (_groupDetail != null && _groupDetail.Id == groupId)
-                    {
-                        _groupDetail.Saving = false;
-                        if (resp != null && resp.IsSuccessStatusCode)
-                        {
-                            _groupDetail.Name = trimmed;
-                            _groupDetail.StatusMsg = "Group name updated.";
-                        }
-                        else
-                        {
-                            _groupDetail.Error = resp?.Message ?? "Failed to update group name.";
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                lock (_lock)
-                {
-                    if (_groupDetail != null && _groupDetail.Id == groupId)
-                    {
-                        _groupDetail.Saving = false;
-                        _groupDetail.Error = ex.Message;
-                    }
-                }
-            }
-            _onDirty?.Invoke();
-        });
+                g.Name = trimmed;
+                g.StatusMsg = "Group name updated.";
+            });
     }
 
     public void UpdateGroupDescription(string groupId, string newDesc)
@@ -939,54 +917,16 @@ internal sealed class SocialService
             return;
 
         string safeDesc = newDesc ?? string.Empty;
-        lock (_lock)
-        {
-            if (_groupDetail != null && _groupDetail.Id == groupId)
+        RunGroupMutation(
+            groupId,
+            ApiConnection.ApiOperation.GroupDescUpdate,
+            new { groupId, description = safeDesc },
+            "Failed to update group description.",
+            g =>
             {
-                _groupDetail.Saving = true;
-                _groupDetail.StatusMsg = string.Empty;
-                _groupDetail.Error = string.Empty;
-            }
-        }
-        _onDirty?.Invoke();
-
-        Task.Run(async () =>
-        {
-            try
-            {
-                var resp = await ApiConnection.MakeRequest<object>(
-                    ApiConnection.ApiOperation.GroupDescUpdate,
-                    new { groupId, description = safeDesc });
-                lock (_lock)
-                {
-                    if (_groupDetail != null && _groupDetail.Id == groupId)
-                    {
-                        _groupDetail.Saving = false;
-                        if (resp != null && resp.IsSuccessStatusCode)
-                        {
-                            _groupDetail.Description = safeDesc;
-                            _groupDetail.StatusMsg = "Group description updated.";
-                        }
-                        else
-                        {
-                            _groupDetail.Error = resp?.Message ?? "Failed to update group description.";
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                lock (_lock)
-                {
-                    if (_groupDetail != null && _groupDetail.Id == groupId)
-                    {
-                        _groupDetail.Saving = false;
-                        _groupDetail.Error = ex.Message;
-                    }
-                }
-            }
-            _onDirty?.Invoke();
-        });
+                g.Description = safeDesc;
+                g.StatusMsg = "Group description updated.";
+            });
     }
 
     public void KickGroupMember(string groupId, string targetId)
@@ -994,28 +934,68 @@ internal sealed class SocialService
         if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(groupId) || string.IsNullOrWhiteSpace(targetId))
             return;
 
+        RunGroupMutation(
+            groupId,
+            ApiConnection.ApiOperation.GroupKickUser,
+            new { groupId, targetId },
+            "Failed to kick member.",
+            g =>
+            {
+                g.Members.RemoveAll(m => string.Equals(m.Id, targetId, StringComparison.OrdinalIgnoreCase));
+                g.MemberCount = Math.Max(1, g.MemberCount - 1);
+                g.StatusMsg = "Member kicked.";
+            },
+            trackSaving: false);
+    }
+
+    public void JoinGroup(string groupId, bool requestOnly = false)
+    {
+        if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(groupId))
+            return;
+
+        string myId = MetaPort.Instance?.ownerId ?? AuthManager.UserId ?? string.Empty;
+        var op = requestOnly
+            ? ApiConnection.ApiOperation.GroupRequestJoin
+            : ApiConnection.ApiOperation.GroupJoin;
+        string fallbackError = requestOnly
+            ? "Failed to send join request."
+            : "Failed to join group.";
+
         Task.Run(async () =>
         {
             try
             {
-                var resp = await ApiConnection.MakeRequest<object>(
-                    ApiConnection.ApiOperation.GroupKickUser,
-                    new { groupId, targetId });
-                lock (_lock)
+                var resp = await ApiConnection.MakeRequest<object>(op, new { groupId });
+                if (resp != null && resp.IsSuccessStatusCode)
                 {
-                    if (_groupDetail != null && _groupDetail.Id == groupId)
+                    if (requestOnly)
                     {
-                        if (resp != null && resp.IsSuccessStatusCode)
+                        lock (_lock)
                         {
-                            _groupDetail.Members.RemoveAll(m => string.Equals(m.Id, targetId, StringComparison.OrdinalIgnoreCase));
-                            _groupDetail.MemberCount = Math.Max(1, _groupDetail.MemberCount - 1);
-                            _groupDetail.StatusMsg = "Member kicked.";
+                            if (_groupDetail != null && _groupDetail.Id == groupId)
+                            {
+                                _groupDetail.Error = string.Empty;
+                                _groupDetail.StatusMsg = "Join request sent.";
+                            }
                         }
-                        else
-                        {
-                            _groupDetail.Error = resp?.Message ?? "Failed to kick member.";
-                        }
+                        _onDirty?.Invoke();
                     }
+                    else
+                    {
+                        LoadGroupDetail(groupId);
+                        await RefreshLocalUserDetailIfOpenAsync(myId);
+                        if (!string.IsNullOrEmpty(myId))
+                            await FetchLocalProfileAsync(myId);
+                    }
+                }
+                else
+                {
+                    lock (_lock)
+                    {
+                        if (_groupDetail != null && _groupDetail.Id == groupId)
+                            _groupDetail.Error = resp?.Message ?? fallbackError;
+                    }
+                    _onDirty?.Invoke();
                 }
             }
             catch (Exception ex)
@@ -1025,12 +1005,18 @@ internal sealed class SocialService
                     if (_groupDetail != null && _groupDetail.Id == groupId)
                         _groupDetail.Error = ex.Message;
                 }
+                _onDirty?.Invoke();
             }
-            _onDirty?.Invoke();
         });
     }
 
     public void LeaveGroup(string groupId)
+        => RemoveGroupAsync(groupId, ApiConnection.ApiOperation.GroupLeave, "Failed to leave group.");
+
+    public void DeleteGroup(string groupId)
+        => RemoveGroupAsync(groupId, ApiConnection.ApiOperation.GroupDelete, "Failed to delete group.");
+
+    private void RemoveGroupAsync(string groupId, ApiConnection.ApiOperation operation, string fallbackError)
     {
         if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(groupId))
             return;
@@ -1040,30 +1026,30 @@ internal sealed class SocialService
         {
             try
             {
-                var resp = await ApiConnection.MakeRequest<object>(
-                    ApiConnection.ApiOperation.GroupLeave,
-                    new { groupId });
+                var resp = await ApiConnection.MakeRequest<object>(operation, new { groupId });
                 if (resp != null && resp.IsSuccessStatusCode)
                 {
-                    CloseGroupDetail();
-                    if (!string.IsNullOrEmpty(myId))
+                    lock (_lock)
                     {
-                        int seq = -1;
-                        lock (_lock)
-                        {
-                            if (_userDetail != null && string.Equals(_userDetail.Id, myId, StringComparison.OrdinalIgnoreCase))
-                                seq = _userDetailSeq;
-                        }
-                        if (seq >= 0)
-                            await FetchUserDetailAsync(myId, true, seq);
+                        _myGroups.RemoveAll(g => string.Equals(g.Id, groupId, StringComparison.OrdinalIgnoreCase));
+                        _qmDirty = true;
                     }
+                    if (operation == ApiConnection.ApiOperation.GroupLeave)
+                    {
+                        LoadGroupDetail(groupId);
+                    }
+                    else
+                    {
+                        CloseGroupDetail();
+                    }
+                    await RefreshLocalUserDetailIfOpenAsync(myId);
                 }
                 else
                 {
                     lock (_lock)
                     {
                         if (_groupDetail != null && _groupDetail.Id == groupId)
-                            _groupDetail.Error = resp?.Message ?? "Failed to leave group.";
+                            _groupDetail.Error = resp?.Message ?? fallbackError;
                     }
                     _onDirty?.Invoke();
                 }
@@ -1080,54 +1066,18 @@ internal sealed class SocialService
         });
     }
 
-    public void DeleteGroup(string groupId)
+    private async Task RefreshLocalUserDetailIfOpenAsync(string myId)
     {
-        if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(groupId))
+        if (string.IsNullOrEmpty(myId))
             return;
-
-        string myId = MetaPort.Instance?.ownerId ?? AuthManager.UserId ?? string.Empty;
-        Task.Run(async () =>
+        int seq = -1;
+        lock (_lock)
         {
-            try
-            {
-                var resp = await ApiConnection.MakeRequest<object>(
-                    ApiConnection.ApiOperation.GroupDelete,
-                    new { groupId });
-                if (resp != null && resp.IsSuccessStatusCode)
-                {
-                    CloseGroupDetail();
-                    if (!string.IsNullOrEmpty(myId))
-                    {
-                        int seq = -1;
-                        lock (_lock)
-                        {
-                            if (_userDetail != null && string.Equals(_userDetail.Id, myId, StringComparison.OrdinalIgnoreCase))
-                                seq = _userDetailSeq;
-                        }
-                        if (seq >= 0)
-                            await FetchUserDetailAsync(myId, true, seq);
-                    }
-                }
-                else
-                {
-                    lock (_lock)
-                    {
-                        if (_groupDetail != null && _groupDetail.Id == groupId)
-                            _groupDetail.Error = resp?.Message ?? "Failed to delete group.";
-                    }
-                    _onDirty?.Invoke();
-                }
-            }
-            catch (Exception ex)
-            {
-                lock (_lock)
-                {
-                    if (_groupDetail != null && _groupDetail.Id == groupId)
-                        _groupDetail.Error = ex.Message;
-                }
-                _onDirty?.Invoke();
-            }
-        });
+            if (_userDetail != null && string.Equals(_userDetail.Id, myId, StringComparison.OrdinalIgnoreCase))
+                seq = _userDetailSeq;
+        }
+        if (seq >= 0)
+            await FetchUserDetailAsync(myId, true, seq);
     }
 
     private static bool IsGroupStaffMember(string role, string memberId, string ownerId)
@@ -1411,69 +1361,34 @@ internal sealed class SocialService
         _onDirty?.Invoke();
     }
 
-    public void SetPlayerMute(string userId, bool muted)
+    private void ApplySelfModeration(string userId, string label, Action<CVRSettings> apply)
     {
         if (string.IsNullOrWhiteSpace(userId) || MetaPort.Instance?.SelfModerationManager == null)
             return;
         try
         {
             MetaPort.Instance.SelfModerationManager.currentUserId = userId;
-            MetaPort.Instance.settings?.SetSettingsBool("SelfModerationMute", muted);
+            if (MetaPort.Instance.settings != null)
+                apply(MetaPort.Instance.settings);
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] SetPlayerMute failed: {ex.Message}");
+            MelonLogger.Warning($"[LumenicMenu] {label} failed: {ex.Message}");
         }
         _onDirty?.Invoke();
     }
+
+    public void SetPlayerMute(string userId, bool muted)
+        => ApplySelfModeration(userId, nameof(SetPlayerMute), s => s.SetSettingsBool("SelfModerationMute", muted));
 
     public void SetPlayerVoiceVolume(string userId, int volume)
-    {
-        if (string.IsNullOrWhiteSpace(userId) || MetaPort.Instance?.SelfModerationManager == null)
-            return;
-        try
-        {
-            MetaPort.Instance.SelfModerationManager.currentUserId = userId;
-            MetaPort.Instance.settings?.SetSettingsInt("SelfModerationVolume", UnityEngine.Mathf.Clamp(volume, 0, 200));
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] SetPlayerVoiceVolume failed: {ex.Message}");
-        }
-        _onDirty?.Invoke();
-    }
+        => ApplySelfModeration(userId, nameof(SetPlayerVoiceVolume), s => s.SetSettingsInt("SelfModerationVolume", UnityEngine.Mathf.Clamp(volume, 0, 200)));
 
     public void SetPlayerAvatarVisibility(string userId, int mode)
-    {
-        if (string.IsNullOrWhiteSpace(userId) || MetaPort.Instance?.SelfModerationManager == null)
-            return;
-        try
-        {
-            MetaPort.Instance.SelfModerationManager.currentUserId = userId;
-            MetaPort.Instance.settings?.SetSettingsInt("SelfModerationUsersAvatars", UnityEngine.Mathf.Clamp(mode, 0, 2));
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] SetPlayerAvatarVisibility failed: {ex.Message}");
-        }
-        _onDirty?.Invoke();
-    }
+        => ApplySelfModeration(userId, nameof(SetPlayerAvatarVisibility), s => s.SetSettingsInt("SelfModerationUsersAvatars", UnityEngine.Mathf.Clamp(mode, 0, 2)));
 
     public void SetPlayerPropVisibility(string userId, int mode)
-    {
-        if (string.IsNullOrWhiteSpace(userId) || MetaPort.Instance?.SelfModerationManager == null)
-            return;
-        try
-        {
-            MetaPort.Instance.SelfModerationManager.currentUserId = userId;
-            MetaPort.Instance.settings?.SetSettingsInt("SelfModerationUsersProps", UnityEngine.Mathf.Clamp(mode, 0, 2));
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] SetPlayerPropVisibility failed: {ex.Message}");
-        }
-        _onDirty?.Invoke();
-    }
+        => ApplySelfModeration(userId, nameof(SetPlayerPropVisibility), s => s.SetSettingsInt("SelfModerationUsersProps", UnityEngine.Mathf.Clamp(mode, 0, 2)));
 
     public void ReloadPlayerAvatar(string userId)
     {
@@ -2051,60 +1966,31 @@ internal sealed class SocialService
     {
         if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(badgeId))
             return;
-
-        string myId = MetaPort.Instance?.ownerId ?? AuthManager.UserId;
-        Task.Run(async () =>
-        {
-            try
-            {
-                var op = featured
-                    ? ApiConnection.ApiOperation.SetFeaturedBadge
-                    : ApiConnection.ApiOperation.SetUnfeaturedBadge;
-                var resp = await ApiConnection.MakeRequest<object>(op, new { badgeId });
-                if (resp != null && resp.IsSuccessStatusCode && !string.IsNullOrEmpty(myId))
-                {
-                    await FetchLocalProfileAsync(myId);
-                    int seq = -1;
-                    lock (_lock)
-                    {
-                        if (_userDetail != null && string.Equals(_userDetail.Id, myId, StringComparison.OrdinalIgnoreCase))
-                            seq = _userDetailSeq;
-                    }
-                    if (seq >= 0)
-                        await FetchUserDetailAsync(myId, true, seq);
-                }
-            }
-            catch
-            {
-                // Non-fatal.
-            }
-        });
+        var op = featured
+            ? ApiConnection.ApiOperation.SetFeaturedBadge
+            : ApiConnection.ApiOperation.SetUnfeaturedBadge;
+        RunFeaturedProfileUpdate(op, new { badgeId });
     }
 
     public void SetFeaturedGroup(string groupId)
     {
         if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(groupId))
             return;
+        RunFeaturedProfileUpdate(ApiConnection.ApiOperation.GroupSetFeatured, new { id = groupId });
+    }
 
+    private void RunFeaturedProfileUpdate(ApiConnection.ApiOperation op, object payload)
+    {
         string myId = MetaPort.Instance?.ownerId ?? AuthManager.UserId;
         Task.Run(async () =>
         {
             try
             {
-                var resp = await ApiConnection.MakeRequest<object>(
-                    ApiConnection.ApiOperation.GroupSetFeatured,
-                    new { id = groupId });
+                var resp = await ApiConnection.MakeRequest<object>(op, payload);
                 if (resp != null && resp.IsSuccessStatusCode && !string.IsNullOrEmpty(myId))
                 {
                     await FetchLocalProfileAsync(myId);
-                    int seq = -1;
-                    lock (_lock)
-                    {
-                        if (_userDetail != null && string.Equals(_userDetail.Id, myId, StringComparison.OrdinalIgnoreCase))
-                            seq = _userDetailSeq;
-                    }
-                    if (seq >= 0)
-                        await FetchUserDetailAsync(myId, true, seq);
+                    await RefreshLocalUserDetailIfOpenAsync(myId);
                 }
             }
             catch
@@ -2115,19 +2001,40 @@ internal sealed class SocialService
     }
 
     private static string FormatInstancePrivacy(ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType privacy)
+        => ABI_RC.Core.Networking.IO.Instancing.Instances.GetPrettyInstanceName(privacy) ?? string.Empty;
+
+    private static List<UserGroupDto> MapUserGroups(OwnedMemberGroupResponse data, string featuredGroupId)
     {
-        return privacy switch
+        var list = new List<UserGroupDto>();
+        if (data == null)
+            return list;
+
+        void AddRange(IEnumerable<GroupResponse> src, bool isOwner)
         {
-            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.Public => "Public",
-            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.FriendsOfFriends => "Friends+",
-            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.Friends => "Friends",
-            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.Group => "Group",
-            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.GroupPlus => "Group+",
-            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.GroupPublic => "Group Public",
-            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.EveryoneCanInvite => "Invite+",
-            ABI_RC.Core.Networking.IO.Instancing.Instances.InstancePrivacyType.OwnerMustInvite => "Invite Only",
-            _ => string.Empty
-        };
+            if (src == null) return;
+            foreach (GroupResponse g in src)
+            {
+                if (g == null || string.IsNullOrEmpty(g.Name)) continue;
+                string gid = g.Id.ToString();
+                if (!isOwner && list.Any(x => string.Equals(x.Id, gid, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                list.Add(new UserGroupDto
+                {
+                    Id = gid,
+                    Name = g.Name ?? string.Empty,
+                    Tag = g.Tag ?? string.Empty,
+                    ImageUrl = g.Image != null ? g.Image.ToString() : string.Empty,
+                    MemberCount = g.MemberCount,
+                    IsOwner = isOwner,
+                    IsFeatured = !string.IsNullOrEmpty(featuredGroupId)
+                        && string.Equals(gid, featuredGroupId, StringComparison.OrdinalIgnoreCase)
+                });
+            }
+        }
+
+        AddRange(data.Owned, true);
+        AddRange(data.Member, false);
+        return list;
     }
 
     private static Dictionary<string, UserOnlineChangeCohtml> GetOnlineStateMap()
@@ -2167,50 +2074,7 @@ internal sealed class SocialService
             if (resp?.Data != null)
             {
                 string featuredGroupId = resp.Data.FeaturedGroup?.Id ?? string.Empty;
-                var myGroups = new List<UserGroupDto>();
-                if (groupsResp?.Data != null)
-                {
-                    if (groupsResp.Data.Owned != null)
-                    {
-                        foreach (GroupResponse g in groupsResp.Data.Owned)
-                        {
-                            if (g == null || string.IsNullOrEmpty(g.Name)) continue;
-                            string gid = g.Id.ToString();
-                            myGroups.Add(new UserGroupDto
-                            {
-                                Id = gid,
-                                Name = g.Name ?? string.Empty,
-                                Tag = g.Tag ?? string.Empty,
-                                ImageUrl = g.Image != null ? g.Image.ToString() : string.Empty,
-                                MemberCount = g.MemberCount,
-                                IsOwner = true,
-                                IsFeatured = !string.IsNullOrEmpty(featuredGroupId)
-                                    && string.Equals(gid, featuredGroupId, StringComparison.OrdinalIgnoreCase)
-                            });
-                        }
-                    }
-                    if (groupsResp.Data.Member != null)
-                    {
-                        foreach (GroupResponse g in groupsResp.Data.Member)
-                        {
-                            if (g == null || string.IsNullOrEmpty(g.Name)) continue;
-                            string gid = g.Id.ToString();
-                            if (myGroups.Any(x => string.Equals(x.Id, gid, StringComparison.OrdinalIgnoreCase)))
-                                continue;
-                            myGroups.Add(new UserGroupDto
-                            {
-                                Id = gid,
-                                Name = g.Name ?? string.Empty,
-                                Tag = g.Tag ?? string.Empty,
-                                ImageUrl = g.Image != null ? g.Image.ToString() : string.Empty,
-                                MemberCount = g.MemberCount,
-                                IsOwner = false,
-                                IsFeatured = !string.IsNullOrEmpty(featuredGroupId)
-                                    && string.Equals(gid, featuredGroupId, StringComparison.OrdinalIgnoreCase)
-                            });
-                        }
-                    }
-                }
+                var myGroups = MapUserGroups(groupsResp?.Data, featuredGroupId);
 
                 lock (_lock)
                 {
@@ -2346,7 +2210,6 @@ internal sealed class SocialService
             bucket.Loaded = string.IsNullOrEmpty(error);
             bucket.Error = error;
             bucket.Items = items;
-            _qmDirty = true;
         }
         _onDirty?.Invoke();
     }
@@ -2498,49 +2361,7 @@ internal sealed class SocialService
                 }
             }
 
-            if (groupsResp?.Data != null)
-            {
-                if (groupsResp.Data.Owned != null)
-                {
-                    foreach (GroupResponse g in groupsResp.Data.Owned)
-                    {
-                        if (g == null || string.IsNullOrEmpty(g.Name)) continue;
-                        string gid = g.Id.ToString();
-                        next.Groups.Add(new UserGroupDto
-                        {
-                            Id = gid,
-                            Name = g.Name ?? string.Empty,
-                            Tag = g.Tag ?? string.Empty,
-                            ImageUrl = g.Image != null ? g.Image.ToString() : string.Empty,
-                            MemberCount = g.MemberCount,
-                            IsOwner = true,
-                            IsFeatured = !string.IsNullOrEmpty(featuredGroupId)
-                                && string.Equals(gid, featuredGroupId, StringComparison.OrdinalIgnoreCase)
-                        });
-                    }
-                }
-                if (groupsResp.Data.Member != null)
-                {
-                    foreach (GroupResponse g in groupsResp.Data.Member)
-                    {
-                        if (g == null || string.IsNullOrEmpty(g.Name)) continue;
-                        string gid = g.Id.ToString();
-                        if (next.Groups.Any(x => string.Equals(x.Id, gid, StringComparison.OrdinalIgnoreCase)))
-                            continue;
-                        next.Groups.Add(new UserGroupDto
-                        {
-                            Id = gid,
-                            Name = g.Name ?? string.Empty,
-                            Tag = g.Tag ?? string.Empty,
-                            ImageUrl = g.Image != null ? g.Image.ToString() : string.Empty,
-                            MemberCount = g.MemberCount,
-                            IsOwner = false,
-                            IsFeatured = !string.IsNullOrEmpty(featuredGroupId)
-                                && string.Equals(gid, featuredGroupId, StringComparison.OrdinalIgnoreCase)
-                        });
-                    }
-                }
-            }
+            next.Groups.AddRange(MapUserGroups(groupsResp?.Data, featuredGroupId));
 
             lock (_lock)
             {

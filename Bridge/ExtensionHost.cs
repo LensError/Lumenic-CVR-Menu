@@ -109,9 +109,6 @@ internal sealed class ExtensionHost
     private string _lastPushedJson = string.Empty;
     private int _slotSeq;
 
-    public bool IsQmExtensionActive => !string.IsNullOrEmpty(_activeQmTabKey);
-    public bool IsMmExtensionActive => !string.IsNullOrEmpty(_activeMmTabKey);
-
     public void MarkDirty() => _dirty = true;
 
     public void ClearActiveTab(ExtSurface surface)
@@ -632,7 +629,7 @@ internal sealed class ExtensionHost
         while (_pendingToasts.TryDequeue(out var toast))
         {
             LumenicMenuMod.Instance?.UiLib?.HandleShowAlertToast(toast.Text, Math.Max(1, (int)Math.Round(toast.Duration)));
-            LumenicMenuMod.Instance?.MarkStateDirty();
+            LumenicMenuMod.Instance?.MarkStateDirty(StateDomain.UiLib);
         }
 
         while (_pendingHudBadgePrefixClears.TryDequeue(out string prefix))
@@ -744,6 +741,14 @@ internal sealed class ExtensionHost
                 case "click":
                     if (table.Clicks.TryGetValue(nodeId, out var onClick))
                         onClick?.Invoke();
+                    break;
+                case "double_click":
+                    if (table.DoubleClicks.TryGetValue(nodeId, out var onDoubleClick))
+                        onDoubleClick?.Invoke();
+                    break;
+                case "long_press":
+                    if (table.LongPresses.TryGetValue(nodeId, out var onLongPress))
+                        onLongPress?.Invoke();
                     break;
                 case "change":
                     if (table.BoolChanges.TryGetValue(nodeId, out var onBool))

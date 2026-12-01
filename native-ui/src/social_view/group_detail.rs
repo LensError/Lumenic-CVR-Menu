@@ -111,38 +111,12 @@ fn render_member_avatar(
     role_col: Color,
     size: f32,
 ) {
-    if !image_key.is_empty() {
-        if let Some(tex) = state.main_textures.get(image_key) {
-            ui.img(tex)
-                .w(size)
-                .h(size)
-                .fit(ImageFit::Cover)
-                .hexagon_pointy()
-                .r(3.0)
-                .bd(1.5, tint_alpha(role_col, 175));
-            return;
-        }
-    }
-    let init = name
-        .chars()
-        .next()
-        .unwrap_or('M')
-        .to_ascii_uppercase()
-        .to_string();
-    ui.col(|ui| {
-        ui.txt(&init)
-            .sz(crate::theme::fs((size * 0.36).clamp(10.0, 16.0)))
-            .bold()
-            .align(TextAlign::Center)
-            .fg(role_col);
-    })
-    .center()
-    .w(size)
-    .h(size)
-    .bg(tint_alpha(role_col, 28))
-    .bd(1.5, tint_alpha(role_col, 155))
-    .hexagon_pointy()
-    .r(3.0);
+    let tex = if !image_key.is_empty() {
+        state.main_textures.get(image_key)
+    } else {
+        None
+    };
+    crate::widgets::hex_avatar(ui, tex, name, 'M', size, role_col, 1.5);
 }
 
 /// Renders the member-first Group Detail view:
@@ -296,6 +270,77 @@ pub fn render_group_detail_view(
             })
             .gap(1.5)
             .grow(1.0);
+
+            if !gd.loading && !gd.id.is_empty() {
+                crate::widgets::copy_id_btn(
+                    ui,
+                    &mut state.main_gestures,
+                    "mm_gd_copy_id",
+                    &gd.id,
+                    accent,
+                    actions,
+                );
+            }
+
+            if !gd.loading && !gd.id.is_empty() && !gd.is_member {
+                if gd.setting_privacy_join == 0 || gd.setting_privacy_join == 1 {
+                    let is_req = gd.setting_privacy_join == 1;
+                    let fb = state
+                        .main_gestures
+                        .feedback_label("mm_gd_hdr_join")
+                        .map(|s| s.to_string());
+                    let lbl = fb.as_deref().unwrap_or(if is_req {
+                        "Request to Join"
+                    } else {
+                        "Join Group"
+                    });
+                    let col = if fb.is_some() || !is_req {
+                        EMERALD
+                    } else {
+                        accent
+                    };
+                    if ui
+                        .btn_with("mm_gd_hdr_join", |ui| {
+                            ui.row(|ui| {
+                                icons::icon(
+                                    ui,
+                                    if fb.is_some() {
+                                        icons::CHECK
+                                    } else {
+                                        icons::PLAYERS
+                                    },
+                                    12.5,
+                                )
+                                .fg(col);
+                                ui.txt(lbl)
+                                    .sz(crate::theme::fs(10.5))
+                                    .semibold()
+                                    .fg(TEXT_PRIMARY);
+                            })
+                            .center()
+                            .gap(4.0);
+                        })
+                        .px(10.0)
+                        .py(5.5)
+                        .bg(tint_alpha(col, 44))
+                        .hover_bg(tint_alpha(col, 78))
+                        .bd(1.0, tint_alpha(col, 185))
+                        .bevel_rounded(5.5, 1.3)
+                        .clicked()
+                    {
+                        push_click(actions);
+                        state.main_gestures.set_feedback(
+                            "mm_gd_hdr_join",
+                            if is_req { "Requested!" } else { "Joining..." },
+                            1.8,
+                        );
+                        actions.push(UiAction::SocialJoinGroup {
+                            group_id: gd.id.clone(),
+                            request_only: is_req,
+                        });
+                    }
+                }
+            }
 
             if !gd.loading && !gd.id.is_empty() && gd.is_member && !gd.is_featured {
                 if ui
@@ -862,44 +907,125 @@ fn render_overview_tab(
                         }
 
                         if !gd.is_owner {
-                            let leave_armed =
-                                state.main_menu.safety_confirm_action == "leave_group";
-                            if ui
+                            let holding = state.main_gestures.is_charging("mm_gd_leave");
+                            let resp = ui
                                 .btn_with("mm_gd_leave", |ui| {
-                                    ui.txt(if leave_armed {
-                                        "Confirm Leave?"
-                                    } else {
-                                        "Leave"
-                                    })
-                                    .sz(crate::theme::fs(10.5))
-                                    .semibold()
-                                    .align(TextAlign::Center)
-                                    .fg(if leave_armed { TEXT_PRIMARY } else { AMBER });
+                                    ui.txt(if holding { "Leaving..." } else { "Hold to Leave" })
+                                        .sz(crate::theme::fs(10.5))
+                                        .semibold()
+                                        .align(TextAlign::Center)
+                                        .fg(if holding { TEXT_PRIMARY } else { AMBER });
                                 })
                                 .px(12.0)
                                 .py(6.5)
-                                .bg(if leave_armed {
-                                    tint_alpha(AMBER, 72)
-                                } else {
-                                    tile_idle_bg()
-                                })
-                                .hover_bg(tint_alpha(AMBER, 95))
+                                .bg(tile_idle_bg())
+                                .hover_bg(tint_alpha(AMBER, 78))
                                 .bd(1.0, tint_alpha(AMBER, 175))
+                                .bevel_rounded(6.0, 1.3);
+                            let hovered = resp.hovered();
+                            let clicked = resp.clicked();
+                            let rect = resp.prev_rect();
+                            let g = crate::widgets::eval_button_gestures(
+                                &mut state.main_gestures,
+                                "mm_gd_leave",
+                                true,
+                                hovered,
+                                clicked,
+                                false,
+                                false,
+                                Some(0.60),
+                            );
+                            crate::widgets::render_long_press_fill(
+                                ui,
+                                rect,
+                                g.hold_progress,
+                                AMBER,
+                            );
+                            if g.long_pressed {
+                                push_click(actions);
+                                state.main_menu.group_edit_id.clear();
+                                actions.push(UiAction::SocialLeaveGroup {
+                                    group_id: gd.id.clone(),
+                                });
+                            }
+                        }
+                    })
+                    .align_center()
+                    .gap(6.0);
+                } else if !gd.id.is_empty() {
+                    ui.row(|ui| {
+                        if gd.setting_privacy_join == 0 || gd.setting_privacy_join == 1 {
+                            let is_req = gd.setting_privacy_join == 1;
+                            let fb = state
+                                .main_gestures
+                                .feedback_label("mm_gd_ov_join")
+                                .map(|s| s.to_string());
+                            let lbl = fb.as_deref().unwrap_or(if is_req {
+                                "Request to Join"
+                            } else {
+                                "Join Group"
+                            });
+                            let col = if fb.is_some() || !is_req {
+                                EMERALD
+                            } else {
+                                accent
+                            };
+                            if ui
+                                .btn_with("mm_gd_ov_join", |ui| {
+                                    ui.row(|ui| {
+                                        icons::icon(
+                                            ui,
+                                            if fb.is_some() {
+                                                icons::CHECK
+                                            } else {
+                                                icons::PLAYERS
+                                            },
+                                            13.0,
+                                        )
+                                        .fg(col);
+                                        ui.txt(lbl)
+                                            .sz(crate::theme::fs(10.5))
+                                            .semibold()
+                                            .fg(TEXT_PRIMARY);
+                                    })
+                                    .center()
+                                    .gap(5.0)
+                                    .grow(1.0);
+                                })
+                                .grow(1.0)
+                                .py(6.5)
+                                .bg(tint_alpha(col, 44))
+                                .hover_bg(tint_alpha(col, 78))
+                                .bd(1.0, tint_alpha(col, 185))
                                 .bevel_rounded(6.0, 1.3)
                                 .clicked()
                             {
                                 push_click(actions);
-                                if leave_armed {
-                                    state.main_menu.safety_confirm_action.clear();
-                                    state.main_menu.group_edit_id.clear();
-                                    actions.push(UiAction::SocialLeaveGroup {
-                                        group_id: gd.id.clone(),
-                                    });
-                                } else {
-                                    state.main_menu.safety_confirm_action =
-                                        String::from("leave_group");
-                                }
+                                state.main_gestures.set_feedback(
+                                    "mm_gd_ov_join",
+                                    if is_req { "Requested!" } else { "Joining..." },
+                                    1.8,
+                                );
+                                actions.push(UiAction::SocialJoinGroup {
+                                    group_id: gd.id.clone(),
+                                    request_only: is_req,
+                                });
                             }
+                        } else {
+                            ui.row(|ui| {
+                                icons::icon(ui, "lock", 13.0).fg(TEXT_DIM);
+                                ui.txt(join_privacy_label(gd.setting_privacy_join))
+                                    .sz(crate::theme::fs(10.5))
+                                    .semibold()
+                                    .fg(TEXT_MUTED);
+                            })
+                            .center()
+                            .gap(5.0)
+                            .grow(1.0)
+                            .py(6.5)
+                            .bg(card_inner_bg())
+                            .bd(1.0, border_subtle())
+                            .bevel_rounded(6.0, 1.3);
                         }
                     })
                     .align_center()
@@ -1001,6 +1127,12 @@ fn render_members_tab(
                         hidden: false,
                     });
                 }
+                crate::widgets::search_clear_btn(
+                    ui,
+                    "mm_gd_member_search_clear",
+                    &mut state.main_menu.group_member_search,
+                    actions,
+                );
             })
             .align_center()
             .gap(6.0)

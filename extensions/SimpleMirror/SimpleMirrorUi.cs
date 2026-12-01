@@ -6,6 +6,7 @@ namespace SimpleMirror
     internal sealed class SimpleMirrorUi : IDisposable
     {
         public const string ModId = "com.lenserror.simplemirror";
+        private static readonly string[] LayerLabels = { "Self", "Players", "Everything" };
 
         private readonly SimpleMirrorController _mirror;
         private IDisposable _mirrorHandler;
@@ -15,7 +16,7 @@ namespace SimpleMirror
         public SimpleMirrorUi(SimpleMirrorController mirror)
         {
             _mirror = mirror;
-            _mirror.StateChanged += MarkDirty;
+            _mirror.StateChanged += OnMirrorStateChanged;
         }
 
         public void Register()
@@ -50,6 +51,12 @@ namespace SimpleMirror
                 slotId: "simple_mirror_settings");
         }
 
+        private void OnMirrorStateChanged()
+        {
+            MarkDirty();
+            LumenicApi.NotifyQuickMenuMirrorStateChanged();
+        }
+
         public void MarkDirty()
         {
             _settingsTab?.MarkDirty();
@@ -58,7 +65,7 @@ namespace SimpleMirror
 
         public void Dispose()
         {
-            _mirror.StateChanged -= MarkDirty;
+            _mirror.StateChanged -= OnMirrorStateChanged;
             _mirrorHandler?.Dispose();
             _mirrorHandler = null;
             _settingsTab?.Dispose();
@@ -84,11 +91,7 @@ namespace SimpleMirror
                     header.Button(
                         "simple_mirror_toggle",
                         _mirror.IsOpen ? "Close" : "Open",
-                        () =>
-                        {
-                            _mirror.Toggle();
-                            MarkDirty();
-                        },
+                        () => _mirror.Toggle(),
                         icon: "flip",
                         variant: _mirror.IsOpen ? null : "accent",
                         size: 10.5f);
@@ -133,7 +136,7 @@ namespace SimpleMirror
                         value =>
                         {
                             Settings.SetDistance(value);
-                            Settings.Save();
+                            Settings.ScheduleSave();
                             _mirror.ApplySettings(repositionFollow: true);
                             MarkDirty();
                         },
@@ -148,7 +151,7 @@ namespace SimpleMirror
                         value =>
                         {
                             Settings.SetAutoCloseDistance(value);
-                            Settings.Save();
+                            Settings.ScheduleSave();
                             MarkDirty();
                         },
                         step: 1f,
@@ -158,7 +161,7 @@ namespace SimpleMirror
 
                 card.Tabs(
                     "simple_mirror_layers",
-                    new[] { "Self", "Players", "Everything" },
+                    LayerLabels,
                     (int)Settings.LayerMode,
                     idx =>
                     {
@@ -218,7 +221,7 @@ namespace SimpleMirror
         private void UpdateSize(float width, float height)
         {
             Settings.SetDimensions(width, height);
-            Settings.Save();
+            Settings.ScheduleSave();
             _mirror.ApplySettings(repositionFollow: false);
             MarkDirty();
         }

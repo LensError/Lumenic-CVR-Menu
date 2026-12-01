@@ -20,7 +20,7 @@ internal sealed class EventCalendarUi : IDisposable
     private readonly Action<bool> _setUse24Hour;
 
     private ExtTabHandle _mainTab;
-        private ExtTabHandle _qmHubTab;
+    private ExtTabHandle _qmHubTab;
     private ExtRegistrationHandle _quickToolsSlot;
 
     private int _viewMode; // 0 = Upcoming, 1 = By Day
@@ -91,7 +91,7 @@ internal sealed class EventCalendarUi : IDisposable
     public void MarkDirty()
     {
         _mainTab?.MarkDirty();
-            _qmHubTab?.MarkDirty();
+        _qmHubTab?.MarkDirty();
         _quickToolsSlot?.MarkDirty();
     }
 
@@ -328,7 +328,9 @@ internal sealed class EventCalendarUi : IDisposable
 
         // Apply filters (status, tag, search, and day when in By Day mode).
         var baseFiltered = FilterEvents(allEvents, applyDayFilter: false);
-        var visibleEvents = _viewMode == 1 ? FilterEvents(allEvents, applyDayFilter: true) : baseFiltered;
+        var visibleEvents = _viewMode == 1
+            ? baseFiltered.Where(e => e.LocalDayIndex == _selectedDayIndex).ToList()
+            : baseFiltered;
 
         // Keep selection valid: preserve current selection if still visible, otherwise auto-select first visible event.
         CalendarEvent selectedEvent = null;
@@ -949,22 +951,7 @@ internal sealed class EventCalendarUi : IDisposable
             result.Add(ev);
         }
 
-        DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
-        result.Sort((a, b) =>
-        {
-            int aRank = a.IsLiveNow(nowUtc) ? 0 : (a.IsActive ? 1 : 2);
-            int bRank = b.IsLiveNow(nowUtc) ? 0 : (b.IsActive ? 1 : 2);
-            int cmp = aRank.CompareTo(bRank);
-            if (cmp != 0) return cmp;
-
-            DateTimeOffset aTime = a.NextStartUtc ?? DateTimeOffset.MaxValue;
-            DateTimeOffset bTime = b.NextStartUtc ?? DateTimeOffset.MaxValue;
-            cmp = aTime.CompareTo(bTime);
-            if (cmp != 0) return cmp;
-
-            return string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase);
-        });
-
+        CalendarApiService.SortEvents(result);
         return result;
     }
 

@@ -267,13 +267,16 @@ pub fn back_button_label(state: &AppState, fallback: &'static str) -> &'static s
 #[allow(clippy::too_many_arguments)]
 fn util_tile(
     ui: &mut UiContext,
+    gestures: &mut crate::state::ButtonGestureState,
     id: &str,
     icon_path: &str,
     label: &str,
     active: bool,
     enabled: bool,
     active_color: Color,
-) -> bool {
+    hold_secs: Option<f32>,
+    hold_color: Color,
+) -> (bool, bool) {
     let (bg, hover_bg, border, icon_col, title_col) = if !enabled {
         (
             TILE_DISABLED_BG,
@@ -325,7 +328,28 @@ fn util_tile(
         .bevel_rounded(7.5, 1.3)
         .opacity(if enabled { 1.0 } else { 0.5 });
 
-    enabled && resp.clicked()
+    if !enabled {
+        return (false, false);
+    }
+    if let Some(secs) = hold_secs {
+        let hovered = resp.hovered();
+        let clicked = resp.clicked();
+        let rect = resp.prev_rect();
+        let g = crate::widgets::eval_button_gestures(
+            gestures,
+            id,
+            true,
+            hovered,
+            clicked,
+            false,
+            false,
+            Some(secs),
+        );
+        crate::widgets::render_long_press_fill(ui, rect, g.hold_progress, hold_color);
+        (g.clicked, g.long_pressed)
+    } else {
+        (resp.clicked(), false)
+    }
 }
 
 /// Shared sleek Obsidian Slate floating tooltip overlay positioned near the cursor.
@@ -435,7 +459,6 @@ pub fn render_main_menu(
         ui,
         state.main_menu.mm_root_rect,
         accent,
-        None,
     );
 
     let outer_resp = ui
@@ -494,7 +517,10 @@ pub fn render_main_menu(
                             ui, state, accent, actions,
                         );
                     }
-                    _ => render_placeholder_page(ui, state, &active_tab, accent, actions),
+                    _ => {
+                        crate::ext_view::render_slot_only(ui, state, "main", "mm.home.banner", accent, actions);
+                        render_home_dashboard(ui, state, accent, actions);
+                    }
                 }
                 }
 
@@ -832,13 +858,12 @@ fn render_home_dashboard(
                     }
                 }
 
-                // Native Profile / Badges / Groups / Content quick-nav pills
+                // Native Profile / Badges / Groups quick-nav pills
                 ui.row(|ui| {
                     for (tab_idx, btn_id, lbl) in [
                         (0usize, "mm_btn_my_profile", "Profile"),
                         (1usize, "mm_btn_badges", "Badges"),
                         (2usize, "mm_btn_groups", "Groups"),
-                        (3usize, "mm_btn_content", "Content"),
                     ] {
                         if ui
                             .btn_with(btn_id, |ui| {
@@ -1346,6 +1371,12 @@ fn render_home_dashboard(
                         hidden: false,
                     });
                 }
+                crate::widgets::search_clear_btn(
+                    ui,
+                    "mm_search_input_clear",
+                    &mut state.main_menu.search_input,
+                    actions,
+                );
 
                 let go_clicked = ui
                     .btn_with("mm_btn_global_search", |ui| {
@@ -1366,7 +1397,6 @@ fn render_home_dashboard(
                     let q = state.main_menu.search_input.text();
                     if !q.trim().is_empty() {
                         push_nav_history(state);
-                        state.main_menu.last_search = q.clone();
                         state.main_menu.active_tab = String::from("search");
                         state.main_menu.search_filter_kind = String::from("all");
                         push_click(actions);
@@ -1543,63 +1573,110 @@ fn render_home_dashboard(
                     });
                 }
 
-                // 2. Split Clear Button: Top = Remove All Avatars | Bottom = Remove All Props
+                // 2. Split Clear Button: Top = Remove All Avatars | Bottom = Remove All Props (hold to trigger)
                 ui.col(|ui| {
-                    if ui
-                        .btn_with("mm_act_rm_avatars", |ui| {
-                            ui.row(|ui| {
-                                icons::icon(ui, icons::AVATAR, 14.0)
-                                    .fg(Color::rgb(203, 213, 225));
-                                ui.txt("Remove All Avatars")
+                    for (btn_id, icon, idle_lbl, hold_lbl, icon_col, hover_col, bd_col, tip, action) in [
+                        (
+                            "mm_act_rm_avatars",
+                            icons::AVATAR,
+                            "Remove All Avatars",
+                            "Holding: Clear Avatars...",
+                            Color::rgb(203, 213, 225),
+                            tint_alpha(AMBER, 50),
+                            border_subtle(),
+                            "Hold to clear all network player avatars",
+                            UiAction::RemoveAllAvatars,
+                        ),
+                        (
+                            "mm_act_rm_all_props",
+                            icons::TRASH,
+                            "Remove All Props",
+                            "Holding: Clear Props...",
+                            RED,
+                            tint_alpha(RED, 55),
+                            tint_alpha(RED, 95),
+                            "Hold to remove all props in the world",
+                            UiAction::RemoveAllProps,
+                        ),
+                    ] {
+                        let charging = state.main_gestures.is_charging(btn_id);
+                        let done_lbl = state.main_gestures.feedback_label(btn_id);
+                        let resp = ui
+                            .btn_with(btn_id, |ui| {
+                                ui.row(|ui| {
+                                    icons::icon(
+                                        ui,
+                                        if done_lbl.is_some() { icons::CHECK } else { icon },
+                                        14.0,
+                                    )
+                                    .fg(if done_lbl.is_some() {
+                                        EMERALD
+                                    } else if charging {
+                                        RED
+                                    } else {
+                                        icon_col
+                                    });
+                                    ui.txt(if let Some(done) = done_lbl {
+                                        done
+                                    } else if charging {
+                                        hold_lbl
+                                    } else {
+                                        idle_lbl
+                                    })
                                     .sz(crate::theme::fs(10.5).min(13.0))
                                     .semibold()
                                     .fg(TEXT_PRIMARY)
                                     .ellipsis();
+                                })
+                                .center()
+                                .gap(5.0)
+                                .grow(1.0);
                             })
-                            .center()
-                            .gap(5.0)
-                            .grow(1.0);
-                        })
-                        .grow(1.0)
-                        .w_frac(1.0)
-                        .px(6.0)
-                        .py(4.0)
-                        .bg(tile_idle_bg())
-                        .hover_bg(tile_idle_hover())
-                        .bd(1.0, border_subtle())
-                        .bevel_rounded(6.0, 1.3)
-                        .clicked()
-                    {
-                        push_click(actions);
-                        actions.push(UiAction::RemoveAllAvatars);
-                    }
+                            .grow(1.0)
+                            .w_frac(1.0)
+                            .px(6.0)
+                            .py(4.0)
+                            .bg(if done_lbl.is_some() {
+                                tint_alpha(EMERALD, 42)
+                            } else {
+                                tile_idle_bg()
+                            })
+                            .hover_bg(hover_col)
+                            .bd(
+                                1.0,
+                                if done_lbl.is_some() {
+                                    tint_alpha(EMERALD, 180)
+                                } else {
+                                    bd_col
+                                },
+                            )
+                            .bevel_rounded(6.0, 1.3);
 
-                    if ui
-                        .btn_with("mm_act_rm_all_props", |ui| {
-                            ui.row(|ui| {
-                                icons::icon(ui, icons::TRASH, 14.0).fg(RED);
-                                ui.txt("Remove All Props")
-                                    .sz(crate::theme::fs(10.5).min(13.0))
-                                    .semibold()
-                                    .fg(TEXT_PRIMARY)
-                                    .ellipsis();
-                            })
-                            .center()
-                            .gap(5.0)
-                            .grow(1.0);
-                        })
-                        .grow(1.0)
-                        .w_frac(1.0)
-                        .px(6.0)
-                        .py(4.0)
-                        .bg(tile_idle_bg())
-                        .hover_bg(tint_alpha(RED, 55))
-                        .bd(1.0, tint_alpha(RED, 95))
-                        .bevel_rounded(6.0, 1.3)
-                        .clicked()
-                    {
-                        push_click(actions);
-                        actions.push(UiAction::RemoveAllProps);
+                        let hovered = resp.hovered();
+                        let clicked = resp.clicked();
+                        let double_clicked = resp.double_clicked();
+                        let prev_rect = resp.prev_rect();
+                        if hovered {
+                            state.main_menu.hovered_tooltip = String::from(tip);
+                        }
+                        let g = crate::widgets::eval_button_gestures(
+                            &mut state.main_gestures,
+                            btn_id,
+                            true,
+                            hovered,
+                            clicked,
+                            double_clicked,
+                            false,
+                            Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
+                        );
+                        if g.hold_progress > 0.0 {
+                            crate::widgets::render_long_press_fill(ui, prev_rect, g.hold_progress, RED);
+                        }
+                        if g.long_pressed {
+                            push_click(actions);
+                            state.main_gestures.set_feedback(btn_id, "Cleared!", 1.5);
+                            actions.push(action);
+                        }
                     }
                 })
                 .grow(1.15)
@@ -1636,15 +1713,21 @@ fn render_home_dashboard(
                         actions.push(UiAction::RemoveMyProps);
                     }
 
+                    let del_active = state.host.prop_delete_mode;
+                    let del_col = if del_active { RED } else { AMBER };
                     if ui
                         .btn_with("mm_act_prop_del_mode", |ui| {
                             ui.row(|ui| {
-                                icons::icon(ui, icons::TRASH, 14.0).fg(AMBER);
-                                ui.txt("Delete Mode")
-                                    .sz(crate::theme::fs(10.5).min(13.0))
-                                    .semibold()
-                                    .fg(TEXT_PRIMARY)
-                                    .ellipsis();
+                                icons::icon(ui, icons::TRASH, 14.0).fg(del_col);
+                                ui.txt(if del_active {
+                                    "Delete Mode: ON"
+                                } else {
+                                    "Delete Mode"
+                                })
+                                .sz(crate::theme::fs(10.5).min(13.0))
+                                .semibold()
+                                .fg(TEXT_PRIMARY)
+                                .ellipsis();
                             })
                             .center()
                             .gap(5.0)
@@ -1654,9 +1737,16 @@ fn render_home_dashboard(
                         .w_frac(1.0)
                         .px(6.0)
                         .py(4.0)
-                        .bg(tile_idle_bg())
-                        .hover_bg(tint_alpha(AMBER, 55))
-                        .bd(1.0, tint_alpha(AMBER, 90))
+                        .bg(if del_active {
+                            tint_alpha(RED, 52)
+                        } else {
+                            tile_idle_bg()
+                        })
+                        .hover_bg(tint_alpha(del_col, if del_active { 78 } else { 55 }))
+                        .bd(
+                            if del_active { 1.5 } else { 1.0 },
+                            tint_alpha(del_col, if del_active { 205 } else { 90 }),
+                        )
                         .bevel_rounded(6.0, 1.3)
                         .clicked()
                     {
@@ -1932,7 +2022,7 @@ fn render_home_dashboard(
                                 "advav" => (
                                     "mm_util_advav",
                                     icons::AVATAR,
-                                    "Adv Avtr",
+                                    "Avatar Settings",
                                     false,
                                     true,
                                     accent,
@@ -1961,22 +2051,18 @@ fn render_home_dashboard(
                                     true,
                                     accent,
                                 ),
-                                "home" => (
-                                    "mm_util_home",
-                                    icons::HOME,
-                                    if state.main_menu.go_home_confirm {
-                                        "Confirm?"
-                                    } else {
-                                        "Go Home"
-                                    },
-                                    state.main_menu.go_home_confirm,
-                                    true,
-                                    if state.main_menu.go_home_confirm {
-                                        AMBER
-                                    } else {
-                                        accent
-                                    },
-                                ),
+                                "home" => {
+                                    let holding = !reorder_mode
+                                        && state.main_gestures.is_charging("mm_util_home");
+                                    (
+                                        "mm_util_home",
+                                        icons::HOME,
+                                        if holding { "Going Home..." } else { "Go Home" },
+                                        holding,
+                                        true,
+                                        if holding { AMBER } else { accent },
+                                    )
+                                }
                                 "fbt" => (
                                     "mm_util_fbt",
                                     icons::FBT,
@@ -1998,16 +2084,28 @@ fn render_home_dashboard(
                             let eff_active = if reorder_mode { is_selected } else { active };
                             let eff_enabled = if reorder_mode { true } else { enabled };
                             let eff_accent = if is_selected { AMBER } else { tile_accent };
+                            let hold_secs = if !reorder_mode && tool_key == "home" {
+                                Some(0.55)
+                            } else {
+                                None
+                            };
 
-                            if util_tile(
+                            let (tile_clicked, tile_held) = util_tile(
                                 ui,
+                                &mut state.main_gestures,
                                 btn_id,
                                 icon,
                                 label,
                                 eff_active,
                                 eff_enabled,
                                 eff_accent,
-                            ) {
+                                hold_secs,
+                                AMBER,
+                            );
+                            if tile_held && tool_key == "home" && !reorder_mode {
+                                push_click(actions);
+                                actions.push(UiAction::GoHome);
+                            } else if tile_clicked {
                                 push_click(actions);
                                 if reorder_mode {
                                     if let Some(prev) = state.main_menu.mm_tools_reorder_selected {
@@ -2040,14 +2138,7 @@ fn render_home_dashboard(
                                         "mirror" => actions.push(UiAction::ToggleMirror {
                                             surface: String::from("main"),
                                         }),
-                                        "home" => {
-                                            if state.main_menu.go_home_confirm {
-                                                state.main_menu.go_home_confirm = false;
-                                                actions.push(UiAction::GoHome);
-                                            } else {
-                                                state.main_menu.go_home_confirm = true;
-                                            }
-                                        }
+                                        "home" => {}
                                         "fbt" => actions.push(UiAction::ToggleFullBody),
                                         _ => {
                                             push_nav_history(state);
@@ -2112,57 +2203,88 @@ fn render_home_dashboard(
     .gap(10.0);
 }
 
-fn render_placeholder_page(
+fn dock_nav_btn_gestures(
     ui: &mut UiContext,
     state: &mut AppState,
-    tab_id: &str,
+    id: &str,
+    icon: &str,
+    label: &str,
+    active: bool,
     accent: Color,
-    actions: &mut Vec<UiAction>,
-) {
-    let title = match tab_id {
-        "friends" => "Friends",
-        "avatars" => "Avatars",
-        "worlds" => "Worlds",
-        "props" => "Props",
-        "messages" => "Messages",
-        "discover" => "Discover",
-        "settings" => "Settings",
-        "currentInstance" => "Current Instance",
-        _ => "Menu Page",
+    long_press_secs: Option<f32>,
+    long_press_color: Color,
+    tooltip: Option<&str>,
+) -> crate::widgets::ButtonGestureResult {
+    let (bg, hover_bg, bd, fg, icon_col) = if active {
+        (
+            tint_alpha(accent, 58),
+            tint_alpha(accent, 85),
+            tint_alpha(accent, 210),
+            TEXT_PRIMARY,
+            accent,
+        )
+    } else {
+        (
+            tile_idle_bg(),
+            tile_idle_hover(),
+            border_subtle(),
+            TEXT_MUTED,
+            Color::rgb(203, 213, 225),
+        )
     };
 
-    ui.col(|ui| {
-        icons::icon(ui, icons::PUZZLE, 34.0).fg(accent);
-        ui.txt(title).sz(crate::theme::fs(20.0)).bold().fg(TEXT_PRIMARY);
-        ui.txt("This page is not yet implemented in LumenicMenu.")
-            .sz(crate::theme::fs(12.5))
-            .fg(TEXT_MUTED);
-
-        ui.row(|ui| {
-            if ui
-                .btn("Back to Home")
-                .px(16.0)
-                .py(9.0)
-                .bg(tile_idle_bg())
-                .hover_bg(tile_idle_hover())
-                .bd(1.0, border_subtle())
-                .bevel_rounded(7.0, 1.3)
-                .clicked()
-            {
-                push_click(actions);
-                state.main_menu.active_tab = String::from("home");
-            }
+    let resp = ui
+        .btn_with(id, |ui| {
+            ui.col(|ui| {
+                icons::icon(ui, icon, 16.0).fg(icon_col);
+                ui.txt(label)
+                    .sz(crate::theme::fs(10.0))
+                    .semibold()
+                    .align(TextAlign::Center)
+                    .fg(fg);
+            })
+            .center()
+            .grow(1.0)
+            .gap(2.5);
         })
-        .gap(10.0)
-        .pt(6.0);
-    })
-    .center()
-    .grow(1.0)
-    .gap(8.0)
-    .bg(card_bg())
-    .bd(1.0, border_subtle())
-    .bevel_rounded(11.0, 2.0)
-    .shadow(14.0, SHADOW_CARD);
+        .grow(1.0)
+        .min_w(0.0)
+        .h(crate::theme::text_box(46.0))
+        .px(3.0)
+        .py(4.0)
+        .bg(bg)
+        .hover_bg(hover_bg)
+        .bd(if active { 1.5 } else { 1.0 }, bd)
+        .bevel_rounded(6.5, 1.3);
+
+    let hovered = resp.hovered();
+    let clicked = resp.clicked();
+    let double_clicked = resp.double_clicked();
+    let prev_rect = resp.prev_rect();
+    if hovered {
+        if let Some(tip) = tooltip {
+            state.main_menu.hovered_tooltip = String::from(tip);
+        }
+    }
+    let gesture = crate::widgets::eval_button_gestures(
+        &mut state.main_gestures,
+        id,
+        true,
+        hovered,
+        clicked,
+        double_clicked,
+        false,
+        long_press_secs,
+    );
+    if gesture.hold_progress > 0.0 {
+        crate::widgets::render_long_press_fill(
+            ui,
+            prev_rect,
+            gesture.hold_progress,
+            long_press_color,
+        );
+    }
+    gesture
 }
 
 fn dock_nav_btn(
@@ -2233,7 +2355,40 @@ fn render_bottom_dock(
                 ("props", icons::CUBE, "Props"),
             ] {
                 let btn_id = format!("mm_dock_{tab_id}");
-                if dock_nav_btn(
+                if tab_id == "props" {
+                    let del_active = state.host.prop_delete_mode;
+                    let charging = state.main_gestures.is_charging(&btn_id);
+                    let props_lbl = if charging {
+                        if del_active { "Exit Del..." } else { "Delete..." }
+                    } else if del_active {
+                        "Del Mode"
+                    } else {
+                        label
+                    };
+                    let g = dock_nav_btn_gestures(
+                        ui,
+                        state,
+                        &btn_id,
+                        if del_active { icons::TRASH } else { icon },
+                        props_lbl,
+                        del_active || state.main_menu.active_tab == tab_id,
+                        if del_active { RED } else { accent },
+                        Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
+                        RED,
+                        Some(if del_active {
+                            "Delete Mode Active  |  Hold to exit"
+                        } else {
+                            "Click: Props  |  Hold: Prop Delete Mode"
+                        }),
+                    );
+                    if g.long_pressed {
+                        push_click(actions);
+                        actions.push(UiAction::TogglePropDeleteMode);
+                    } else if g.clicked {
+                        push_click(actions);
+                        nav_reset_to_tab(state, tab_id, actions);
+                    }
+                } else if dock_nav_btn(
                     ui,
                     &btn_id,
                     icon,
@@ -2287,39 +2442,67 @@ fn render_bottom_dock(
                 actions.push(UiAction::ToggleMute);
             }
 
+            let unread_msgs = state.host.notifications.len();
             for (tab_id, icon, label) in [
                 ("messages", icons::MAIL, "Messages"),
                 ("discover", icons::COMPASS, "Discover"),
                 ("settings", icons::SETTINGS, "Settings"),
             ] {
                 let btn_id = format!("mm_dock_{tab_id}");
+                let dyn_lbl = if tab_id == "messages" && unread_msgs > 0 {
+                    if unread_msgs > 99 {
+                        String::from("Msgs (99+)")
+                    } else {
+                        format!("Msgs ({unread_msgs})")
+                    }
+                } else {
+                    String::from(label)
+                };
+                let is_active = state.main_menu.active_tab == tab_id;
+                let col = if tab_id == "messages" && unread_msgs > 0 && !is_active {
+                    AMBER
+                } else {
+                    accent
+                };
                 if dock_nav_btn(
                     ui,
                     &btn_id,
                     icon,
-                    label,
-                    state.main_menu.active_tab == tab_id,
-                    accent,
+                    &dyn_lbl,
+                    is_active || (tab_id == "messages" && unread_msgs > 0),
+                    col,
                 ) {
                     push_click(actions);
                     nav_reset_to_tab(state, tab_id, actions);
                 }
             }
 
-            // Exit (2-step confirm)
-            let exit_lbl = if state.main_menu.quit_confirm {
+            // Exit (2-step tap: quit game | hold: disconnect from instance)
+            let exit_charging = state.main_gestures.is_charging("mm_dock_exit");
+            let exit_lbl = if exit_charging {
+                "Disconnect..."
+            } else if state.main_menu.quit_confirm {
                 "Confirm?"
             } else {
                 "Exit"
             };
-            if dock_nav_btn(
+            let exit_g = dock_nav_btn_gestures(
                 ui,
+                state,
                 "mm_dock_exit",
                 icons::LOGOUT,
                 exit_lbl,
-                state.main_menu.quit_confirm,
-                if state.main_menu.quit_confirm { AMBER } else { RED },
-            ) {
+                state.main_menu.quit_confirm || exit_charging,
+                if exit_charging || state.main_menu.quit_confirm { AMBER } else { RED },
+                Some(0.65),
+                AMBER,
+                Some("Tap twice: Exit Game  |  Hold: Disconnect from Instance"),
+            );
+            if exit_g.long_pressed {
+                state.main_menu.quit_confirm = false;
+                push_click(actions);
+                actions.push(UiAction::DisconnectInstance);
+            } else if exit_g.clicked {
                 if state.main_menu.quit_confirm {
                     state.main_menu.quit_confirm = false;
                     push_click(actions);
@@ -2347,20 +2530,7 @@ fn render_bottom_dock(
 }
 
 fn modal_info_row(ui: &mut UiContext, label: &str, value: &str, value_col: Color) {
-    ui.row(|ui| {
-        ui.txt(label).sz(crate::theme::fs(11.5)).fg(TEXT_MUTED).grow(1.0);
-        ui.txt(value)
-            .sz(crate::theme::fs(11.5))
-            .semibold()
-            .align(TextAlign::Right)
-            .fg(value_col);
-    })
-    .align_center()
-    .px(10.0)
-    .py(6.0)
-    .bg(card_inner_bg())
-    .bd(1.0, border_subtle())
-    .bevel_rounded(5.0, 1.3);
+    crate::widgets::info_stat_row(ui, label, value, value_col, 10.0);
 }
 
 fn render_game_instance_info_modal(

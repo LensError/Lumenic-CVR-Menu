@@ -25,22 +25,24 @@ namespace SimpleMirror
         public bool Toggle()
         {
             if (IsOpen)
+            {
                 Close();
-            else
-                Open();
-            return true;
+                return true;
+            }
+            return Open();
         }
 
-        public void Open()
+        public bool Open()
         {
             if (!EnsureMirror() || PlayerSetup.Instance == null || PlayerSetup.Instance.activeCam == null)
-                return;
+                return false;
 
             PlaceForCurrentView();
             ApplySettings(repositionFollow: true);
             _root.SetActive(true);
             _nextAutoCloseCheck = Time.unscaledTime + 0.5f;
             StateChanged?.Invoke();
+            return true;
         }
 
         public void Close()
@@ -79,6 +81,7 @@ namespace SimpleMirror
             {
                 MelonLogger.Warning($"[SimpleMirror] Could not apply cutout mode: {ex.Message}");
             }
+            // CVR's PersonalMirrorController.SetWorldAnchored(true) parents to PlayerSetup (follows player).
             _controller.SetWorldAnchored(Settings.FollowPlayer);
         }
 

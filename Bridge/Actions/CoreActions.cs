@@ -6,6 +6,7 @@ using ABI_RC.Core;
 using ABI_RC.Core.AudioEffects;
 using ABI_RC.Core.Base;
 using ABI_RC.Core.InteractionSystem;
+using ABI_RC.Core.Networking;
 using ABI_RC.Core.Player;
 using ABI_RC.Core.Player.PortableMirror;
 using LumenicMenu.Api;
@@ -17,6 +18,7 @@ using ABI_RC.Systems.Camera;
 using ABI_RC.Systems.IK;
 using ABI_RC.Systems.InputManagement;
 using ABI_RC.Systems.XRManagement;
+using GameCommon.Models.Connection;
 using HarmonyLib;
 using LumenicMenu.Native;
 using MelonLoader;
@@ -41,12 +43,29 @@ internal static class CoreActions
             ?? asm.GetType("ABI_RC.Core.AudioEffects.AudioManagement");
         if (t == null)
         {
-            foreach (Type candidate in asm.GetTypes())
+            Type[] types;
+            try
             {
-                if (candidate.Name == "AudioManagement")
+                types = asm.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                types = ex.Types;
+            }
+            catch
+            {
+                types = Array.Empty<Type>();
+            }
+
+            if (types != null)
+            {
+                foreach (Type candidate in types)
                 {
-                    t = candidate;
-                    break;
+                    if (candidate != null && candidate.Name == "AudioManagement")
+                    {
+                        t = candidate;
+                        break;
+                    }
                 }
             }
         }
@@ -82,38 +101,48 @@ internal static class CoreActions
                 }
             }
 
+            if (string.Equals(sound, "LongPress", StringComparison.OrdinalIgnoreCase)
+                && MetaPort.Instance != null
+                && MetaPort.Instance.isUsingVr)
+            {
+                CVRHand hand = CVR_MenuManager.Instance != null
+                    ? CVR_MenuManager.Instance.lastInteractedHand
+                    : CVRHand.Right;
+                CVRInputManager.Instance?.Vibrate(0f, 0.06f, 20f, 0.25f, hand);
+            }
+
             if (Settings.UiClickSounds)
             {
-                if (!UiSoundPlayer.TryPlay(sound)
-                    && Enum.TryParse(sound, ignoreCase: true, out AudioClipField clip))
+                if (!UiSoundPlayer.TryPlay(sound))
                 {
-                    InterfaceAudio.Play(clip);
+                    string fallback = string.Equals(sound, "LongPress", StringComparison.OrdinalIgnoreCase)
+                        ? "Select"
+                        : sound;
+                    if (Enum.TryParse(fallback, ignoreCase: true, out AudioClipField clip))
+                        InterfaceAudio.Play(clip);
                 }
             }
         };
 
-        map["SwitchToVanilla"] = (obj, mod) => mod.SwitchToVanilla(obj.Value<string>("target") ?? "both");
-        map["TogglePerfLogging"] = (_, _) => Settings.SetPerfLogging(!Settings.PerfLogging);
-        map["ToggleLinearTexture"] = (_, _) => Settings.SetLinearTextureMode(!Settings.LinearTextureMode);
-        map["SetEnableRecentHistory"] = (obj, mod) => { Settings.SetEnableRecentHistory(obj.Value<bool>("enabled")); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetQmModTabsIconOnly"] = (obj, mod) => { Settings.SetQmModTabsIconOnly(obj.Value<bool>("enabled")); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetQmPresetConfirmMode"] = (obj, mod) => { Settings.SetQmPresetConfirmMode(obj.Value<string>("mode") ?? "sync"); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetPanelOpacity"] = (obj, mod) => { Settings.SetPanelOpacity(obj.Value<float>("opacity")); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetCursorGlow"] = (obj, mod) => { Settings.SetCursorGlow(obj.Value<bool>("enabled")); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetVrMainMenuScale"] = (obj, mod) => { Settings.SetVrMainMenuScale(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetVrMainMenuDistance"] = (obj, mod) => { Settings.SetVrMainMenuDistance(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetVrQuickMenuScale"] = (obj, mod) => { Settings.SetVrQuickMenuScale(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); mod.MarkStateDirty(StateDomain.Core); };
-        map["ResetVrMenuLayout"] = (_, mod) => { Settings.ResetVrMenuLayout(); VrMenuLayoutHelper.ApplyAll(forceReposition: true); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetDesktopScrollMultiplier"] = (obj, mod) => { Settings.SetDesktopScrollMultiplier(obj.Value<float>("value")); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetVrScrollMultiplier"] = (obj, mod) => { Settings.SetVrScrollMultiplier(obj.Value<float>("value")); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetHudSpread"] = (obj, mod) => { Settings.SetHudSpread(obj.Value<bool>("is_vr"), obj.Value<float>("value")); mod.Hud?.TriggerLayoutPreview(); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetHudSpreadY"] = (obj, mod) => { Settings.SetHudSpreadY(obj.Value<bool>("is_vr"), obj.Value<float>("value")); mod.Hud?.TriggerLayoutPreview(); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetHudElementScale"] = (obj, mod) => { Settings.SetHudElementScale(obj.Value<bool>("is_vr"), obj.Value<string>("element") ?? string.Empty, obj.Value<float>("value")); mod.Hud?.TriggerLayoutPreview(); mod.MarkStateDirty(StateDomain.Core); };
-        map["ResetHudLayout"] = (obj, mod) => { Settings.ResetHudLayout(obj.Value<bool>("is_vr")); mod.Hud?.TriggerLayoutPreview(); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetFontScale"] = (obj, mod) => { Settings.SetFontScale(obj.Value<float>("scale")); mod.MarkStateDirty(StateDomain.Core); };
-        map["ToggleUiClickSounds"] = (_, mod) => { Settings.SetUiClickSounds(!Settings.UiClickSounds); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetUiSoundPack"] = (obj, mod) => { Settings.SetUiSoundPack(obj.Value<string>("pack") ?? "Glass"); mod.MarkStateDirty(StateDomain.Core); };
-        map["SetMaxRefreshHz"] = (obj, mod) => { Settings.SetMaxRefreshHz(obj.Value<int>("hz")); mod.MarkStateDirty(StateDomain.Core); };
+        map["SetEnableRecentHistory"] = (obj, _) => Settings.SetEnableRecentHistory(obj.Value<bool>("enabled"));
+        map["SetQmModTabsIconOnly"] = (obj, _) => Settings.SetQmModTabsIconOnly(obj.Value<bool>("enabled"));
+        map["SetQmPresetConfirmMode"] = (obj, _) => Settings.SetQmPresetConfirmMode(obj.Value<string>("mode") ?? "sync");
+        map["SetPanelOpacity"] = (obj, _) => Settings.SetPanelOpacity(obj.Value<float>("opacity"));
+        map["SetCursorGlow"] = (obj, _) => Settings.SetCursorGlow(obj.Value<bool>("enabled"));
+        map["SetVrMainMenuScale"] = (obj, _) => { Settings.SetVrMainMenuScale(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); };
+        map["SetVrMainMenuDistance"] = (obj, _) => { Settings.SetVrMainMenuDistance(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); };
+        map["SetVrQuickMenuScale"] = (obj, _) => { Settings.SetVrQuickMenuScale(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); };
+        map["ResetVrMenuLayout"] = (_, _) => { Settings.ResetVrMenuLayout(); VrMenuLayoutHelper.ApplyAll(forceReposition: true); };
+        map["SetDesktopScrollMultiplier"] = (obj, _) => Settings.SetDesktopScrollMultiplier(obj.Value<float>("value"));
+        map["SetVrScrollMultiplier"] = (obj, _) => Settings.SetVrScrollMultiplier(obj.Value<float>("value"));
+        map["SetHudSpread"] = (obj, mod) => { Settings.SetHudSpread(obj.Value<bool>("is_vr"), obj.Value<float>("value")); mod.Hud?.TriggerLayoutPreview(); };
+        map["SetHudSpreadY"] = (obj, mod) => { Settings.SetHudSpreadY(obj.Value<bool>("is_vr"), obj.Value<float>("value")); mod.Hud?.TriggerLayoutPreview(); };
+        map["SetHudElementScale"] = (obj, mod) => { Settings.SetHudElementScale(obj.Value<bool>("is_vr"), obj.Value<string>("element") ?? string.Empty, obj.Value<float>("value")); mod.Hud?.TriggerLayoutPreview(); };
+        map["ResetHudLayout"] = (obj, mod) => { Settings.ResetHudLayout(obj.Value<bool>("is_vr")); mod.Hud?.TriggerLayoutPreview(); };
+        map["SetFontScale"] = (obj, _) => Settings.SetFontScale(obj.Value<float>("scale"));
+        map["ToggleUiClickSounds"] = (_, _) => Settings.SetUiClickSounds(!Settings.UiClickSounds);
+        map["SetUiSoundPack"] = (obj, _) => Settings.SetUiSoundPack(obj.Value<string>("pack") ?? "Glass");
+        map["SetMaxRefreshHz"] = (obj, _) => Settings.SetMaxRefreshHz(obj.Value<int>("hz"));
         map["ClearRecentHistory"] = (_, mod) => { mod.RecentHistory?.ClearAll(); mod.MarkStateDirty(StateDomain.Content | StateDomain.Social); };
         map["ClearPinnedItems"] = (_, mod) => { mod.PinnedContent?.ClearAll(); mod.MarkStateDirty(StateDomain.Content); };
         map["ResetTileLayouts"] = (_, mod) =>
@@ -143,9 +172,6 @@ internal static class CoreActions
                 Settings.SetMmQuickToolsOrder(csv);
             mod.MarkStateDirty(StateDomain.Core);
         };
-
-        map["DummyPing"] = (obj, _) => MelonLogger.Msg(
-            $"[LumenicMenu] Rust -> C# DummyPing from {obj.Value<string>("source") ?? "unknown"} (count={obj.Value<int>("count")}).");
 
         map["ToggleMute"] = (_, mod) => { ToggleMicrophoneMethod?.Invoke(null, null); mod.MarkStateDirty(StateDomain.Core); };
         map["ToggleFlight"] = (_, mod) =>
@@ -232,9 +258,8 @@ internal static class CoreActions
             }
         };
 
-        map["OpenVanillaPage"] = (obj, mod) => mod.OpenVanillaPageDeferred(obj.Value<string>("page") ?? "home");
         map["RemoveMyProps"] = (_, _) => PropUserActions.RemoveMyProps();
-        map["TogglePropDeleteMode"] = (_, _) => PlayerSetup.Instance?.ToggleDeleteMode();
+        map["TogglePropDeleteMode"] = (_, mod) => { PlayerSetup.Instance?.ToggleDeleteMode(); mod.MarkStateDirty(StateDomain.Core); };
         map["RemoveAllProps"] = (_, _) => PropUserActions.RemoveAllProps();
         map["RemoveAllAvatars"] = (_, _) => CVRPlayerManager.Instance?.ClearAllNetworkPlayerAvatars();
         map["RecalibrateAvatar"] = (_, _) => PlayerSetup.Instance?.ReCalibrateAvatar();
@@ -244,6 +269,10 @@ internal static class CoreActions
         map["MediaPlayPause"] = (_, _) => MediaControls.MediaActionPlay();
         map["MediaNext"] = (_, _) => MediaControls.MediaActionFwd();
         map["QuitApplication"] = (_, _) => RootLogic.Instance?.QuitApplication();
+        map["DisconnectInstance"] = (_, _) => NetworkManager.Instance?.OnDisconnectionRequested(
+            goHome: false,
+            DisconnectTypeOut.DisconnectGracefully,
+            DisconnectionCode.ClientGoingOfflineInstance);
 
         map["OpenHardcodedUrl"] = (obj, _) =>
         {

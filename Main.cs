@@ -20,7 +20,7 @@ namespace LumenicMenu;
 
 public sealed class LumenicMenuMod : MelonMod
 {
-    public const string ModVersion = "0.3.11-pre.3";
+    public const string ModVersion = "0.4.0-pre.1";
     private const string InputLockReason = "LumenicMenu";
 
     public static LumenicMenuMod Instance { get; private set; }
@@ -41,7 +41,6 @@ public sealed class LumenicMenuMod : MelonMod
     internal PinnedContentService PinnedContent { get; private set; }
     internal ContentBrowserService Content { get; private set; }
     internal SocialService Social { get; private set; }
-    internal AvatarStageManager AvatarStage { get; private set; }
     internal ModUpdateService Updates { get; private set; }
     internal SystemAlertService SystemAlerts { get; private set; }
     internal LegalDocsService LegalDocs { get; private set; }
@@ -67,8 +66,6 @@ public sealed class LumenicMenuMod : MelonMod
     private float _smoothedFps = 90f;
     private int _dirtyDomains = (int)StateDomain.All;
     private bool _loggedTelemetryError;
-    private string _pendingVanillaPage;
-    private int _pendingVanillaPageFrames;
     private float _backspaceHoldSecs;
     private float _backspaceRepeatAccum;
     private float _deleteHoldSecs;
@@ -99,7 +96,6 @@ public sealed class LumenicMenuMod : MelonMod
         PinnedContent = new PinnedContentService(() => MarkStateDirty(StateDomain.Content));
         Content = new ContentBrowserService(() => MarkStateDirty(StateDomain.Content), RecentHistory, PinnedContent);
         Social = new SocialService(() => MarkStateDirty(StateDomain.Social | StateDomain.Core), RecentHistory);
-        AvatarStage = new AvatarStageManager();
         Updates = new ModUpdateService(ModVersion, () => MarkStateDirty(StateDomain.Core));
         SystemAlerts = new SystemAlertService(() => MarkStateDirty(StateDomain.Core));
         LegalDocs = new LegalDocsService(() => MarkStateDirty(StateDomain.Settings));
@@ -114,14 +110,12 @@ public sealed class LumenicMenuMod : MelonMod
         GameEvents.ApplyPatches(HarmonyInstance);
         GameEvents.SubscribeGameEvents();
         _liveEvents.Subscribe();
-        AvatarSettingsBridge.ForceNativeHeightPersistence();
 
         MelonLogger.Msg("[LumenicMenu] Initialized.");
     }
 
     public override void OnLateInitializeMelon()
     {
-        AvatarSettingsBridge.ForceNativeHeightPersistence();
         QuickMenuUI.Build();
         QuickMenuUI.SyncToggles();
         if (!_notifiedApiReady)
@@ -141,29 +135,6 @@ public sealed class LumenicMenuMod : MelonMod
         {
             float instantFps = 1f / dt;
             _smoothedFps = Mathf.Lerp(_smoothedFps, instantFps, 0.08f);
-        }
-
-        if (_pendingVanillaPageFrames > 0)
-        {
-            _pendingVanillaPageFrames--;
-            if (_pendingVanillaPageFrames == 0 && !string.IsNullOrEmpty(_pendingVanillaPage))
-            {
-                string page = _pendingVanillaPage;
-                _pendingVanillaPage = null;
-                try
-                {
-                    if (ViewManager.Instance != null && ViewManager.Instance.IsReady)
-                    {
-                        if (!ViewManager.Instance.IsViewShown)
-                            ViewManager.Instance.UiStateToggle(show: true);
-                        ViewManager.Instance.ShowPage(page);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[LumenicMenu] Deferred Vanilla ShowPage('{page}') failed: {ex.Message}");
-                }
-            }
         }
 
         Hud?.Tick();
@@ -723,33 +694,6 @@ public sealed class LumenicMenuMod : MelonMod
         MarkStateDirty(StateDomain.Core);
     }
 
-    internal void OpenVanillaPageDeferred(string page)
-    {
-        SwitchToVanilla("main");
-        if (!string.IsNullOrWhiteSpace(page))
-        {
-            _pendingVanillaPage = page;
-            _pendingVanillaPageFrames = 3;
-        }
-    }
-
-    internal void SwitchToVanilla(string target)
-    {
-        if (target == "main")
-        {
-            Settings.SetEnableMainMenu(false);
-        }
-        else if (target == "quick")
-        {
-            Settings.SetEnableQuickMenu(false);
-        }
-        else
-        {
-            Settings.SetEnableMainMenu(false);
-            Settings.SetEnableQuickMenu(false);
-        }
-    }
-
     private void OnSettingsChanged()
     {
         QuickMenuUI.SyncToggles();
@@ -770,7 +714,7 @@ public sealed class LumenicMenuMod : MelonMod
         if (_prevQuickEnabled && !quickNow)
         {
             _quickSurface?.ResetTransientInteraction(_bridge);
-            AvatarStage?.RestoreMiniMeScale();
+            AvatarStageManager.RestoreMiniMeScale();
             MenuSurfaceHost.RestoreVanillaFrame(CVR_MenuManager.Instance?.cohtmlView);
         }
         else if (!_prevQuickEnabled && quickNow)
@@ -939,8 +883,7 @@ public sealed class LumenicMenuMod : MelonMod
         _quickSurface?.DetachAndDispose(_bridge);
         _quickSurface = null;
 
-        AvatarStage?.Dispose();
-        AvatarStage = null;
+        AvatarStageManager.RestoreMiniMeScale();
 
         PlayerPreviewRig.DisposeInstance();
 

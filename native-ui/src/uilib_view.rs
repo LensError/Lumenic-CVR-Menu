@@ -10,14 +10,7 @@ use crate::theme::{
 };
 
 pub(crate) fn parse_hex_rgb(hex: &str) -> Option<Color> {
-    let clean = hex.trim().trim_start_matches('#');
-    if clean.len() < 6 {
-        return None;
-    }
-    let r = u8::from_str_radix(&clean[0..2], 16).ok()?;
-    let g = u8::from_str_radix(&clean[2..4], 16).ok()?;
-    let b = u8::from_str_radix(&clean[4..6], 16).ok()?;
-    Some(Color::rgb(r, g, b))
+    crate::theme::parse_hex_color(hex)
 }
 
 fn render_icon_or_fallback(
@@ -53,23 +46,6 @@ pub fn render_uilib_page(
         let tt = hb.tooltip.to_ascii_lowercase();
         tt.contains("undo") || tt.contains("redo")
     };
-    if !is_player_details {
-        state.quick.studio_cutout_rect = None;
-        if state.quick.last_studio_target != "none" {
-            state.quick.last_studio_target = String::from("none");
-            state.quick.last_studio_bounds = [0.0; 7];
-            actions.push(UiAction::SyncStudioStage {
-                target: String::from("none"),
-                local_x: 0.0,
-                local_y: 0.0,
-                height_units: 0.0,
-                min_x: 0.0,
-                max_x: 0.0,
-                min_y: 0.0,
-                max_y: 0.0,
-            });
-        }
-    }
 
     ui.col(|ui| {
         // --- PAGE HEADER (Back button, Title/Subtitle, Breadcrumbs, Header Buttons, Status Badges) ---

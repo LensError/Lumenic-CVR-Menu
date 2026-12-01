@@ -50,7 +50,6 @@ internal sealed class UiLibBridge
     private static readonly FieldInfo MiscTabPageField = AccessTools.Field(typeof(QuickMenuAPI), "_miscTabPage");
     private static readonly FieldInfo SubElementsField = AccessTools.Field(typeof(QMUIElement), "SubElements");
     private static readonly FieldInfo ElementDeletedField = AccessTools.Field(typeof(QMUIElement), "Deleted");
-    private static readonly FieldInfo ElementProtectedField = AccessTools.Field(typeof(QMUIElement), "Protected");
     private static readonly FieldInfo ElementColumnCountField = AccessTools.Field(typeof(QMUIElement), "_columnCount");
     private static readonly FieldInfo ElementDisabledField = AccessTools.Field(typeof(QMUIElement), "_disabled");
     private static readonly FieldInfo ElementHiddenField = AccessTools.Field(typeof(QMUIElement), "_hidden");
@@ -61,7 +60,6 @@ internal sealed class UiLibBridge
     private static readonly FieldInfo PageModNameField = AccessTools.Field(typeof(Page), "ModName");
     private static readonly FieldInfo PageTabIconField = AccessTools.Field(typeof(Page), "_tabIcon");
     private static readonly FieldInfo PageNoTabField = AccessTools.Field(typeof(Page), "_noTab");
-    private static readonly FieldInfo PageIsPageOpenField = AccessTools.Field(typeof(Page), "IsPageOpen");
     private static readonly MethodInfo PageChangeVisibilityMethod =
         AccessTools.Method(typeof(Page), "ChangeVisibility", new[] { typeof(bool), typeof(VisibilityChangeSource) });
 
@@ -544,7 +542,7 @@ internal sealed class UiLibBridge
         QuickMenuAPI.OpenKeyboard(ti.Text ?? string.Empty, s =>
         {
             InvokeModCallback($"TextInput({elementId})", () => TextInputTextProp?.SetValue(ti, s ?? string.Empty));
-            LumenicMenuMod.Instance?.MarkStateDirty();
+            LumenicMenuMod.Instance?.MarkStateDirty(StateDomain.UiLib);
         });
     }
 
@@ -973,7 +971,7 @@ internal sealed class UiLibBridge
         string pageKey = GetElementKey(page);
         string colourPreviewHex = TryGetColourPickerPreviewHex(page);
         string playerPreviewStatus = pageKey == "CVRUI-QMUI-PlayerSelectPage"
-            ? (LumenicMenuMod.Instance?.AvatarStage?.QuerySelectedPlayerPreviewStatus() ?? string.Empty)
+            ? PlayerPreviewRig.QuerySelectedQuickMenuPlayerStatus()
             : string.Empty;
         string selectedPlayerId = pageKey == "CVRUI-QMUI-PlayerSelectPage"
             ? (QuickMenuAPI.SelectedPlayerID ?? string.Empty)
@@ -1052,7 +1050,7 @@ internal sealed class UiLibBridge
                     finally
                     {
                         _userBioInFlight.TryRemove(targetUuid, out _);
-                        LumenicMenuMod.Instance?.MarkStateDirty();
+                        LumenicMenuMod.Instance?.MarkStateDirty(StateDomain.UiLib);
                     }
                 });
             }

@@ -169,6 +169,31 @@ internal sealed class MowodsBridge
         return result;
     }
 
+    private sealed class MowodsItemDto
+    {
+        public string id;
+        public int node_id;
+        public int section_id;
+        public string section_name;
+        public string section_desc;
+        public string display_name;
+        public string description;
+        public string kind;
+        public bool bool_val;
+        public double num_val;
+        public double min_val;
+        public double max_val = 1.0;
+        public double snap_val;
+        public bool is_int;
+        public string string_val = string.Empty;
+        public List<string> enum_options;
+        public int enum_index;
+        public bool use_buttons;
+        public string button_label;
+        public bool is_default = true;
+        public bool can_reset = true;
+    }
+
     private static object BuildItemDto(int secId, string secName, string secDesc, JObject item)
     {
         int itemId = item.Value<int?>("id") ?? -1;
@@ -177,79 +202,44 @@ internal sealed class MowodsBridge
 
         string rawKind = (item.Value<string>("kind") ?? string.Empty).ToLowerInvariant();
         string name = item.Value<string>("name") ?? string.Empty;
-        string tooltip = item.Value<string>("tooltip") ?? string.Empty;
-        bool isDefault = item.Value<bool?>("isDefault") ?? true;
+        var dto = new MowodsItemDto
+        {
+            id = itemId.ToString(CultureInfo.InvariantCulture),
+            node_id = itemId,
+            section_id = secId,
+            section_name = secName,
+            section_desc = secDesc,
+            display_name = name,
+            description = item.Value<string>("tooltip") ?? string.Empty,
+            is_default = item.Value<bool?>("isDefault") ?? true,
+        };
 
         switch (rawKind)
         {
             case "toggle":
-                return new
-                {
-                    id = itemId.ToString(CultureInfo.InvariantCulture),
-                    node_id = itemId,
-                    section_id = secId,
-                    section_name = secName,
-                    section_desc = secDesc,
-                    display_name = name,
-                    description = tooltip,
-                    kind = "bool",
-                    bool_val = item.Value<bool?>("value") ?? false,
-                    is_default = isDefault,
-                    can_reset = true
-                };
+                dto.kind = "bool";
+                dto.bool_val = item.Value<bool?>("value") ?? false;
+                return dto;
 
             case "slider":
-                return new
-                {
-                    id = itemId.ToString(CultureInfo.InvariantCulture),
-                    node_id = itemId,
-                    section_id = secId,
-                    section_name = secName,
-                    section_desc = secDesc,
-                    display_name = name,
-                    description = tooltip,
-                    kind = "slider",
-                    num_val = item.Value<double?>("value") ?? 0.0,
-                    min_val = item.Value<double?>("min") ?? 0.0,
-                    max_val = item.Value<double?>("max") ?? 1.0,
-                    snap_val = item.Value<double?>("step") ?? 0.0,
-                    is_int = item.Value<bool?>("integer") ?? false,
-                    is_default = isDefault,
-                    can_reset = true
-                };
+                dto.kind = "slider";
+                dto.num_val = item.Value<double?>("value") ?? 0.0;
+                dto.min_val = item.Value<double?>("min") ?? 0.0;
+                dto.max_val = item.Value<double?>("max") ?? 1.0;
+                dto.snap_val = item.Value<double?>("step") ?? 0.0;
+                dto.is_int = item.Value<bool?>("integer") ?? false;
+                return dto;
 
             case "number":
-                return new
-                {
-                    id = itemId.ToString(CultureInfo.InvariantCulture),
-                    node_id = itemId,
-                    section_id = secId,
-                    section_name = secName,
-                    section_desc = secDesc,
-                    display_name = name,
-                    description = tooltip,
-                    kind = "number",
-                    num_val = item.Value<double?>("value") ?? 0.0,
-                    is_int = item.Value<bool?>("integer") ?? false,
-                    is_default = isDefault,
-                    can_reset = true
-                };
+                dto.kind = "number";
+                dto.num_val = item.Value<double?>("value") ?? 0.0;
+                dto.is_int = item.Value<bool?>("integer") ?? false;
+                return dto;
 
             case "text":
-                return new
-                {
-                    id = itemId.ToString(CultureInfo.InvariantCulture),
-                    node_id = itemId,
-                    section_id = secId,
-                    section_name = secName,
-                    section_desc = secDesc,
-                    display_name = name,
-                    description = tooltip,
-                    kind = "string",
-                    string_val = item.Value<string>("value") ?? string.Empty,
-                    is_default = isDefault,
-                    can_reset = true
-                };
+                dto.kind = "string";
+                dto.string_val = item.Value<string>("value") ?? string.Empty;
+                return dto;
 
             case "choice":
             {
@@ -259,40 +249,19 @@ internal sealed class MowodsBridge
                     foreach (JToken o in optArr)
                         options.Add(o?.ToString() ?? string.Empty);
                 }
-
-                return new
-                {
-                    id = itemId.ToString(CultureInfo.InvariantCulture),
-                    node_id = itemId,
-                    section_id = secId,
-                    section_name = secName,
-                    section_desc = secDesc,
-                    display_name = name,
-                    description = tooltip,
-                    kind = "enum",
-                    enum_options = options,
-                    enum_index = item.Value<int?>("value") ?? 0,
-                    use_buttons = item.Value<bool?>("buttons") ?? (options.Count <= 4),
-                    is_default = isDefault,
-                    can_reset = true
-                };
+                dto.kind = "enum";
+                dto.enum_options = options;
+                dto.enum_index = item.Value<int?>("value") ?? 0;
+                dto.use_buttons = item.Value<bool?>("buttons") ?? (options.Count <= 4);
+                return dto;
             }
 
             case "button":
-                return new
-                {
-                    id = itemId.ToString(CultureInfo.InvariantCulture),
-                    node_id = itemId,
-                    section_id = secId,
-                    section_name = secName,
-                    section_desc = secDesc,
-                    display_name = name,
-                    description = tooltip,
-                    kind = "button",
-                    button_label = item.Value<string>("label") ?? name,
-                    is_default = true,
-                    can_reset = false
-                };
+                dto.kind = "button";
+                dto.button_label = item.Value<string>("label") ?? name;
+                dto.is_default = true;
+                dto.can_reset = false;
+                return dto;
 
             default:
                 return null;
@@ -329,45 +298,21 @@ internal sealed class MowodsBridge
         InvokeSet(id, index.ToString(CultureInfo.InvariantCulture));
     }
 
-    public void ResetNode(int nodeId)
-    {
-        if (!IsAvailable || _resetMethod == null || nodeId < 0)
-            return;
-        try
-        {
-            _resetMethod.Invoke(null, new object[] { nodeId });
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] Mowods Reset({nodeId}) failed: {ex.Message}");
-        }
-    }
+    public void ResetNode(int nodeId) => InvokeIntMethod(_resetMethod, "Reset", nodeId);
+    public void ClickButton(int nodeId) => InvokeIntMethod(_clickMethod, "Click", nodeId);
+    public void OpenLink(int pageId) => InvokeIntMethod(_openLinkMethod, "OpenLink", pageId);
 
-    public void ClickButton(int nodeId)
+    private void InvokeIntMethod(MethodInfo method, string label, int id)
     {
-        if (!IsAvailable || _clickMethod == null || nodeId < 0)
+        if (!IsAvailable || method == null || id < 0)
             return;
         try
         {
-            _clickMethod.Invoke(null, new object[] { nodeId });
+            method.Invoke(null, new object[] { id });
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] Mowods Click({nodeId}) failed: {ex.Message}");
-        }
-    }
-
-    public void OpenLink(int pageId)
-    {
-        if (!IsAvailable || _openLinkMethod == null || pageId < 0)
-            return;
-        try
-        {
-            _openLinkMethod.Invoke(null, new object[] { pageId });
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] Mowods OpenLink({pageId}) failed: {ex.Message}");
+            MelonLogger.Warning($"[LumenicMenu] Mowods {label}({id}) failed: {ex.Message}");
         }
     }
 

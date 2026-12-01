@@ -473,50 +473,45 @@ internal sealed class UiExpansionKitBridge : IDisposable
         return meta;
     }
 
+    private sealed class UixEntryDto
+    {
+        public string id;
+        public string display_name;
+        public string description;
+        public string kind;
+        public bool bool_val;
+        public double num_val;
+        public double min_val;
+        public double max_val = 1.0;
+        public double snap_val;
+        public bool is_int;
+        public string string_val = string.Empty;
+        public string[] enum_options = Array.Empty<string>();
+        public int enum_index;
+    }
+
     private static object BuildEntryDto(string categoryId, MelonPreferences_Entry entry, IDictionary ranges)
     {
-        string display = string.IsNullOrWhiteSpace(entry.DisplayName) ? entry.Identifier : entry.DisplayName;
-        string desc = entry.Description ?? string.Empty;
+        var dto = new UixEntryDto
+        {
+            id = entry.Identifier,
+            display_name = string.IsNullOrWhiteSpace(entry.DisplayName) ? entry.Identifier : entry.DisplayName,
+            description = entry.Description ?? string.Empty
+        };
         Type t = entry.GetReflectedType();
 
         if (entry is MelonPreferences_Entry<bool> boolEntry)
         {
-            return new
-            {
-                id = entry.Identifier,
-                display_name = display,
-                description = desc,
-                kind = "bool",
-                bool_val = boolEntry.Value,
-                num_val = 0.0,
-                min_val = 0.0,
-                max_val = 1.0,
-                snap_val = 0.0,
-                is_int = false,
-                string_val = string.Empty,
-                enum_options = Array.Empty<string>(),
-                enum_index = 0
-            };
+            dto.kind = "bool";
+            dto.bool_val = boolEntry.Value;
+            return dto;
         }
 
         if (entry is MelonPreferences_Entry<string> strEntry)
         {
-            return new
-            {
-                id = entry.Identifier,
-                display_name = display,
-                description = desc,
-                kind = "string",
-                bool_val = false,
-                num_val = 0.0,
-                min_val = 0.0,
-                max_val = 1.0,
-                snap_val = 0.0,
-                is_int = false,
-                string_val = strEntry.Value ?? string.Empty,
-                enum_options = Array.Empty<string>(),
-                enum_index = 0
-            };
+            dto.kind = "string";
+            dto.string_val = strEntry.Value ?? string.Empty;
+            return dto;
         }
 
         if (t != null && t.IsEnum)
@@ -534,22 +529,10 @@ internal sealed class UiExpansionKitBridge : IDisposable
                 }
             }
 
-            return new
-            {
-                id = entry.Identifier,
-                display_name = display,
-                description = desc,
-                kind = "enum",
-                bool_val = false,
-                num_val = 0.0,
-                min_val = 0.0,
-                max_val = 1.0,
-                snap_val = 0.0,
-                is_int = false,
-                string_val = string.Empty,
-                enum_options = options,
-                enum_index = currentIdx
-            };
+            dto.kind = "enum";
+            dto.enum_options = options;
+            dto.enum_index = currentIdx;
+            return dto;
         }
 
         if (t != null && IsNumericType(t))
@@ -558,22 +541,13 @@ internal sealed class UiExpansionKitBridge : IDisposable
             bool isInt = t != typeof(float) && t != typeof(double);
             bool hasRange = TryGetRange(ranges, categoryId, entry.Identifier, out double min, out double max, out double snap);
 
-            return new
-            {
-                id = entry.Identifier,
-                display_name = display,
-                description = desc,
-                kind = hasRange ? "slider" : "number",
-                bool_val = false,
-                num_val = cur,
-                min_val = hasRange ? min : 0.0,
-                max_val = hasRange ? max : 100.0,
-                snap_val = hasRange ? snap : (isInt ? 1.0 : 0.0),
-                is_int = isInt,
-                string_val = string.Empty,
-                enum_options = Array.Empty<string>(),
-                enum_index = 0
-            };
+            dto.kind = hasRange ? "slider" : "number";
+            dto.num_val = cur;
+            dto.min_val = hasRange ? min : 0.0;
+            dto.max_val = hasRange ? max : 100.0;
+            dto.snap_val = hasRange ? snap : (isInt ? 1.0 : 0.0);
+            dto.is_int = isInt;
+            return dto;
         }
 
         return null;

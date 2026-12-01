@@ -392,6 +392,44 @@ namespace RelayChat
             NotifyStateChanged();
         }
 
+        public (int TotalBadgeCount, int PrivateUnreadCount, int PublicUnreadCount) GetUnreadCounts()
+        {
+            lock (_sync)
+            {
+                int privateUnread = _incomingRequests.Count;
+                int publicUnread = 0;
+                int totalUnread = _incomingRequests.Count;
+                foreach (string id in _roomOrder)
+                {
+                    if (!_rooms.TryGetValue(id, out RoomSession r))
+                        continue;
+                    if (r.IsPublic)
+                        publicUnread += r.UnreadCount;
+                    else
+                        privateUnread += r.UnreadCount;
+                    if (!r.IsPublic || Settings.PublicNotifications)
+                        totalUnread += r.UnreadCount;
+                }
+                return (totalUnread, privateUnread, publicUnread);
+            }
+        }
+
+        public int GetBlockedCount()
+        {
+            lock (_sync)
+                return _blockedHashes.Count;
+        }
+
+        public bool CanSendToRoom(string roomId)
+        {
+            lock (_sync)
+            {
+                if (!_rooms.TryGetValue(roomId, out RoomSession r))
+                    return true;
+                return r.IsPublic || r.PeerCount > 1;
+            }
+        }
+
         public ChatServiceSnapshot GetSnapshot()
         {
             lock (_sync)
@@ -1435,7 +1473,7 @@ namespace RelayChat
                         notifyLeave = true;
                     }
                 }
-                if (notifyLeave)
+                if (notifyLeave && Settings.PrivateNotifications)
                 {
                     OnToastRequested?.Invoke(leaveMessage, 4f);
                     OnHudNotificationRequested?.Invoke("RelayChat", "Someone left the chat", leaveMessage, 4f);

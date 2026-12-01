@@ -34,11 +34,9 @@ internal static class AvatarSettingsBridge
     private static Camera _cachedPreviewCamera;
     private static Camera _cachedWorldPanoCamera;
     private static string _activeWorldPanoUrl = string.Empty;
-    private static bool _nativeHeightPersistenceForced;
 
     public static object BuildSnapshot()
     {
-        ForceNativeHeightPersistence();
         var entries = new List<object>();
         var profiles = new List<string>();
         bool autoApply = true;
@@ -196,27 +194,6 @@ internal static class AvatarSettingsBridge
             entries,
             profiles
         };
-    }
-
-    public static void ForceNativeHeightPersistence()
-    {
-        if (_nativeHeightPersistenceForced)
-            return;
-
-        try
-        {
-            var settings = MetaPort.Instance?.settings;
-            if (settings == null)
-                return;
-
-            if (!settings.GetSettingsBool(UniversalScaling.PersistHeightSettingName))
-                settings.SetSettingsBool(UniversalScaling.PersistHeightSettingName, true);
-            _nativeHeightPersistenceForced = true;
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] Failed to enable native avatar height persistence: {ex.Message}");
-        }
     }
 
     public static void SetAvatarHeight(float meters)

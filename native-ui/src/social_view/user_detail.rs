@@ -78,16 +78,7 @@ fn render_user_content_tab(
 
         ui.col(|ui| {
             if bucket.loading {
-                ui.col(|ui| {
-                    icons::icon(ui, fallback_icon, 28.0).fg(accent);
-                    ui.txt("Loading public content...")
-                        .sz(crate::theme::fs(12.5))
-                        .semibold()
-                        .fg(TEXT_MUTED);
-                })
-                .center()
-                .grow(1.0)
-                .gap(7.0);
+                crate::widgets::shimmer_card_grid(ui, 4, 2, 150.0);
             } else if !bucket.error.is_empty() {
                 ui.col(|ui| {
                     ui.txt(&bucket.error)
@@ -136,16 +127,7 @@ fn render_user_content_tab(
                         user_id: detail.id.clone(),
                         kind: String::from(kind),
                     });
-                    ui.col(|ui| {
-                        icons::icon(ui, fallback_icon, 28.0).fg(accent);
-                        ui.txt("Loading public content...")
-                            .sz(crate::theme::fs(12.5))
-                            .semibold()
-                            .fg(TEXT_MUTED);
-                    })
-                    .center()
-                    .grow(1.0)
-                    .gap(7.0);
+                    crate::widgets::shimmer_card_grid(ui, 4, 2, 150.0);
                 }
             } else {
                 ui.scroll("mm_ud_content_scroll", |ui| {
@@ -286,6 +268,17 @@ pub fn render_user_detail_view(
             .fg(TEXT_PRIMARY)
             .ellipsis()
             .grow(1.0);
+
+            if !detail.loading && !detail.id.is_empty() {
+                crate::widgets::copy_id_btn(
+                    ui,
+                    &mut state.main_gestures,
+                    "mm_ud_copy_id",
+                    &detail.id,
+                    accent,
+                    actions,
+                );
+            }
         })
         .align_center()
         .px(12.0)

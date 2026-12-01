@@ -108,6 +108,9 @@ internal static class SocialActions
         map["SocialKickGroupMember"] = (obj, mod) => mod.Social?.KickGroupMember(
             obj.Value<string>("group_id") ?? string.Empty,
             obj.Value<string>("target_id") ?? string.Empty);
+        map["SocialJoinGroup"] = (obj, mod) => mod.Social?.JoinGroup(
+            obj.Value<string>("group_id") ?? string.Empty,
+            obj.Value<bool?>("request_only") ?? false);
         map["SocialLeaveGroup"] = (obj, mod) => mod.Social?.LeaveGroup(obj.Value<string>("group_id") ?? string.Empty);
         map["SocialDeleteGroup"] = (obj, mod) => mod.Social?.DeleteGroup(obj.Value<string>("group_id") ?? string.Empty);
         map["SocialLoadMoreGroupMembers"] = (obj, mod) => mod.Social?.LoadMoreGroupMembers(obj.Value<string>("group_id") ?? string.Empty);

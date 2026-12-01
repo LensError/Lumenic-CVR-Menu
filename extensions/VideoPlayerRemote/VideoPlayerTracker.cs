@@ -161,22 +161,6 @@ namespace VideoPlayerRemote
             return nearest;
         }
 
-        public static List<CVRVideoPlayer> GetWorldPlayers()
-        {
-            PruneDeadPlayers();
-            return _players.Where(vp => !IsPropPlayer(vp))
-                .OrderBy(GetDistanceToLocalPlayer)
-                .ToList();
-        }
-
-        public static List<CVRVideoPlayer> GetPropPlayers()
-        {
-            PruneDeadPlayers();
-            return _players.Where(IsPropPlayer)
-                .OrderBy(GetDistanceToLocalPlayer)
-                .ToList();
-        }
-
         public static bool IsValid(CVRVideoPlayer vp)
         {
             return vp != null && vp.gameObject != null;

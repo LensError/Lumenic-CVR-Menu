@@ -104,111 +104,46 @@ namespace RelayChat
             Save();
         }
 
-        public static void SetRelayUrl(string url)
+        private static void Set<T>(MelonPreferences_Entry<T> entry, T value)
         {
-            if (_relayUrl == null)
+            if (entry == null)
                 return;
-            _relayUrl.Value = NormalizeRelayUrl(url);
+            entry.Value = value;
             Save();
         }
 
-        public static void SetRequestPolicy(ChatRequestPolicy policy)
-        {
-            if (_requestPolicy == null)
-                return;
-            _requestPolicy.Value = (int)policy;
-            Save();
-        }
+        public static void SetRelayUrl(string url) => Set(_relayUrl, NormalizeRelayUrl(url));
+        public static void SetRequestPolicy(ChatRequestPolicy policy) => Set(_requestPolicy, (int)policy);
+        public static void SetPublicNotifications(bool enabled) => Set(_publicNotifications, enabled);
+        public static void SetPrivateNotifications(bool enabled) => Set(_privateNotifications, enabled);
+        public static void SetPrivateHudIcon(bool enabled) => Set(_privateHudIcon, enabled);
+        public static void SetPublicHudIcon(bool enabled) => Set(_publicHudIcon, enabled);
+        public static void SetPrivateSound(bool enabled) => Set(_privateSound, enabled);
+        public static void SetPublicSound(bool enabled) => Set(_publicSound, enabled);
+        public static void SetSoundVolume(float volume) => Set(_soundVolume, Math.Max(0.05f, Math.Min(1.0f, volume)));
+        public static void SetPadMessages(bool enabled) => Set(_padMessages, enabled);
+        public static void SetBlockedHashesRaw(string csv) => Set(_blockedHashes, csv ?? string.Empty);
 
         public static void SetJoinPublicRoom(bool enabled)
         {
             if (_joinPublicRoom == null)
                 return;
             _joinPublicRoom.Value = enabled;
-            Save();
-        }
-
-        public static void SetPublicNotifications(bool enabled)
-        {
-            if (_publicNotifications == null)
-                return;
-            _publicNotifications.Value = enabled;
-            Save();
-        }
-
-        public static void SetPrivateNotifications(bool enabled)
-        {
-            if (_privateNotifications == null)
-                return;
-            _privateNotifications.Value = enabled;
-            Save();
-        }
-
-        public static void SetPrivateHudIcon(bool enabled)
-        {
-            if (_privateHudIcon == null)
-                return;
-            _privateHudIcon.Value = enabled;
-            Save();
-        }
-
-        public static void SetPublicHudIcon(bool enabled)
-        {
-            if (_publicHudIcon == null)
-                return;
-            _publicHudIcon.Value = enabled;
-            Save();
-        }
-
-        public static void SetPrivateSound(bool enabled)
-        {
-            if (_privateSound == null)
-                return;
-            _privateSound.Value = enabled;
-            Save();
-        }
-
-        public static void SetPublicSound(bool enabled)
-        {
-            if (_publicSound == null)
-                return;
-            _publicSound.Value = enabled;
-            Save();
-        }
-
-        public static void SetSoundVolume(float volume)
-        {
-            if (_soundVolume == null)
-                return;
-            _soundVolume.Value = Math.Max(0.05f, Math.Min(1.0f, volume));
+            if (!enabled)
+            {
+                if (_publicNotifications != null) _publicNotifications.Value = false;
+                if (_publicHudIcon != null) _publicHudIcon.Value = false;
+                if (_publicSound != null) _publicSound.Value = false;
+            }
             Save();
         }
 
         public static void SetDisplayNameOverride(string name)
         {
-            if (_displayNameOverride == null)
-                return;
             string cleaned = (name ?? string.Empty).Trim();
             if (cleaned.Length > 28)
                 cleaned = cleaned.Substring(0, 28);
-            _displayNameOverride.Value = cleaned;
-            Save();
-        }
-
-        public static void SetPadMessages(bool enabled)
-        {
-            if (_padMessages == null)
-                return;
-            _padMessages.Value = enabled;
-            Save();
-        }
-
-        public static void SetBlockedHashesRaw(string csv)
-        {
-            if (_blockedHashes == null)
-                return;
-            _blockedHashes.Value = csv ?? string.Empty;
-            Save();
+            Set(_displayNameOverride, cleaned);
         }
 
         public static string PolicyToWireString(ChatRequestPolicy policy)

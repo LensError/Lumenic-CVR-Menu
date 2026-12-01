@@ -83,7 +83,7 @@ namespace VideoPlayerRemote
             }
             catch (Exception ex)
             {
-                VideoPlayerRemoteMod.Log?.Warning($"LumenicMenu integration failed, falling back to BTKUILib: {ex.Message}");
+                VideoPlayerRemoteMod.Log?.Warning($"LumenicMenu integration failed: {ex.Message}");
                 return false;
             }
         }

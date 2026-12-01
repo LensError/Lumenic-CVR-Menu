@@ -64,7 +64,6 @@ internal static class SettingsAvatarActions
             obj.Value<float>("y"),
             obj.Value<float>("w"),
             obj.Value<float>("h"));
-        map["SyncStudioStage"] = (_, _) => { };
         map["FetchLegalDoc"] = (obj, mod) => mod.LegalDocs?.FetchDoc(
             obj.Value<string>("doc_id") ?? string.Empty,
             obj.Value<bool>("force"));

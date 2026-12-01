@@ -948,17 +948,58 @@ pub fn render_ext_node(
             }
             if let Some(op) = st.opacity { sb = sb.opacity(op.clamp(0.0, 1.0)); }
 
-            if sb.hovered() && !node.tooltip.is_empty() {
+            let hovered = sb.hovered();
+            let clicked = sb.clicked();
+            let double_clicked = sb.double_clicked();
+            let prev_rect = sb.prev_rect();
+            if hovered && !node.tooltip.is_empty() {
                 set_hovered_tooltip(state, surface_name, &node.tooltip);
             }
-            if !node.disabled && sb.clicked() {
+            let surface_id = if surface_name == "main" { 0 } else { 1 };
+            let long_press_secs = node.has_long_press.then(|| {
+                if node.long_press_secs > 0.0 {
+                    node.long_press_secs
+                } else {
+                    crate::widgets::DEFAULT_LONG_PRESS_SECS
+                }
+            });
+            let g = crate::widgets::eval_button_gestures(
+                state.gesture_state_mut(surface_id),
+                &widget_id,
+                !node.disabled,
+                hovered,
+                clicked,
+                double_clicked,
+                node.has_double_click,
+                long_press_secs,
+            );
+            if g.hold_progress > 0.0 {
+                let lp_col = resolve_color_token(&node.long_press_color, accent).unwrap_or_else(|| {
+                    if node.variant == "danger" {
+                        RED
+                    } else {
+                        accent
+                    }
+                });
+                crate::widgets::render_long_press_fill(ui, prev_rect, g.hold_progress, lp_col);
+            }
+            let event_kind = if g.long_pressed {
+                Some("long_press")
+            } else if g.double_clicked {
+                Some("double_click")
+            } else if g.clicked {
+                Some("click")
+            } else {
+                None
+            };
+            if let Some(kind) = event_kind {
                 push_click(actions);
                 push_ext_event(
                     actions,
                     ext_id,
                     target_id,
                     &local_id,
-                    "click",
+                    kind,
                     String::new(),
                     0.0,
                     node.active,

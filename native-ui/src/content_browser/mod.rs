@@ -134,6 +134,12 @@ pub fn render_content_browser(
                         hidden: false,
                     });
                 }
+                crate::widgets::search_clear_btn(
+                    ui,
+                    "mm_cb_filter_clear",
+                    &mut state.main_menu.browser_local_filter,
+                    actions,
+                );
             })
             .align_center()
             .gap(6.0)
@@ -353,14 +359,42 @@ pub fn render_content_browser(
                     })
                     .collect();
 
-                if list.loading && filtered.is_empty() {
-                    ui.col(|ui| {
-                        icons::icon(ui, icon_path, 28.0).fg(accent);
-                        ui.txt("Loading...").sz(crate::theme::fs(13.0)).semibold().fg(TEXT_MUTED);
+                if !local_q.is_empty() && !list.items.is_empty() {
+                    ui.row(|ui| {
+                        ui.txt(&format!(
+                            "Showing {} of {} on page",
+                            filtered.len(),
+                            list.items.len()
+                        ))
+                        .sz(crate::theme::fs(10.5))
+                        .fg(TEXT_MUTED)
+                        .grow(1.0);
+                        if ui
+                            .btn_with(&format!("mm_cb_filter_reset_{tab_id}"), |ui| {
+                                ui.txt("Reset Filter")
+                                    .sz(crate::theme::fs(10.0))
+                                    .semibold()
+                                    .fg(accent);
+                            })
+                            .px(8.0)
+                            .py(3.0)
+                            .bg(tint_alpha(accent, 26))
+                            .hover_bg(tint_alpha(accent, 52))
+                            .bd(1.0, tint_alpha(accent, 130))
+                            .bevel_rounded(5.0, 1.0)
+                            .clicked()
+                        {
+                            push_click(actions);
+                            state.main_menu.browser_local_filter.set_text("");
+                        }
                     })
-                    .center()
-                    .grow(1.0)
-                    .gap(6.0);
+                    .align_center()
+                    .px(4.0)
+                    .pb(2.0);
+                }
+
+                if list.loading && filtered.is_empty() {
+                    crate::widgets::shimmer_card_grid(ui, 4, 2, 162.0);
                 } else if !list.error.is_empty() && filtered.is_empty() {
                     ui.col(|ui| {
                         ui.txt(&list.error).sz(crate::theme::fs(12.0)).fg(AMBER).wrap();
@@ -369,15 +403,43 @@ pub fn render_content_browser(
                     .grow(1.0)
                     .p(16.0);
                 } else if filtered.is_empty() {
-                    ui.col(|ui| {
-                        icons::icon(ui, icon_path, 28.0).fg(TEXT_DIM);
-                        ui.txt("No items found").sz(crate::theme::fs(12.5)).semibold().fg(TEXT_MUTED);
-                    })
-                    .center()
-                    .grow(1.0)
-                    .gap(6.0);
+                    let act = if !local_q.is_empty() {
+                        Some((format!("mm_cb_empty_clr_{tab_id}"), "Clear Filter"))
+                    } else {
+                        Some((format!("mm_cb_empty_ref_{tab_id}"), "Refresh"))
+                    };
+                    if crate::widgets::empty_state(
+                        ui,
+                        icon_path,
+                        if !local_q.is_empty() {
+                            "No matching items"
+                        } else {
+                            "No items found"
+                        },
+                        if !local_q.is_empty() {
+                            "Try a different filter term or clear the current filter."
+                        } else {
+                            "This category has no items to show right now."
+                        },
+                        act.as_ref().map(|(id, l)| (id.as_str(), *l)),
+                        accent,
+                        actions,
+                    ) {
+                        if !local_q.is_empty() {
+                            state.main_menu.browser_local_filter.set_text("");
+                        } else {
+                            actions.push(UiAction::ContentLoadList {
+                                kind: String::from(tab_id),
+                                category_key: list.category_key.clone(),
+                                is_system: list.is_system,
+                                page: 0,
+                                sort_order: list.sort_order,
+                                ascending: list.ascending,
+                            });
+                        }
+                    }
                 } else {
-                    ui.scroll(&grid_id, |ui| {
+                    let scroll_rect = ui.scroll(&grid_id, |ui| {
                         for chunk in filtered.chunks(4) {
                             ui.row(|ui| {
                                 for item in chunk {
@@ -480,7 +542,17 @@ pub fn render_content_browser(
                     })
                     .grow(1.0)
                     .gap(8.0)
-                    .no_scrollbar();
+                    .no_scrollbar()
+                    .prev_rect();
+
+                    crate::widgets::scroll_to_top_overlay(
+                        ui,
+                        &grid_id,
+                        &format!("mm_cb_top_{tab_id}"),
+                        scroll_rect,
+                        accent,
+                        actions,
+                    );
 
                     // Auto-trigger lazy load when scrolled close to bottom (or when grid does not yet overflow)
                     let scroll_y = ui.scroll_offset(&grid_id);
@@ -819,13 +891,30 @@ pub fn render_global_search_view(
             }
 
             icons::icon(ui, icons::SEARCH, 15.0).fg(accent);
-            let submitted = ui
+            let mut srch_inp = ui
                 .input("mm_srch_page_input", &mut state.main_menu.search_input)
                 .placeholder("Search worlds, avatars, props, users...")
                 .bg(card_inner_bg())
                 .fg(TEXT_PRIMARY)
-                .grow(1.0)
-                .submitted();
+                .grow(1.0);
+            if state.host.is_vr && srch_inp.clicked() {
+                actions.push(UiAction::OpenVirtualKeyboard {
+                    surface_id: 0,
+                    field_id: String::from("mm_srch_page_input"),
+                    initial_text: state.main_menu.search_input.text(),
+                    title: String::from("Search ChilloutVR"),
+                    placeholder: String::from("Search worlds, avatars, props, users..."),
+                    max_len: 128,
+                    hidden: false,
+                });
+            }
+            let submitted = srch_inp.submitted();
+            crate::widgets::search_clear_btn(
+                ui,
+                "mm_srch_page_clear",
+                &mut state.main_menu.search_input,
+                actions,
+            );
 
             let go_clicked = ui
                 .btn_with("mm_srch_page_go", |ui| {
@@ -842,7 +931,6 @@ pub fn render_global_search_view(
             if submitted || go_clicked {
                 let q = state.main_menu.search_input.text();
                 if !q.trim().is_empty() {
-                    state.main_menu.last_search = q.clone();
                     push_click(actions);
                     actions.push(UiAction::ContentGlobalSearch { query: q });
                 }

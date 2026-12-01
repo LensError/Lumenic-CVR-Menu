@@ -12,7 +12,6 @@ internal static class Settings
     private static MelonPreferences_Entry<bool> _enableQuickMenu;
     private static MelonPreferences_Entry<bool> _enableHud;
     private static MelonPreferences_Entry<int> _maxRefreshHz;
-    private static MelonPreferences_Entry<float> _uiScale;
     private static MelonPreferences_Entry<float> _fontScale;
     private static MelonPreferences_Entry<float> _desktopScrollMultiplier;
     private static MelonPreferences_Entry<float> _vrScrollMultiplier;
@@ -95,7 +94,11 @@ internal static class Settings
         T defaultValue,
         string displayName,
         string description)
-        => _category.CreateEntry(identifier, defaultValue, displayName, description, is_hidden: true, dont_save_default: false);
+    {
+        var entry = _category.CreateEntry(identifier, defaultValue, displayName, description, is_hidden: true, dont_save_default: false);
+        entry.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
+        return entry;
+    }
 
     public static void Initialize()
     {
@@ -126,14 +129,6 @@ internal static class Settings
             60,
             "Max Redraw Refresh Rate (Hz)",
             "Caps dirty-frame pixel readback frequency (15-144 Hz) to preserve VR frametime.");
-
-        _uiScale = CreateHiddenEntry(
-            "UiScale",
-            1.0f,
-            "UI Scale Factor",
-            "Legacy DPI scale factor (deprecated; use Text Size instead).");
-        if (Mathf.Abs(_uiScale.Value - 1.0f) > 0.001f)
-            _uiScale.Value = 1.0f;
 
         _fontScale = CreateHiddenEntry(
             "FontScale",
@@ -287,225 +282,82 @@ internal static class Settings
             string.Empty,
             "Main Menu Quick Tools Tile Order",
             "Comma-separated custom tile order for the Main Menu Quick Tools grid.");
-
-        _enableMainMenu.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _enableQuickMenu.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _enableHud.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _maxRefreshHz.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _uiScale.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _fontScale.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _desktopScrollMultiplier.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _vrScrollMultiplier.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudSpreadDesktop.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudSpreadYDesktop.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudSpreadVr.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudSpreadYVr.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudAlertsScaleDesktop.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudMicScaleDesktop.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudNotificationsScaleDesktop.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudChatboxScaleDesktop.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudAlertsScaleVr.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudMicScaleVr.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudNotificationsScaleVr.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _hudChatboxScaleVr.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _linearTextureMode.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _perfLogging.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _uiClickSounds.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _uiSoundPack.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _enableRecentHistory.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _qmModTabsIconOnly.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _qmPresetConfirmMode.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _panelOpacity.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _cursorGlow.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _vrMainMenuScale.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _vrMainMenuDistance.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _vrQuickMenuScale.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _disclaimerAccepted.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _lastSeenVersion.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _dismissedUpdateVersion.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _qmQuickActionsOrder.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
-        _mmQuickToolsOrder.OnEntryValueChanged.Subscribe((_, _) => NotifyChanged());
     }
 
-    public static void SetQmQuickActionsOrder(string csv)
+    private static void SetBool(MelonPreferences_Entry<bool> entry, bool value)
     {
-        string safe = csv ?? string.Empty;
-        if (_qmQuickActionsOrder != null && _qmQuickActionsOrder.Value != safe)
+        if (entry != null && entry.Value != value)
         {
-            _qmQuickActionsOrder.Value = safe;
+            entry.Value = value;
             ScheduleSave();
         }
     }
 
-    public static void SetMmQuickToolsOrder(string csv)
+    private static void SetString(MelonPreferences_Entry<string> entry, string value)
     {
-        string safe = csv ?? string.Empty;
-        if (_mmQuickToolsOrder != null && _mmQuickToolsOrder.Value != safe)
+        string safe = value ?? string.Empty;
+        if (entry != null && !string.Equals(entry.Value, safe, StringComparison.Ordinal))
         {
-            _mmQuickToolsOrder.Value = safe;
+            entry.Value = safe;
             ScheduleSave();
         }
     }
 
-    public static void SetUiClickSounds(bool value)
+    private static void SetInt(MelonPreferences_Entry<int> entry, int value, int min, int max)
     {
-        if (_uiClickSounds != null && _uiClickSounds.Value != value)
+        int clamped = Mathf.Clamp(value, min, max);
+        if (entry != null && entry.Value != clamped)
         {
-            _uiClickSounds.Value = value;
+            entry.Value = clamped;
             ScheduleSave();
         }
     }
+
+    private static void SetFloat(MelonPreferences_Entry<float> entry, float value, float min, float max, float eps = 0.001f)
+    {
+        float clamped = Mathf.Clamp(value, min, max);
+        if (entry != null && Math.Abs(entry.Value - clamped) > eps)
+        {
+            entry.Value = clamped;
+            ScheduleSave();
+        }
+    }
+
+    private static string NormalizePresetConfirmMode(string mode) => mode switch
+    {
+        "on" => "on",
+        "off" => "off",
+        _ => "sync",
+    };
+
+    public static void SetQmQuickActionsOrder(string csv) => SetString(_qmQuickActionsOrder, csv);
+    public static void SetMmQuickToolsOrder(string csv) => SetString(_mmQuickToolsOrder, csv);
+    public static void SetUiClickSounds(bool value) => SetBool(_uiClickSounds, value);
+    public static void SetMaxRefreshHz(int hz) => SetInt(_maxRefreshHz, hz, 15, 144);
+    public static void SetFontScale(float scale) => SetFloat(_fontScale, scale, 0.5f, 2.5f);
+    public static void SetEnableMainMenu(bool value) => SetBool(_enableMainMenu, value);
+    public static void SetEnableQuickMenu(bool value) => SetBool(_enableQuickMenu, value);
+    public static void SetEnableHud(bool value) => SetBool(_enableHud, value);
+    public static void SetEnableRecentHistory(bool value) => SetBool(_enableRecentHistory, value);
+    public static void SetQmModTabsIconOnly(bool value) => SetBool(_qmModTabsIconOnly, value);
+    public static void SetQmPresetConfirmMode(string mode) => SetString(_qmPresetConfirmMode, NormalizePresetConfirmMode(mode));
+    public static void SetPanelOpacity(float opacity) => SetFloat(_panelOpacity, opacity, 0.50f, 1.0f);
+    public static void SetCursorGlow(bool enabled) => SetBool(_cursorGlow, enabled);
+    public static void SetVrMainMenuScale(float value) => SetFloat(_vrMainMenuScale, Mathf.Round(value * 20f) / 20f, 0.7f, 1.5f);
+    public static void SetVrMainMenuDistance(float value) => SetFloat(_vrMainMenuDistance, Mathf.Round(value * 20f) / 20f, 0.7f, 1.6f);
+    public static void SetVrQuickMenuScale(float value) => SetFloat(_vrQuickMenuScale, Mathf.Round(value * 20f) / 20f, 0.7f, 1.5f);
+    public static void SetDisclaimerAccepted(bool value) => SetBool(_disclaimerAccepted, value);
+    public static void SetLastSeenVersion(string version) => SetString(_lastSeenVersion, version);
+    public static void SetDismissedUpdateVersion(string version) => SetString(_dismissedUpdateVersion, version);
+    public static void SetDesktopScrollMultiplier(float value) => SetFloat(_desktopScrollMultiplier, value, 4.0f, 64.0f, 0.01f);
+    public static void SetVrScrollMultiplier(float value) => SetFloat(_vrScrollMultiplier, value, 0.5f, 12.0f, 0.01f);
+    public static void SetHudSpread(bool isVr, float value) => SetFloat(isVr ? _hudSpreadVr : _hudSpreadDesktop, value, 0.5f, 1.5f, 0.005f);
+    public static void SetHudSpreadY(bool isVr, float value) => SetFloat(isVr ? _hudSpreadYVr : _hudSpreadYDesktop, value, 0.5f, 1.5f, 0.005f);
 
     public static void SetUiSoundPack(string pack)
     {
-        if (_uiSoundPack != null && !string.IsNullOrWhiteSpace(pack) && _uiSoundPack.Value != pack)
-        {
-            _uiSoundPack.Value = pack;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetMaxRefreshHz(int hz)
-    {
-        int clamped = Mathf.Clamp(hz, 15, 144);
-        if (_maxRefreshHz != null && _maxRefreshHz.Value != clamped)
-        {
-            _maxRefreshHz.Value = clamped;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetFontScale(float scale)
-    {
-        float clamped = Mathf.Clamp(scale, 0.5f, 2.5f);
-        if (_fontScale != null && Math.Abs(_fontScale.Value - clamped) > 0.001f)
-        {
-            _fontScale.Value = clamped;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetEnableMainMenu(bool value)
-    {
-        if (_enableMainMenu != null && _enableMainMenu.Value != value)
-        {
-            _enableMainMenu.Value = value;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetEnableQuickMenu(bool value)
-    {
-        if (_enableQuickMenu != null && _enableQuickMenu.Value != value)
-        {
-            _enableQuickMenu.Value = value;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetEnableHud(bool value)
-    {
-        if (_enableHud != null && _enableHud.Value != value)
-        {
-            _enableHud.Value = value;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetLinearTextureMode(bool value)
-    {
-        if (_linearTextureMode != null && _linearTextureMode.Value != value)
-        {
-            _linearTextureMode.Value = value;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetEnableRecentHistory(bool value)
-    {
-        if (_enableRecentHistory != null && _enableRecentHistory.Value != value)
-        {
-            _enableRecentHistory.Value = value;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetQmModTabsIconOnly(bool value)
-    {
-        if (_qmModTabsIconOnly != null && _qmModTabsIconOnly.Value != value)
-        {
-            _qmModTabsIconOnly.Value = value;
-            ScheduleSave();
-        }
-    }
-
-    private static string NormalizePresetConfirmMode(string mode)
-    {
-        return mode switch
-        {
-            "on" => "on",
-            "off" => "off",
-            _ => "sync",
-        };
-    }
-
-    public static void SetQmPresetConfirmMode(string mode)
-    {
-        string normalized = NormalizePresetConfirmMode(mode);
-        if (_qmPresetConfirmMode != null && !string.Equals(_qmPresetConfirmMode.Value, normalized, StringComparison.Ordinal))
-        {
-            _qmPresetConfirmMode.Value = normalized;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetPanelOpacity(float opacity)
-    {
-        float clamped = Mathf.Clamp(opacity, 0.50f, 1.0f);
-        if (_panelOpacity != null && Mathf.Abs(_panelOpacity.Value - clamped) > 0.001f)
-        {
-            _panelOpacity.Value = clamped;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetCursorGlow(bool enabled)
-    {
-        if (_cursorGlow != null && _cursorGlow.Value != enabled)
-        {
-            _cursorGlow.Value = enabled;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetVrMainMenuScale(float value)
-    {
-        float clamped = Mathf.Clamp(Mathf.Round(value * 20f) / 20f, 0.7f, 1.5f);
-        if (_vrMainMenuScale != null && Mathf.Abs(_vrMainMenuScale.Value - clamped) > 0.001f)
-        {
-            _vrMainMenuScale.Value = clamped;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetVrMainMenuDistance(float value)
-    {
-        float clamped = Mathf.Clamp(Mathf.Round(value * 20f) / 20f, 0.7f, 1.6f);
-        if (_vrMainMenuDistance != null && Mathf.Abs(_vrMainMenuDistance.Value - clamped) > 0.001f)
-        {
-            _vrMainMenuDistance.Value = clamped;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetVrQuickMenuScale(float value)
-    {
-        float clamped = Mathf.Clamp(Mathf.Round(value * 20f) / 20f, 0.7f, 1.5f);
-        if (_vrQuickMenuScale != null && Mathf.Abs(_vrQuickMenuScale.Value - clamped) > 0.001f)
-        {
-            _vrQuickMenuScale.Value = clamped;
-            ScheduleSave();
-        }
+        if (!string.IsNullOrWhiteSpace(pack))
+            SetString(_uiSoundPack, pack);
     }
 
     public static void ResetVrMenuLayout()
@@ -514,77 +366,6 @@ internal static class Settings
         if (_vrMainMenuDistance != null) _vrMainMenuDistance.Value = 1.0f;
         if (_vrQuickMenuScale != null) _vrQuickMenuScale.Value = 1.0f;
         ScheduleSave();
-    }
-
-    public static void SetDisclaimerAccepted(bool value)
-    {
-        if (_disclaimerAccepted != null && _disclaimerAccepted.Value != value)
-        {
-            _disclaimerAccepted.Value = value;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetLastSeenVersion(string version)
-    {
-        string safe = version ?? string.Empty;
-        if (_lastSeenVersion != null && _lastSeenVersion.Value != safe)
-        {
-            _lastSeenVersion.Value = safe;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetDismissedUpdateVersion(string version)
-    {
-        string safe = version ?? string.Empty;
-        if (_dismissedUpdateVersion != null && _dismissedUpdateVersion.Value != safe)
-        {
-            _dismissedUpdateVersion.Value = safe;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetDesktopScrollMultiplier(float value)
-    {
-        float clamped = Mathf.Clamp(value, 4.0f, 64.0f);
-        if (_desktopScrollMultiplier != null && Math.Abs(_desktopScrollMultiplier.Value - clamped) > 0.01f)
-        {
-            _desktopScrollMultiplier.Value = clamped;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetVrScrollMultiplier(float value)
-    {
-        float clamped = Mathf.Clamp(value, 0.5f, 12.0f);
-        if (_vrScrollMultiplier != null && Math.Abs(_vrScrollMultiplier.Value - clamped) > 0.01f)
-        {
-            _vrScrollMultiplier.Value = clamped;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetHudSpread(bool isVr, float value)
-    {
-        var entry = isVr ? _hudSpreadVr : _hudSpreadDesktop;
-        float clamped = Mathf.Clamp(value, 0.5f, 1.5f);
-        if (entry != null && Math.Abs(entry.Value - clamped) > 0.005f)
-        {
-            entry.Value = clamped;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetHudSpreadY(bool isVr, float value)
-    {
-        var entry = isVr ? _hudSpreadYVr : _hudSpreadYDesktop;
-        float clamped = Mathf.Clamp(value, 0.5f, 1.5f);
-        if (entry != null && Math.Abs(entry.Value - clamped) > 0.005f)
-        {
-            entry.Value = clamped;
-            ScheduleSave();
-        }
     }
 
     public static void ResetHudLayout(bool isVr)
@@ -607,21 +388,7 @@ internal static class Settings
             "chatbox" => isVr ? _hudChatboxScaleVr : _hudChatboxScaleDesktop,
             _ => null
         };
-        float clamped = Mathf.Clamp(value, 0.5f, 2.0f);
-        if (entry != null && Math.Abs(entry.Value - clamped) > 0.005f)
-        {
-            entry.Value = clamped;
-            ScheduleSave();
-        }
-    }
-
-    public static void SetPerfLogging(bool value)
-    {
-        if (_perfLogging != null && _perfLogging.Value != value)
-        {
-            _perfLogging.Value = value;
-            ScheduleSave();
-        }
+        SetFloat(entry, value, 0.5f, 2.0f, 0.005f);
     }
 
     private static void ScheduleSave()

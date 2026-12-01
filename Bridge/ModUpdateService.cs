@@ -26,12 +26,11 @@ internal sealed class ModUpdateService
 {
     public const string BundledChangelog =
         "What's New in LumenicMenu v" + LumenicMenuMod.ModVersion + ":\n\n" +
-        "- Profile Content: browse a user's public avatars, worlds, and props directly from their profile in a compact four-column layout.\n" +
-        "- Create & Drop Portal: create a new instance and place a portal without having to join it first.\n" +
-        "- Better Friends Cards: instance details now have their own clickable card, with larger Join, Invite, and Request Invite buttons.\n" +
-        "- Clearer Instance Actions: Join and Portal buttons are easier to read and use across instance cards.\n" +
-        "- Quick Menu Polish: tooltips stay beside the cursor, and the tab strip no longer shifts when the return arrow appears.\n" +
-        "- Settings Cleanup: internal cached settings are hidden, and setting names that previously showed broken spacing text are corrected.";
+        "- Hold-to-Confirm Actions: hold Exit to disconnect from your instance, hold Props to toggle Prop Delete Mode, and hold Go Home, Leave Group, Remove All Avatars/Props, or destructive Settings actions to prevent accidental taps.\n" +
+        "- Long-Press Audio & Haptics: subtle hold-start and completion sound effects for both Glass and SoftSub packs, plus light VR controller haptics.\n" +
+        "- Join & Leave Groups: join public groups, send join requests, or hold to leave directly from Group Detail pages.\n" +
+        "- Quick Audio Mute & Restore: one-tap mute/restore buttons next to Master, Player Voices, and Video Player sliders.\n" +
+        "- Faster Browsing & VR Scrolling: Copy ID buttons on detail pages, Messages unread counter, inline search clear buttons, scroll-to-top buttons, shimmer loaders, and smoother VR drag-scrolling across Avatar Settings, sliders, and long dropdowns.";
 
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/LensError/Lumenic-CVR-Menu/releases/latest";
     private const string DefaultReleasePageUrl = "https://github.com/LensError/Lumenic-CVR-Menu/releases/latest";

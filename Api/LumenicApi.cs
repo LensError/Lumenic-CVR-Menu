@@ -297,7 +297,7 @@ public static class LumenicApi
                 _quickMirrorHandler = null;
                 Disposed = true;
             }
-            Host.MarkDirty();
+            NotifyQuickMenuMirrorStateChanged();
         }
     }
 
@@ -364,8 +364,26 @@ public static class LumenicApi
                 previous.Disposed = true;
             _quickMirrorHandler = registration;
         }
-        Host.MarkDirty();
+        if (previous != null)
+            MelonLoader.MelonLogger.Warning($"[LumenicApi] Quick Menu mirror handler '{previous.ModId}' replaced by '{modId}'.");
+        NotifyQuickMenuMirrorStateChanged();
         return registration;
+    }
+
+    /// <summary>
+    /// Thread-safe. Notifies LumenicMenu that a custom Quick Menu mirror handler's active state changed
+    /// (for example, when toggled from a settings panel or auto-closed on walk-away).
+    /// </summary>
+    public static void NotifyQuickMenuMirrorStateChanged()
+    {
+        Host.MarkDirty();
+        LumenicMenuMod.Instance?.MarkStateDirty(StateDomain.Core);
+    }
+
+    internal static bool HasQuickMenuMirrorHandler()
+    {
+        lock (QuickMirrorHandlerLock)
+            return _quickMirrorHandler != null && !_quickMirrorHandler.Disposed;
     }
 
     internal static bool TryToggleQuickMenuMirror()
@@ -492,5 +510,20 @@ public static class LumenicApi
     }
 
     public static void UnregisterMod(string modId)
-        => Host.UnregisterMod(modId);
+    {
+        bool clearedMirror = false;
+        lock (QuickMirrorHandlerLock)
+        {
+            if (_quickMirrorHandler != null
+                && string.Equals(_quickMirrorHandler.ModId, modId, StringComparison.Ordinal))
+            {
+                _quickMirrorHandler.Disposed = true;
+                _quickMirrorHandler = null;
+                clearedMirror = true;
+            }
+        }
+        Host.UnregisterMod(modId);
+        if (clearedMirror)
+            LumenicMenuMod.Instance?.MarkStateDirty(StateDomain.Core);
+    }
 }

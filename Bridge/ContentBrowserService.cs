@@ -1661,9 +1661,13 @@ internal sealed class ContentBrowserService
                     MelonLogger.Warning($"[LumenicMenu] Worlds load failed for category '{categoryKey}' (sys={isSystem}, status={resp?.HttpStatusCode}, msg={resp?.Message}).");
                 }
             }
-            else if (kind == "avatars")
+            else if (kind == "avatars" || kind == "props")
             {
-                var op = isSystem ? ApiConnection.ApiOperation.AvatarsSystemCategory : ApiConnection.ApiOperation.AvatarsUserCategory;
+                bool isAvatars = kind == "avatars";
+                var op = isAvatars
+                    ? (isSystem ? ApiConnection.ApiOperation.AvatarsSystemCategory : ApiConnection.ApiOperation.AvatarsUserCategory)
+                    : (isSystem ? ApiConnection.ApiOperation.PropsSystemCategory : ApiConnection.ApiOperation.PropsUserCategory);
+                string singularKind = isAvatars ? "avatar" : "prop";
                 BaseResponse<PaginatedList<ContentBaseListEntry>> resp =
                     await ApiConnection.MakeRequest<PaginatedList<ContentBaseListEntry>>(op, payload, "2");
                 if (resp?.Data != null)
@@ -1679,38 +1683,12 @@ internal sealed class ContentBrowserService
                             Name = e.Name,
                             ImageUrl = imgUrl
                         });
-                        _recentHistory?.UpdateKnownMetadata("avatar", e.Id, e.Name, imgUrl);
+                        _recentHistory?.UpdateKnownMetadata(singularKind, e.Id, e.Name, imgUrl);
                     }
                 }
                 else
                 {
-                    error = resp?.Message ?? "Failed to load avatars.";
-                }
-            }
-            else if (kind == "props")
-            {
-                var op = isSystem ? ApiConnection.ApiOperation.PropsSystemCategory : ApiConnection.ApiOperation.PropsUserCategory;
-                BaseResponse<PaginatedList<ContentBaseListEntry>> resp =
-                    await ApiConnection.MakeRequest<PaginatedList<ContentBaseListEntry>>(op, payload, "2");
-                if (resp?.Data != null)
-                {
-                    totalPages = Math.Max(1, (int)resp.Data.TotalPages);
-                    foreach (ContentBaseListEntry e in resp.Data.Entries)
-                    {
-                        if (string.IsNullOrEmpty(e.Id) || string.IsNullOrEmpty(e.Name)) continue;
-                        string imgUrl = e.Image?.ToString() ?? string.Empty;
-                        items.Add(new CardDto
-                        {
-                            Id = e.Id,
-                            Name = e.Name,
-                            ImageUrl = imgUrl
-                        });
-                        _recentHistory?.UpdateKnownMetadata("prop", e.Id, e.Name, imgUrl);
-                    }
-                }
-                else
-                {
-                    error = resp?.Message ?? "Failed to load props.";
+                    error = resp?.Message ?? $"Failed to load {kind}.";
                 }
             }
 

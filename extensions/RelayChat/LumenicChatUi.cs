@@ -98,10 +98,10 @@ namespace RelayChat
             if (_disposed)
                 return;
 
-            ChatServiceSnapshot snap = _service.GetSnapshot();
+            var (_, privateUnread, publicUnread) = _service.GetUnreadCounts();
             bool ready = Settings.HasCompletedSetup;
-            LumenicApi.SetHudBadge(ModId, "private_unread", ready && Settings.PrivateHudIcon && snap.PrivateUnreadCount > 0, icon: "lock", color: "accent");
-            LumenicApi.SetHudBadge(ModId, "public_unread", ready && Settings.PublicHudIcon && snap.PublicUnreadCount > 0, icon: "globe", color: "amber");
+            LumenicApi.SetHudBadge(ModId, "private_unread", ready && Settings.PrivateHudIcon && privateUnread > 0, icon: "lock", color: "accent");
+            LumenicApi.SetHudBadge(ModId, "public_unread", ready && Settings.PublicHudIcon && publicUnread > 0, icon: "globe", color: "amber");
         }
 
         private void HandleSound(NotificationSoundKind kind)
@@ -115,7 +115,7 @@ namespace RelayChat
         {
             if (!Settings.HasCompletedSetup)
                 return "NEW";
-            int count = _service.GetSnapshot().TotalBadgeCount;
+            int count = _service.GetUnreadCounts().TotalBadgeCount;
             return count > 0 ? count.ToString() : null;
         }
 
@@ -943,16 +943,7 @@ namespace RelayChat
                 {
                     c.Text("Public Room, HUD Icons & Sounds", size: 12f, weight: "bold");
                     c.Toggle("set_pub_join", "Join the Public Lounge",
-                        Settings.JoinPublicRoom, v =>
-                        {
-                            Settings.SetJoinPublicRoom(v);
-                            if (!v)
-                            {
-                                if (Settings.PublicNotifications) Settings.SetPublicNotifications(false);
-                                if (Settings.PublicHudIcon) Settings.SetPublicHudIcon(false);
-                                if (Settings.PublicSound) Settings.SetPublicSound(false);
-                            }
-                        }, icon: "public");
+                        Settings.JoinPublicRoom, v => Settings.SetJoinPublicRoom(v), icon: "public");
 
                     c.Divider();
                     c.Text("Private chats", size: 10.5f, weight: "semibold", fg: "accent");
@@ -1026,7 +1017,7 @@ namespace RelayChat
                         });
                     }, new ExtStyle { Align = "center", Gap = 6f });
 
-                    int blockedCount = _service.GetSnapshot().BlockedCount;
+                    int blockedCount = _service.GetBlockedCount();
                     if (blockedCount > 0)
                     {
                         c.Button("set_unblock_all", $"Clear Blocked Users ({blockedCount})", () =>
@@ -1120,9 +1111,7 @@ namespace RelayChat
         {
             if (string.IsNullOrWhiteSpace(text))
                 return;
-            RoomSnapshot room = _service.GetSnapshot().Rooms
-                .FirstOrDefault(r => string.Equals(r.RoomId, roomId, StringComparison.Ordinal));
-            if (room != null && !room.IsPublic && room.PeerCount <= 1)
+            if (!_service.CanSendToRoom(roomId))
             {
                 LumenicApi.ShowToast("No one else is in this chat yet.", 2.5f);
                 return;

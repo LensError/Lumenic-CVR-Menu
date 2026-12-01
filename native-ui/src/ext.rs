@@ -103,7 +103,6 @@ pub struct ExtStyleOverride {
 pub struct ExtSlotEntry {
     pub ext_id: String,
     pub slot_id: String,
-    pub priority: i32,
     pub root: ExtNode,
 }
 
@@ -131,7 +130,6 @@ pub struct ExtTabSnapshot {
     /// Optional uploaded texture key (takes precedence over Material icon when loaded).
     pub icon_key: String,
     pub badge: String,
-    pub priority: i32,
 }
 
 /// Active rendered extension page for Quick Menu or Main Menu.
@@ -270,6 +268,10 @@ pub struct ExtNode {
     pub password: bool,
     pub searchable: bool,
     pub dropdown_style: Option<ExtDropdownStyle>,
+    pub has_double_click: bool,
+    pub has_long_press: bool,
+    pub long_press_secs: f32,
+    pub long_press_color: String,
 
     pub children: Vec<ExtNode>,
 }

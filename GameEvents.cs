@@ -65,7 +65,7 @@ internal static class GameEvents
         PatchSafe(
             harmony,
             AccessTools.PropertyGetter(typeof(CohtmlControlledView), nameof(CohtmlControlledView.ShouldRender)),
-            prefix: nameof(Prefix_CohtmlControlledView_ShouldRender));
+            prefix: nameof(Prefix_CohtmlControlledView_ShouldAdvance));
 
         PatchSafe(
             harmony,
@@ -391,30 +391,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] ShouldAdvance patch error: {ex.Message}");
-        }
-        return true;
-    }
-
-    private static bool Prefix_CohtmlControlledView_ShouldRender(CohtmlControlledView __instance, ref bool __result)
-    {
-        try
-        {
-            if (Settings.EnableHud && Bridge.LumenicHudManager.IsVanillaHudView(__instance))
-            {
-                __result = false;
-                return false;
-            }
-            var mod = LumenicMenuMod.Instance;
-            if (mod != null && mod.IsLumenicActiveFor(__instance, out _))
-            {
-                __result = false;
-                return false;
-            }
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Error($"[LumenicMenu] ShouldRender patch error: {ex.Message}");
+            MelonLogger.Error($"[LumenicMenu] ShouldAdvance/ShouldRender patch error: {ex.Message}");
         }
         return true;
     }
@@ -668,131 +645,44 @@ internal static class GameEvents
         return mod.IsLumenicActiveFor(CVR_MenuManager.Instance.cohtmlView, CVR_MenuManager.Instance, NativeBridge.SurfaceQuick);
     }
 
-    private static bool Prefix_UiLib_Page_OpenPage(Page __instance, bool resetBreadcrumbs, bool forceBreadcrumbAdd)
+    private static bool TryHandleQuickMenuUiLib(string label, Action<Bridge.UiLibBridge> action)
     {
         try
         {
             if (IsQuickMenuOwnedByLumenic(out var mod))
             {
-                mod.UiLib.HandleOpenPage(__instance, resetBreadcrumbs, forceBreadcrumbAdd);
-                mod.MarkStateDirty();
+                action(mod.UiLib);
+                mod.MarkStateDirty(Bridge.StateDomain.UiLib);
                 return false;
             }
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] UiLib OpenPage hook error: {ex.Message}");
+            MelonLogger.Error($"[LumenicMenu] UiLib {label} hook error: {ex.Message}");
         }
         return true;
     }
+
+    private static bool Prefix_UiLib_Page_OpenPage(Page __instance, bool resetBreadcrumbs, bool forceBreadcrumbAdd)
+        => TryHandleQuickMenuUiLib("OpenPage", u => u.HandleOpenPage(__instance, resetBreadcrumbs, forceBreadcrumbAdd));
 
     private static bool Prefix_UiLib_GoBack()
-    {
-        try
-        {
-            if (IsQuickMenuOwnedByLumenic(out var mod))
-            {
-                mod.UiLib.HandleGoBack();
-                mod.MarkStateDirty();
-                return false;
-            }
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Error($"[LumenicMenu] UiLib GoBack hook error: {ex.Message}");
-        }
-        return true;
-    }
+        => TryHandleQuickMenuUiLib("GoBack", u => u.HandleGoBack());
 
     private static bool Prefix_UiLib_ShowConfirm(string title, string content, Action onYes, Action onNo, string yesText, string noText)
-    {
-        try
-        {
-            if (IsQuickMenuOwnedByLumenic(out var mod))
-            {
-                mod.UiLib.HandleShowConfirm(title, content, onYes, onNo, yesText, noText);
-                mod.MarkStateDirty();
-                return false;
-            }
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Error($"[LumenicMenu] UiLib ShowConfirm hook error: {ex.Message}");
-        }
-        return true;
-    }
+        => TryHandleQuickMenuUiLib("ShowConfirm", u => u.HandleShowConfirm(title, content, onYes, onNo, yesText, noText));
 
     private static bool Prefix_UiLib_ShowNotice(string title, string content, Action onOK, string okText)
-    {
-        try
-        {
-            if (IsQuickMenuOwnedByLumenic(out var mod))
-            {
-                mod.UiLib.HandleShowNotice(title, content, onOK, okText);
-                mod.MarkStateDirty();
-                return false;
-            }
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Error($"[LumenicMenu] UiLib ShowNotice hook error: {ex.Message}");
-        }
-        return true;
-    }
+        => TryHandleQuickMenuUiLib("ShowNotice", u => u.HandleShowNotice(title, content, onOK, okText));
 
     private static bool Prefix_UiLib_OpenMultiSelect(MultiSelection multiSelection)
-    {
-        try
-        {
-            if (IsQuickMenuOwnedByLumenic(out var mod))
-            {
-                mod.UiLib.HandleOpenMultiSelect(multiSelection);
-                mod.MarkStateDirty();
-                return false;
-            }
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Error($"[LumenicMenu] UiLib OpenMultiSelect hook error: {ex.Message}");
-        }
-        return true;
-    }
+        => TryHandleQuickMenuUiLib("OpenMultiSelect", u => u.HandleOpenMultiSelect(multiSelection));
 
     private static bool Prefix_UiLib_OpenNumberInput(string name, float input, Action<float> onCompleted)
-    {
-        try
-        {
-            if (IsQuickMenuOwnedByLumenic(out var mod))
-            {
-                mod.UiLib.HandleOpenNumberInput(name, input, onCompleted);
-                mod.MarkStateDirty();
-                return false;
-            }
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Error($"[LumenicMenu] UiLib OpenNumberInput hook error: {ex.Message}");
-        }
-        return true;
-    }
+        => TryHandleQuickMenuUiLib("OpenNumberInput", u => u.HandleOpenNumberInput(name, input, onCompleted));
 
     private static bool Prefix_UiLib_ShowAlertToast(string message, int delay)
-    {
-        try
-        {
-            if (IsQuickMenuOwnedByLumenic(out var mod))
-            {
-                mod.UiLib.HandleShowAlertToast(message, delay);
-                mod.MarkStateDirty();
-                return false;
-            }
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Error($"[LumenicMenu] UiLib ShowAlertToast hook error: {ex.Message}");
-        }
-        return true;
-    }
+        => TryHandleQuickMenuUiLib("ShowAlertToast", u => u.HandleShowAlertToast(message, delay));
 
     private static void Postfix_UiLib_CustomEngineOnFunction_TriggerEvent(CustomEngineOnFunction __instance, object[] __args)
     {
@@ -824,9 +714,9 @@ internal static class GameEvents
     {
         try
         {
-            if (IsQuickMenuOwnedByLumenic(out var mod))
+            if (IsQuickMenuOwnedByLumenic(out _))
             {
-                mod.AvatarStage?.ApplyMiniMePostfix();
+                Bridge.AvatarStageManager.ApplyMiniMePostfix();
             }
         }
         catch (Exception ex)
@@ -925,80 +815,35 @@ internal static class GameEvents
         }
     }
 
-    private static void Postfix_ViewManager_RequestUserDetailsPage(string userID)
+    private static void HandleViewManagerDetailNav(string label, string id, string tab, Action<LumenicMenuMod, string> load)
     {
         try
         {
-            if (!TryGetNavMod(out var mod) || string.IsNullOrWhiteSpace(userID))
+            if (!TryGetNavMod(out var mod) || string.IsNullOrWhiteSpace(id))
                 return;
-            mod.Social?.LoadUserDetail(userID);
-            mod.NavigateMainMenuTab("friends");
+            load(mod, id);
+            mod.NavigateMainMenuTab(tab);
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] RequestUserDetailsPage nav sync error: {ex.Message}");
+            MelonLogger.Warning($"[LumenicMenu] {label} nav sync error: {ex.Message}");
         }
     }
+
+    private static void Postfix_ViewManager_RequestUserDetailsPage(string userID)
+        => HandleViewManagerDetailNav("RequestUserDetailsPage", userID, "friends", (m, id) => m.Social?.LoadUserDetail(id));
 
     private static void Postfix_ViewManager_RequestWorldDetailsPage(string worldId)
-    {
-        try
-        {
-            if (!TryGetNavMod(out var mod) || string.IsNullOrWhiteSpace(worldId))
-                return;
-            mod.Content?.LoadDetail("world", worldId);
-            mod.NavigateMainMenuTab("worlds");
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] RequestWorldDetailsPage nav sync error: {ex.Message}");
-        }
-    }
+        => HandleViewManagerDetailNav("RequestWorldDetailsPage", worldId, "worlds", (m, id) => m.Content?.LoadDetail("world", id));
 
     private static void Postfix_ViewManager_RequestAvatarDetailsPage(string avatarID)
-    {
-        try
-        {
-            if (!TryGetNavMod(out var mod) || string.IsNullOrWhiteSpace(avatarID))
-                return;
-            mod.Content?.LoadDetail("avatar", avatarID);
-            mod.NavigateMainMenuTab("avatars");
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] RequestAvatarDetailsPage nav sync error: {ex.Message}");
-        }
-    }
+        => HandleViewManagerDetailNav("RequestAvatarDetailsPage", avatarID, "avatars", (m, id) => m.Content?.LoadDetail("avatar", id));
 
     private static void Postfix_ViewManager_GetPropDetails(string propId)
-    {
-        try
-        {
-            if (!TryGetNavMod(out var mod) || string.IsNullOrWhiteSpace(propId))
-                return;
-            mod.Content?.LoadDetail("prop", propId);
-            mod.NavigateMainMenuTab("props");
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] GetPropDetails nav sync error: {ex.Message}");
-        }
-    }
+        => HandleViewManagerDetailNav("GetPropDetails", propId, "props", (m, id) => m.Content?.LoadDetail("prop", id));
 
     private static void Postfix_ViewManager_OpenInstanceDetails(string instanceId)
-    {
-        try
-        {
-            if (!TryGetNavMod(out var mod) || string.IsNullOrWhiteSpace(instanceId))
-                return;
-            mod.Content?.LoadInstanceDetail(instanceId);
-            mod.NavigateMainMenuTab("worlds");
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] OpenInstanceDetails nav sync error: {ex.Message}");
-        }
-    }
+        => HandleViewManagerDetailNav("OpenInstanceDetails", instanceId, "worlds", (m, id) => m.Content?.LoadInstanceDetail(id));
 
     private static bool Prefix_ViewManager_ShowGroupModeratedInstanceAlert(
         InstanceDetailsResponse groupInstanceDetails,

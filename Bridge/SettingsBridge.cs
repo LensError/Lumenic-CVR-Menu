@@ -424,208 +424,110 @@ internal static class SettingsBridge
             string label = (og != null && !string.IsNullOrWhiteSpace(og.Label)) ? og.Label : FormatLabel(key);
             string tooltip = og?.Tooltip ?? string.Empty;
 
+            var dto = new SettingItemDto
+            {
+                key = key,
+                label = label,
+                tooltip = tooltip,
+                category = category,
+                sub_tab = sub_tab,
+                group = group
+            };
+
             if (valObj is CVRSettingsBool)
             {
-                bool curBool = settings.GetSettingsBool(key);
-                items.Add(new
-                {
-                    key,
-                    label,
-                    tooltip,
-                    category,
-                    sub_tab,
-                    group,
-                    kind = "bool",
-                    bool_val = curBool,
-                    int_val = 0,
-                    float_val = 0f,
-                    str_val = string.Empty,
-                    min_val = 0,
-                    max_val = 1,
-                    unit = string.Empty,
-                    choice_vals = Array.Empty<string>(),
-                    choice_labels = Array.Empty<string>()
-                });
+                dto.kind = "bool";
+                dto.bool_val = settings.GetSettingsBool(key);
+                dto.max_val = 1;
+                items.Add(dto);
             }
             else if (valObj is CVRSettingsInt)
             {
                 int curInt = settings.GetSettingsInt(key);
+                dto.int_val = curInt;
                 (string Val, string Label)[] choices = og?.Choices;
                 if (choices == null && ChoiceSpecs.TryGetValue(key, out var fallbackChoices))
                     choices = fallbackChoices;
 
                 if (choices != null)
                 {
-                    items.Add(new
-                    {
-                        key,
-                        label,
-                        tooltip,
-                        category,
-                        sub_tab,
-                        group,
-                        kind = "int_choice",
-                        bool_val = false,
-                        int_val = curInt,
-                        float_val = 0f,
-                        str_val = curInt.ToString(CultureInfo.InvariantCulture),
-                        min_val = 0,
-                        max_val = 0,
-                        unit = string.Empty,
-                        choice_vals = choices.Select(c => c.Val).ToArray(),
-                        choice_labels = choices.Select(c => c.Label).ToArray()
-                    });
+                    dto.kind = "int_choice";
+                    dto.str_val = curInt.ToString(CultureInfo.InvariantCulture);
+                    dto.choice_vals = choices.Select(c => c.Val).ToArray();
+                    dto.choice_labels = choices.Select(c => c.Label).ToArray();
                 }
                 else if (key.StartsWith("ContentFilter", StringComparison.Ordinal)
                     && !key.Contains("Distance") && !key.Contains("Limit") && !key.Contains("MaxDLSize"))
                 {
-                    items.Add(new
-                    {
-                        key,
-                        label,
-                        tooltip,
-                        category,
-                        sub_tab,
-                        group,
-                        kind = "int_choice",
-                        bool_val = false,
-                        int_val = curInt,
-                        float_val = 0f,
-                        str_val = curInt.ToString(CultureInfo.InvariantCulture),
-                        min_val = 0,
-                        max_val = 2,
-                        unit = string.Empty,
-                        choice_vals = ContentFilterChoices.Select(c => c.Val).ToArray(),
-                        choice_labels = ContentFilterChoices.Select(c => c.Label).ToArray()
-                    });
+                    dto.kind = "int_choice";
+                    dto.str_val = curInt.ToString(CultureInfo.InvariantCulture);
+                    dto.max_val = 2;
+                    dto.choice_vals = ContentFilterChoices.Select(c => c.Val).ToArray();
+                    dto.choice_labels = ContentFilterChoices.Select(c => c.Label).ToArray();
                 }
                 else if ((og != null && og.HasRange) || IntSliders.ContainsKey(key))
                 {
-                    int minV = (og != null && og.HasRange) ? og.Min : IntSliders[key].Min;
-                    int maxV = (og != null && og.HasRange) ? og.Max : IntSliders[key].Max;
-                    string unit = IntSliders.TryGetValue(key, out var spec) ? spec.Unit : string.Empty;
-                    items.Add(new
-                    {
-                        key,
-                        label,
-                        tooltip,
-                        category,
-                        sub_tab,
-                        group,
-                        kind = "int_slider",
-                        bool_val = false,
-                        int_val = curInt,
-                        float_val = 0f,
-                        str_val = string.Empty,
-                        min_val = minV,
-                        max_val = maxV,
-                        unit,
-                        choice_vals = Array.Empty<string>(),
-                        choice_labels = Array.Empty<string>()
-                    });
+                    dto.kind = "int_slider";
+                    dto.min_val = (og != null && og.HasRange) ? og.Min : IntSliders[key].Min;
+                    dto.max_val = (og != null && og.HasRange) ? og.Max : IntSliders[key].Max;
+                    dto.unit = IntSliders.TryGetValue(key, out var spec) ? spec.Unit : string.Empty;
                 }
                 else
                 {
-                    items.Add(new
-                    {
-                        key,
-                        label,
-                        tooltip,
-                        category,
-                        sub_tab,
-                        group,
-                        kind = "int_step",
-                        bool_val = false,
-                        int_val = curInt,
-                        float_val = 0f,
-                        str_val = string.Empty,
-                        min_val = 0,
-                        max_val = 0,
-                        unit = string.Empty,
-                        choice_vals = Array.Empty<string>(),
-                        choice_labels = Array.Empty<string>()
-                    });
+                    dto.kind = "int_step";
                 }
+                items.Add(dto);
             }
             else if (valObj is CVRSettingsFloat)
             {
-                float curFloat = settings.GetSettingsFloat(key);
-                items.Add(new
-                {
-                    key,
-                    label,
-                    tooltip,
-                    category,
-                    sub_tab,
-                    group,
-                    kind = "float_step",
-                    bool_val = false,
-                    int_val = 0,
-                    float_val = curFloat,
-                    str_val = string.Empty,
-                    min_val = 0,
-                    max_val = 0,
-                    unit = string.Empty,
-                    choice_vals = Array.Empty<string>(),
-                    choice_labels = Array.Empty<string>()
-                });
+                dto.kind = "float_step";
+                dto.float_val = settings.GetSettingsFloat(key);
+                items.Add(dto);
             }
             else if (valObj is CVRSettingsString)
             {
                 string curStr = settings.GetSettingsString(key) ?? string.Empty;
+                dto.str_val = curStr;
                 (string Val, string Label)[] choices = GetDynamicChoices(key) ?? og?.Choices;
                 if (choices == null && ChoiceSpecs.TryGetValue(key, out var fallbackChoices))
                     choices = fallbackChoices;
 
                 if (choices != null && choices.Length > 0)
                 {
-                    items.Add(new
-                    {
-                        key,
-                        label,
-                        tooltip,
-                        category,
-                        sub_tab,
-                        group,
-                        kind = "str_choice",
-                        bool_val = false,
-                        int_val = 0,
-                        float_val = 0f,
-                        str_val = curStr,
-                        min_val = 0,
-                        max_val = 0,
-                        unit = string.Empty,
-                        choice_vals = choices.Select(c => c.Val).ToArray(),
-                        choice_labels = choices.Select(c => c.Label).ToArray()
-                    });
+                    dto.kind = "str_choice";
+                    dto.choice_vals = choices.Select(c => c.Val).ToArray();
+                    dto.choice_labels = choices.Select(c => c.Label).ToArray();
                 }
                 else
                 {
-                    items.Add(new
-                    {
-                        key,
-                        label,
-                        tooltip,
-                        category,
-                        sub_tab,
-                        group,
-                        kind = "string_ro",
-                        bool_val = false,
-                        int_val = 0,
-                        float_val = 0f,
-                        str_val = curStr,
-                        min_val = 0,
-                        max_val = 0,
-                        unit = string.Empty,
-                        choice_vals = Array.Empty<string>(),
-                        choice_labels = Array.Empty<string>()
-                    });
+                    dto.kind = "string_ro";
                 }
+                items.Add(dto);
             }
         }
 
         _cachedItems = items;
         return items;
+    }
+
+    private sealed class SettingItemDto
+    {
+        public string key;
+        public string label;
+        public string tooltip;
+        public string category;
+        public string sub_tab;
+        public string group;
+        public string kind;
+        public bool bool_val;
+        public int int_val;
+        public float float_val;
+        public string str_val = string.Empty;
+        public int min_val;
+        public int max_val;
+        public string unit = string.Empty;
+        public string[] choice_vals = Array.Empty<string>();
+        public string[] choice_labels = Array.Empty<string>();
     }
 
     public static void SetBool(string key, bool value)
@@ -735,37 +637,28 @@ internal static class SettingsBridge
         return "general";
     }
 
-    private static readonly string[] LabelPrefixes =
+    private static readonly (string Prefix, string Replacement)[] LabelPrefixes =
     {
-        "HUDCustomization", "HudCustomization", "NameplateCustomization", "NameplateLocalCustomization",
-        "MessageSystemQM", "ContentFilterProps", "ContentFilter", "ImplementationRichPresence",
-        "ImplementationFaceTracking", "Implementation", "InteractionDynamicBoneInterCollision",
-        "InteractionDynamicBone", "InteractionHapticsTriggers", "InteractionProps", "Interaction",
-        "ExperimentalAdvancedSafety", "ExperimentalBundleVerifier", "ExperimentalGizmos", "Experimental",
-        "AudioPlayerVoiceAttenuation", "AudioInput", "Audio", "Graphics", "General", "Control",
-        "TextComms", "ChatBox", "HapticTouch", "IKDesktop", "IK"
+        ("HUDCustomization", ""), ("HudCustomization", ""), ("NameplateCustomization", ""), ("NameplateLocalCustomization", ""),
+        ("MessageSystemQM", ""), ("ContentFilterProps", "Props "), ("ContentFilter", ""),
+        ("ImplementationRichPresence", "Rich Presence "), ("ImplementationFaceTracking", "Face Track "), ("Implementation", ""),
+        ("InteractionDynamicBoneInterCollision", "DynBone "), ("InteractionDynamicBone", ""),
+        ("InteractionHapticsTriggers", "Haptic "), ("InteractionProps", ""), ("Interaction", ""),
+        ("ExperimentalAdvancedSafety", "Adv Safety "), ("ExperimentalBundleVerifier", "Verifier "),
+        ("ExperimentalGizmos", "Gizmo "), ("Experimental", ""),
+        ("AudioPlayerVoiceAttenuation", "Voice "), ("AudioInput", "Mic "), ("Audio", ""),
+        ("Graphics", ""), ("General", ""), ("Control", ""), ("TextComms", ""), ("ChatBox", ""),
+        ("HapticTouch", ""), ("IKDesktop", "Desktop "), ("IK", "")
     };
 
     private static string FormatLabel(string key)
     {
         string trimmed = key;
-        foreach (string p in LabelPrefixes)
+        foreach (var (prefix, replacement) in LabelPrefixes)
         {
-            if (trimmed.StartsWith(p, StringComparison.Ordinal) && trimmed.Length > p.Length)
+            if (trimmed.StartsWith(prefix, StringComparison.Ordinal) && trimmed.Length > prefix.Length)
             {
-                string sub = trimmed.Substring(p.Length);
-                if (p == "ContentFilterProps") trimmed = "Props " + sub;
-                else if (p == "IKDesktop") trimmed = "Desktop " + sub;
-                else if (p == "AudioInput") trimmed = "Mic " + sub;
-                else if (p == "AudioPlayerVoiceAttenuation") trimmed = "Voice " + sub;
-                else if (p == "ImplementationRichPresence") trimmed = "Rich Presence " + sub;
-                else if (p == "ImplementationFaceTracking") trimmed = "Face Track " + sub;
-                else if (p == "ExperimentalAdvancedSafety") trimmed = "Adv Safety " + sub;
-                else if (p == "ExperimentalBundleVerifier") trimmed = "Verifier " + sub;
-                else if (p == "ExperimentalGizmos") trimmed = "Gizmo " + sub;
-                else if (p == "InteractionDynamicBoneInterCollision") trimmed = "DynBone " + sub;
-                else if (p == "InteractionHapticsTriggers") trimmed = "Haptic " + sub;
-                else trimmed = sub;
+                trimmed = replacement + trimmed.Substring(prefix.Length);
                 break;
             }
         }

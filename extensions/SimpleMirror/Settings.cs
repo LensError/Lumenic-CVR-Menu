@@ -20,6 +20,8 @@ namespace SimpleMirror
         private static MelonPreferences_Entry<bool> _followPlayer;
         private static MelonPreferences_Entry<bool> _cutout;
         private static MelonPreferences_Entry<int> _layerMode;
+        private static bool _savePending;
+        private static float _saveAtTime;
 
         public static float Width => Clamp(_width?.Value ?? 5f, 0.5f, 10f);
         public static float Height => Clamp(_height?.Value ?? 5f, 0.5f, 10f);
@@ -90,7 +92,29 @@ namespace SimpleMirror
             SetLayerMode(MirrorLayerMode.Self);
         }
 
-        public static void Save() => _category?.SaveToFile(false);
+        public static void Save()
+        {
+            _savePending = false;
+            _category?.SaveToFile(false);
+        }
+
+        public static void ScheduleSave(float delaySeconds = 0.5f)
+        {
+            _savePending = true;
+            _saveAtTime = Time.unscaledTime + delaySeconds;
+        }
+
+        public static void TickPendingSave()
+        {
+            if (_savePending && Time.unscaledTime >= _saveAtTime)
+                Save();
+        }
+
+        public static void FlushPendingSave()
+        {
+            if (_savePending)
+                Save();
+        }
 
         private static MelonPreferences_Entry<T> CreateHiddenEntry<T>(
             string identifier,
@@ -105,6 +129,6 @@ namespace SimpleMirror
                 dont_save_default: false);
 
         private static float Clamp(float value, float min, float max)
-            => Mathf.Clamp(value, min, max);
+            => (float.IsNaN(value) || float.IsInfinity(value)) ? min : Mathf.Clamp(value, min, max);
     }
 }
