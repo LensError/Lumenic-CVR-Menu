@@ -93,18 +93,19 @@ pub fn render_quick_menu(
     state: &mut AppState,
     actions: &mut Vec<UiAction>,
 ) {
+    let vol_max = state.host.audio_volume_max.max(100);
     // Sync volume sliders whenever CVR settings change externally.
     if state.host.audio_master != state.quick.last_host_master {
         state.quick.last_host_master = state.host.audio_master;
-        state.quick.master_slider = state.host.audio_master.clamp(0, 100) as f32;
+        state.quick.master_slider = state.host.audio_master.clamp(0, vol_max) as f32;
     }
     if state.host.audio_voice != state.quick.last_host_voice {
         state.quick.last_host_voice = state.host.audio_voice;
-        state.quick.voice_slider = state.host.audio_voice.clamp(0, 100) as f32;
+        state.quick.voice_slider = state.host.audio_voice.clamp(0, vol_max) as f32;
     }
     if state.host.audio_video_player != state.quick.last_host_video {
         state.quick.last_host_video = state.host.audio_video_player;
-        state.quick.video_slider = state.host.audio_video_player.clamp(0, 100) as f32;
+        state.quick.video_slider = state.host.audio_video_player.clamp(0, vol_max) as f32;
     }
 
     crate::theme::begin_frame(state);
@@ -2043,6 +2044,7 @@ fn render_home_center(
                 .align_center()
                 .gap(6.0);
 
+                let vol_max = state.host.audio_volume_max.max(100);
                 let vols: [(&str, &str, &str, &mut f32, &mut i32, &mut i32, &mut i32); 3] = [
                     (
                         "qm_vol_master",
@@ -2075,7 +2077,7 @@ fn render_home_center(
                 for (id, label_key, key, slider_val, last_host, host_val, saved_vol) in vols {
                     let label_cow = crate::i18n::t(label_key);
                     let label = label_cow.as_ref();
-                    let before = (slider_val.round() as i32).clamp(0, 100);
+                    let before = (slider_val.round() as i32).clamp(0, vol_max);
                     let muted = before == 0;
                     let txt = if muted {
                         crate::i18n::t("qm.vol_muted").into_owned()
@@ -2124,9 +2126,9 @@ fn render_home_center(
                         {
                             push_click(actions);
                             let next = if muted {
-                                (*saved_vol).clamp(1, 100)
+                                (*saved_vol).clamp(1, vol_max)
                             } else {
-                                *saved_vol = before.clamp(1, 100);
+                                *saved_vol = before.clamp(1, vol_max);
                                 0
                             };
                             *slider_val = next as f32;
@@ -2145,14 +2147,14 @@ fn render_home_center(
                                 label,
                                 &txt,
                                 slider_val,
-                                0.0..=100.0,
+                                0.0..=(vol_max as f32),
                                 if muted { RED } else { accent },
                                 true,
                                 true,
                             )
                             .changed
                             {
-                                let next = (slider_val.round() as i32).clamp(0, 100);
+                                let next = (slider_val.round() as i32).clamp(0, vol_max);
                                 if next > 0 {
                                     *saved_vol = next;
                                 }

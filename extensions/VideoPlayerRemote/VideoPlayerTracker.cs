@@ -22,6 +22,31 @@ namespace VideoPlayerRemote
         private static PropertyInfo _propAvailableLockOptions;
         private static PropertyInfo _propOurLockLevel;
 
+        // [CVR-COMPAT: spawnable-owner-prop]
+        // Stable: public field CVRSpawnable.ownerId | Nightly: public property CVRSpawnable.ownerId
+        private static readonly Func<CVRSpawnable, string> GetSpawnableOwnerId = ResolveSpawnableOwnerIdGetter();
+
+        private static Func<CVRSpawnable, string> ResolveSpawnableOwnerIdGetter()
+        {
+            PropertyInfo prop = typeof(CVRSpawnable).GetProperty(
+                "ownerId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            MethodInfo getter = prop?.GetGetMethod(nonPublic: true);
+            if (getter != null && getter.ReturnType == typeof(string))
+            {
+                return (Func<CVRSpawnable, string>)Delegate.CreateDelegate(
+                    typeof(Func<CVRSpawnable, string>), getter);
+            }
+
+            FieldInfo field = typeof(CVRSpawnable).GetField(
+                "ownerId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (field != null && field.FieldType == typeof(string))
+            {
+                return s => s != null ? field.GetValue(s) as string : null;
+            }
+
+            return _ => null;
+        }
+
         private static CVRVideoPlayer _selectedPlayer;
         private static bool _searchInFlight;
         private static float _searchStartedAt;
@@ -199,7 +224,8 @@ namespace VideoPlayerRemote
             if (spawnable != null)
             {
                 string propName = CleanObjectName(spawnable.gameObject.name);
-                string owner = ResolveOwnerName(spawnable.ownerId);
+                // [CVR-COMPAT: spawnable-owner-prop]
+                string owner = ResolveOwnerName(GetSpawnableOwnerId(spawnable));
                 return string.IsNullOrEmpty(owner) ? propName : $"{propName} ({owner})";
             }
 

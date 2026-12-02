@@ -32,7 +32,11 @@ namespace VideoPlayerRemote
 
             if (MelonBase.RegisteredMelons.Any(m => m.Info.Name == "LumenicMenu"))
             {
-                _usingLumenic = LumenicRemoteUI.TryInit();
+                _usingLumenic = LumenicRemoteUI.TryInit(() =>
+                {
+                    if (!_cleanedUp)
+                        _usingLumenic = LumenicRemoteUI.TryInit();
+                });
             }
             else
             {

@@ -1,3 +1,4 @@
+using System;
 using ABI.CCK.Components;
 using ABI_RC.Core.Networking.GameServer;
 using ABI_RC.Core.Player;
@@ -20,6 +21,11 @@ internal sealed class LiveEventWiring
 {
     private readonly LumenicMenuMod _mod;
     private bool _subscribed;
+    // [CVR-COMPAT: world-events-intent]
+    private object _worldLoadEvent;
+    private Delegate _worldLoadDelegate;
+    private object _worldReadyEvent;
+    private Delegate _worldReadyDelegate;
 
     public LiveEventWiring(LumenicMenuMod mod)
     {
@@ -33,10 +39,9 @@ internal sealed class LiveEventWiring
 
         CVRGameEventSystem.Microphone.OnMute.AddListener(OnExternalStateEvent);
         CVRGameEventSystem.Microphone.OnUnmute.AddListener(OnExternalStateEvent);
-#pragma warning disable CS0618 // Keep OnLoad/OnReady for Stable compatibility until Nightly promotes to Stable
-        CVRGameEventSystem.World.OnLoad.AddListener(OnWorldLoadForHistory);
-        CVRGameEventSystem.World.OnReady.AddListener(OnWorldReadyForHistory);
-#pragma warning restore CS0618
+        // [CVR-COMPAT: world-events-intent]
+        GameCompat.SubscribeWorldEvent("OnWorldLoad", "OnLoad", OnWorldLoadForHistory, out _worldLoadEvent, out _worldLoadDelegate);
+        GameCompat.SubscribeWorldEvent("OnWorldReady", "OnReady", OnWorldReadyForHistory, out _worldReadyEvent, out _worldReadyDelegate);
         CVRGameEventSystem.Instance.OnConnected.AddListener(OnExternalWorldEvent);
         CVRGameEventSystem.Instance.OnDisconnected.AddListener(OnExternalWorldEvent);
         CVRGameEventSystem.Player.OnJoinEntity.AddListener(OnPlayerJoinedForHistory);
@@ -59,10 +64,9 @@ internal sealed class LiveEventWiring
 
         CVRGameEventSystem.Microphone.OnMute.RemoveListener(OnExternalStateEvent);
         CVRGameEventSystem.Microphone.OnUnmute.RemoveListener(OnExternalStateEvent);
-#pragma warning disable CS0618
-        CVRGameEventSystem.World.OnLoad.RemoveListener(OnWorldLoadForHistory);
-        CVRGameEventSystem.World.OnReady.RemoveListener(OnWorldReadyForHistory);
-#pragma warning restore CS0618
+        // [CVR-COMPAT: world-events-intent]
+        GameCompat.UnsubscribeWorldEvent(ref _worldLoadEvent, ref _worldLoadDelegate);
+        GameCompat.UnsubscribeWorldEvent(ref _worldReadyEvent, ref _worldReadyDelegate);
         CVRGameEventSystem.Instance.OnConnected.RemoveListener(OnExternalWorldEvent);
         CVRGameEventSystem.Instance.OnDisconnected.RemoveListener(OnExternalWorldEvent);
         CVRGameEventSystem.Player.OnJoinEntity.RemoveListener(OnPlayerJoinedForHistory);

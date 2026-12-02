@@ -1,10 +1,11 @@
+using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using LumenicMenu.Api;
 using MelonLoader;
 
 [assembly: MelonInfo(typeof(LumenicUiShowcase.UiShowcaseMod), "LumenicUiShowcase", "1.0.0", "LensError")]
-[assembly: MelonGame("ChilloutVR", "ChilloutVR")]
+[assembly: MelonGame(null, "ChilloutVR")]
 [assembly: MelonOptionalDependencies("LumenicMenu")]
 
 namespace LumenicUiShowcase;
@@ -14,7 +15,7 @@ namespace LumenicUiShowcase;
 // so the assembly still loads cleanly when LumenicMenu is not installed.
 public sealed class UiShowcaseMod : MelonMod
 {
-    private ShowcaseUi _ui;
+    private IDisposable _ui;
     private bool _lumenicBound;
     private bool _waitingForReady;
 
@@ -64,8 +65,9 @@ public sealed class UiShowcaseMod : MelonMod
         if (_lumenicBound)
             return;
 
-        _ui = new ShowcaseUi();
-        _ui.Register();
+        var ui = new ShowcaseUi();
+        ui.Register();
+        _ui = ui;
         _lumenicBound = true;
         MelonLogger.Msg("[UiShowcase] Registered Main Menu tab, Quick Menu tab, and Extensions Hub entry.");
     }

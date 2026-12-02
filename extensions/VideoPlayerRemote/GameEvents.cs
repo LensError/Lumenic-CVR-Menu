@@ -9,7 +9,11 @@ namespace VideoPlayerRemote
     internal static class GameEvents
     {
         private static HarmonyLib.Harmony _harmony;
+        // [CVR-COMPAT: world-events-intent]
+        private static object _worldUnloadEvent;
         private static Delegate _worldUnloadDelegate;
+        private static object _worldReadyEvent;
+        private static Delegate _worldReadyDelegate;
 
         public static event Action<CVRVideoPlayer> OnVideoPlayerRegistered;
         public static event Action<CVRVideoPlayer> OnVideoPlayerUnregistered;
@@ -25,10 +29,9 @@ namespace VideoPlayerRemote
             _harmony = harmony;
             try
             {
+                // [CVR-COMPAT: world-events-intent]
                 SubscribeWorldUnloadCompat();
-#pragma warning disable CS0618 // Keep OnReady for Stable compatibility until Nightly promotes to Stable
-                CVRGameEventSystem.World.OnReady.AddListener(HandleWorldReady);
-#pragma warning restore CS0618
+                SubscribeWorldReadyCompat();
 
                 PatchPostfix(harmony, typeof(CVRWorld), nameof(CVRWorld.RegisterVideoPlayer),
                     typeof(GameEvents), nameof(Postfix_RegisterVideoPlayer));
@@ -58,10 +61,9 @@ namespace VideoPlayerRemote
         {
             try
             {
-                UnsubscribeWorldUnloadCompat();
-#pragma warning disable CS0618
-                CVRGameEventSystem.World.OnReady.RemoveListener(HandleWorldReady);
-#pragma warning restore CS0618
+                // [CVR-COMPAT: world-events-intent]
+                UnsubscribeWorldEventCompat(ref _worldUnloadEvent, ref _worldUnloadDelegate);
+                UnsubscribeWorldEventCompat(ref _worldReadyEvent, ref _worldReadyDelegate);
             }
             catch { }
 
@@ -84,47 +86,93 @@ namespace VideoPlayerRemote
             OnWorldReady = null;
         }
 
-        // Stable: CVRObjectLoader.WorldLoadIntent | Nightly: WorldLoader.WorldLoadIntent
+        // [CVR-COMPAT: world-events-intent]
+        // Stable: OnWorldUnload<string, CVRObjectLoader.WorldLoadIntent> + OnReady<string>
+        // Nightly: OnWorldUnload<string, WorldLoader.WorldLoadIntent> + OnWorldReady<string, WorldLoader.WorldLoadIntent>
         private static void SubscribeWorldUnloadCompat()
         {
-            object worldUnloadEvent = typeof(CVRGameEventSystem.World)
-                .GetField("OnWorldUnload", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
-            if (worldUnloadEvent == null)
-                return;
+            TrySubscribeWorldEvent(
+                "OnWorldUnload",
+                nameof(HandleWorldUnloadSingle),
+                nameof(HandleWorldUnloadWithIntent),
+                out _worldUnloadEvent,
+                out _worldUnloadDelegate);
+        }
 
-            MethodInfo addListener = worldUnloadEvent.GetType().GetMethod("AddListener", BindingFlags.Public | BindingFlags.Instance);
+        private static void SubscribeWorldReadyCompat()
+        {
+            if (!TrySubscribeWorldEvent(
+                    "OnWorldReady",
+                    nameof(HandleWorldReadySingle),
+                    nameof(HandleWorldReadyWithIntent),
+                    out _worldReadyEvent,
+                    out _worldReadyDelegate))
+            {
+                TrySubscribeWorldEvent(
+                    "OnReady",
+                    nameof(HandleWorldReadySingle),
+                    nameof(HandleWorldReadyWithIntent),
+                    out _worldReadyEvent,
+                    out _worldReadyDelegate);
+            }
+        }
+
+        private static bool TrySubscribeWorldEvent(
+            string fieldName,
+            string singleArgHandlerName,
+            string twoArgGenericHandlerName,
+            out object eventInstance,
+            out Delegate boundDelegate)
+        {
+            eventInstance = typeof(CVRGameEventSystem.World)
+                .GetField(fieldName, BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+            boundDelegate = null;
+            if (eventInstance == null)
+                return false;
+
+            MethodInfo addListener = eventInstance.GetType().GetMethod("AddListener", BindingFlags.Public | BindingFlags.Instance);
             ParameterInfo[] parameters = addListener?.GetParameters();
             if (parameters == null || parameters.Length != 1)
-                return;
+                return false;
 
             Type delegateType = parameters[0].ParameterType;
             Type[] genericArgs = delegateType.GetGenericArguments();
-            if (genericArgs.Length != 2)
-                return;
+            MethodInfo handler = null;
+            if (genericArgs.Length == 1 && genericArgs[0] == typeof(string))
+            {
+                handler = typeof(GameEvents).GetMethod(singleArgHandlerName, BindingFlags.NonPublic | BindingFlags.Static);
+            }
+            else if (genericArgs.Length == 2 && genericArgs[0] == typeof(string))
+            {
+                handler = typeof(GameEvents)
+                    .GetMethod(twoArgGenericHandlerName, BindingFlags.NonPublic | BindingFlags.Static)
+                    ?.MakeGenericMethod(genericArgs[1]);
+            }
 
-            MethodInfo genericHandler = typeof(GameEvents)
-                .GetMethod(nameof(HandleWorldUnloadCompat), BindingFlags.NonPublic | BindingFlags.Static)
-                ?.MakeGenericMethod(genericArgs[1]);
-            if (genericHandler == null)
-                return;
+            if (handler == null)
+                return false;
 
-            _worldUnloadDelegate = Delegate.CreateDelegate(delegateType, genericHandler);
-            addListener.Invoke(worldUnloadEvent, new object[] { _worldUnloadDelegate });
+            boundDelegate = Delegate.CreateDelegate(delegateType, handler);
+            addListener.Invoke(eventInstance, new object[] { boundDelegate });
+            return true;
         }
 
-        private static void UnsubscribeWorldUnloadCompat()
+        private static void UnsubscribeWorldEventCompat(ref object eventInstance, ref Delegate boundDelegate)
         {
-            if (_worldUnloadDelegate == null)
-                return;
-
-            object worldUnloadEvent = typeof(CVRGameEventSystem.World)
-                .GetField("OnWorldUnload", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
-            MethodInfo removeListener = worldUnloadEvent?.GetType().GetMethod("RemoveListener", BindingFlags.Public | BindingFlags.Instance);
-            removeListener?.Invoke(worldUnloadEvent, new object[] { _worldUnloadDelegate });
-            _worldUnloadDelegate = null;
+            if (eventInstance != null && boundDelegate != null)
+            {
+                MethodInfo removeListener = eventInstance.GetType().GetMethod("RemoveListener", BindingFlags.Public | BindingFlags.Instance);
+                removeListener?.Invoke(eventInstance, new object[] { boundDelegate });
+            }
+            eventInstance = null;
+            boundDelegate = null;
         }
 
-        private static void HandleWorldUnloadCompat<TIntent>(string _, TIntent __)
+        private static void HandleWorldUnloadSingle(string _) => InvokeWorldLeaveSafe();
+
+        private static void HandleWorldUnloadWithIntent<TIntent>(string _, TIntent __) => InvokeWorldLeaveSafe();
+
+        private static void InvokeWorldLeaveSafe()
         {
             try
             {
@@ -136,7 +184,11 @@ namespace VideoPlayerRemote
             }
         }
 
-        private static void HandleWorldReady(string _)
+        private static void HandleWorldReadySingle(string _) => InvokeWorldReadySafe();
+
+        private static void HandleWorldReadyWithIntent<TIntent>(string _, TIntent __) => InvokeWorldReadySafe();
+
+        private static void InvokeWorldReadySafe()
         {
             try
             {

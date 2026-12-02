@@ -7,7 +7,7 @@ using MelonLoader;
 using UnityEngine;
 
 [assembly: MelonInfo(typeof(LumenicEventCalendar.EventCalendarMod), "LumenicEventCalendar", "1.0.0", "LensError")]
-[assembly: MelonGame("ChilloutVR", "ChilloutVR")]
+[assembly: MelonGame(null, "ChilloutVR")]
 [assembly: MelonOptionalDependencies("LumenicMenu")]
 
 namespace LumenicEventCalendar;
@@ -20,9 +20,11 @@ public sealed class EventCalendarMod : MelonMod
 
     private CalendarApiService _api;
     private ReminderStore _reminders;
-    private EventCalendarUi _ui;
+    private IDisposable _ui;
+    private Action _tickCountdownRefresh;
     private float _nextTickTime;
     private bool _lumenicBound;
+    private bool _waitingForReady;
 
     public override void OnInitializeMelon()
     {
@@ -37,7 +39,7 @@ public sealed class EventCalendarMod : MelonMod
     {
         if (MelonBase.RegisteredMelons.Any(m => m.Info.Name == "LumenicMenu"))
         {
-            InitializeLumenic();
+            TryInitializeLumenic();
         }
         else
         {
@@ -46,16 +48,52 @@ public sealed class EventCalendarMod : MelonMod
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TryInitializeLumenic()
+    {
+        if (_lumenicBound)
+            return;
+        if (LumenicApi.IsAvailable)
+        {
+            InitializeLumenic();
+            return;
+        }
+        if (!_waitingForReady)
+        {
+            _waitingForReady = true;
+            LumenicApi.OnReady += OnLumenicReady;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void OnLumenicReady()
+    {
+        UnsubscribeReady();
+        InitializeLumenic();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void UnsubscribeReady()
+    {
+        _waitingForReady = false;
+        LumenicApi.OnReady -= OnLumenicReady;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private void InitializeLumenic()
     {
+        if (_lumenicBound)
+            return;
+
         _api = new CalendarApiService();
-        _ui = new EventCalendarUi(
+        var ui = new EventCalendarUi(
             _api,
             _reminders,
             () => _use24Hour.Value,
             v => { _use24Hour.Value = v; _prefs.SaveToFile(false); });
 
-        _ui.Register();
+        ui.Register();
+        _ui = ui;
+        _tickCountdownRefresh = ui.TickCountdownRefresh;
         _api.Start();
         _lumenicBound = true;
         MelonLogger.Msg("[EventCalendar] Registered Main Menu tab and Quick Tools button.");
@@ -72,7 +110,7 @@ public sealed class EventCalendarMod : MelonMod
 
         _nextTickTime = now + 30f;
         CheckReminders();
-        _ui.TickCountdownRefresh();
+        _tickCountdownRefresh?.Invoke();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -109,10 +147,13 @@ public sealed class EventCalendarMod : MelonMod
 
     private void Cleanup()
     {
+        if (_waitingForReady)
+            UnsubscribeReady();
         if (!_lumenicBound)
             return;
 
         _lumenicBound = false;
+        _tickCountdownRefresh = null;
         CleanupLumenic();
         _api?.Dispose();
         _api = null;

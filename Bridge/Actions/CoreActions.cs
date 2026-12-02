@@ -31,46 +31,6 @@ internal static class CoreActions
 {
     private static readonly MethodInfo OnClickFromCohtmlMethod =
         AccessTools.Method(typeof(UIMessageManager), "OnClickFromCohtml", new[] { typeof(string) });
-
-    // Stable: ABI_RC.Core.AudioManagement | Nightly: ABI_RC.Systems.Audio.AudioManagement
-    private static readonly MethodInfo ToggleMicrophoneMethod = ResolveToggleMicrophoneMethod();
-
-    private static MethodInfo ResolveToggleMicrophoneMethod()
-    {
-        Assembly asm = typeof(PlayerSetup).Assembly;
-        Type t = asm.GetType("ABI_RC.Systems.Audio.AudioManagement")
-            ?? asm.GetType("ABI_RC.Core.AudioManagement")
-            ?? asm.GetType("ABI_RC.Core.AudioEffects.AudioManagement");
-        if (t == null)
-        {
-            Type[] types;
-            try
-            {
-                types = asm.GetTypes();
-            }
-            catch (ReflectionTypeLoadException ex)
-            {
-                types = ex.Types;
-            }
-            catch
-            {
-                types = Array.Empty<Type>();
-            }
-
-            if (types != null)
-            {
-                foreach (Type candidate in types)
-                {
-                    if (candidate != null && candidate.Name == "AudioManagement")
-                    {
-                        t = candidate;
-                        break;
-                    }
-                }
-            }
-        }
-        return t?.GetMethod("ToggleMicrophone", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
-    }
     private static readonly MethodInfo AttemptEatBreadMethod =
         AccessTools.Method(typeof(ViewManager), "AttemptEatBread");
     private static readonly MethodInfo OpenLogsFolderMethod =
@@ -200,7 +160,8 @@ internal static class CoreActions
             mod.MarkStateDirty(StateDomain.Core);
         };
 
-        map["ToggleMute"] = (_, mod) => { ToggleMicrophoneMethod?.Invoke(null, null); mod.MarkStateDirty(StateDomain.Core); };
+        // [CVR-COMPAT: audio-management-ns]
+        map["ToggleMute"] = (_, mod) => { GameCompat.ToggleMicrophone(); mod.MarkStateDirty(StateDomain.Core); };
         map["ToggleFlight"] = (_, mod) =>
         {
             var cc = PlayerSetup.Instance?.CharacterController;
@@ -393,9 +354,13 @@ internal static class CoreActions
             string key = obj.Value<string>("key");
             if (key == "AudioMaster" || key == "AudioPlayerVoice" || key == "AudioVideoPlayer")
             {
-                int clamped = Mathf.Clamp(obj.Value<int>("value"), 0, 100);
-                MetaPort.Instance?.settings?.SetSetting(key, clamped.ToString());
-                mod.MarkStateDirty(StateDomain.Core);
+                var settings = MetaPort.Instance?.settings;
+                // [CVR-COMPAT: audio-level-settings]
+                int maxVol = GameCompat.GetMaxAudioVolumePercent(settings);
+                string resolvedKey = GameCompat.ResolveAudioSettingKey(settings, key);
+                int clamped = Mathf.Clamp(obj.Value<int>("value"), 0, maxVol);
+                settings?.SetSetting(resolvedKey, clamped.ToString());
+                mod.MarkStateDirty(StateDomain.Core | StateDomain.Settings);
             }
         };
 

@@ -138,6 +138,7 @@ internal sealed class HostStateBuilder
         public int audio_master;
         public int audio_voice;
         public int audio_video_player;
+        public int audio_volume_max;
         public uint nav_seq;
         public uint mm_open_seq;
         public string nav_tab;
@@ -421,9 +422,17 @@ internal sealed class HostStateBuilder
         bool fbtAvail = body != null && (body.IsCalibrated || body.FullBodyAvailable);
         bool fbtEnabled = body != null && body.FullBodyEnabled;
 
-        int audioMaster = settings != null ? settings.GetSettingsInt("AudioMaster", 100) : 100;
-        int audioVoice = settings != null ? settings.GetSettingsInt("AudioPlayerVoice", 100) : 100;
-        int audioVideo = settings != null ? settings.GetSettingsInt("AudioVideoPlayer", 100) : 100;
+        // [CVR-COMPAT: audio-level-settings]
+        int audioVolumeMax = GameCompat.GetMaxAudioVolumePercent(settings);
+        int audioMaster = settings != null
+            ? settings.GetSettingsInt(GameCompat.ResolveAudioSettingKey(settings, "AudioMaster"), 100)
+            : 100;
+        int audioVoice = settings != null
+            ? settings.GetSettingsInt(GameCompat.ResolveAudioSettingKey(settings, "AudioPlayerVoice"), 100)
+            : 100;
+        int audioVideo = settings != null
+            ? settings.GetSettingsInt(GameCompat.ResolveAudioSettingKey(settings, "AudioVideoPlayer"), 100)
+            : 100;
 
         Color32 p1 = PlayerColorsManager.CurrentColors.PrimaryColor;
         Color32 p2 = PlayerColorsManager.CurrentColors.SecondaryColor;
@@ -572,6 +581,7 @@ internal sealed class HostStateBuilder
             audio_master = audioMaster,
             audio_voice = audioVoice,
             audio_video_player = audioVideo,
+            audio_volume_max = audioVolumeMax,
             nav_seq = mod.NavSeq,
             mm_open_seq = mod.MmOpenSeq,
             nav_tab = mod.NavTab ?? string.Empty,

@@ -30,10 +30,8 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
 
     private static readonly Vector3 IsolatedRigPosition = new Vector3(250f, -5000f, 0f);
 
-    // Stable/Nightly compatibility reflection handles (see .notes for cleanup when Nightly promotes to Stable).
-    private static readonly PropertyInfo PlayerBaseIsAvatarBlockedProp =
-        typeof(PlayerBase).GetProperty("IsAvatarBlocked", BindingFlags.Public | BindingFlags.Instance);
-
+    // [CVR-COMPAT: preview-avatar-loader]
+    // Stable: ABI_RC.Core.IO.CVRObjectLoader.Instance.InstantiateAvatarPreview | Nightly: ABI_RC.Systems.ContentLoading.AvatarLoader.SpawnPreview / DestroyPreview
     private static readonly Type NightlyAvatarLoaderType =
         typeof(PlayerSetup).Assembly.GetType("ABI_RC.Systems.ContentLoading.AvatarLoader");
     private static readonly MethodInfo NightlySpawnPreviewMethod =
@@ -49,16 +47,8 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
     private static readonly MethodInfo StableInstantiateAvatarPreviewMethod =
         StableObjectLoaderType?.GetMethod("InstantiateAvatarPreview", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(CVRAvatar), typeof(Transform), typeof(Action<CVRAvatar>) }, null);
 
-    private static bool IsAvatarBlockedCompat(PlayerBase player)
-    {
-        if (player == null)
-            return false;
-        if (player.IsAvatarBlockedAlt)
-            return true;
-        if (PlayerBaseIsAvatarBlockedProp != null && PlayerBaseIsAvatarBlockedProp.GetValue(player) is bool blocked && blocked)
-            return true;
-        return false;
-    }
+    // [CVR-COMPAT: playerbase-placeholder-avatar]
+    private static bool IsAvatarBlockedCompat(PlayerBase player) => GameCompat.IsAvatarBlocked(player);
 
     private static PlayerPreviewRig _instance;
 
@@ -367,6 +357,7 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
         }
     }
 
+    // [CVR-COMPAT: preview-avatar-loader]
     private void SpawnPreviewAvatar(CVRAvatar sourceAvatar, AvatarAnimatorManager sourceAnimator)
     {
         if (_isLoading || sourceAvatar == null)
@@ -541,18 +532,8 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
                 _animatorManager.Grounded = true;
                 _animatorManager.IsAnimatorEnabled = true;
 
-                if (sourceAnimator != null)
-                {
-                    foreach (string key in sourceAnimator.Parameters.Keys)
-                    {
-                        if (sourceAnimator.GetParameter(key, out float fVal))
-                            _animatorManager.SetParameter(key, fVal);
-                        else if (sourceAnimator.GetParameter(key, out int iVal))
-                            _animatorManager.SetParameter(key, iVal);
-                        else if (sourceAnimator.GetParameter(key, out bool bVal))
-                            _animatorManager.SetParameter(key, bVal);
-                    }
-                }
+                // [CVR-COMPAT: animator-manager-decouple]
+                GameCompat.CopyAnimatorParameters(sourceAnimator, _animatorManager);
             }
         }
         catch (Exception ex)
@@ -648,7 +629,8 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
     {
         if (_camera != null) _camera.enabled = false;
         if (_light != null) _light.enabled = false;
-        _animatorManager.ResetManager();
+        // [CVR-COMPAT: animator-manager-decouple]
+        GameCompat.ResetAnimatorManager(_animatorManager);
         if (_previewAvatar != null)
         {
             DestroyPreviewObjectCompat(_previewAvatar);

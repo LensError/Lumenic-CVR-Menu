@@ -332,6 +332,18 @@ internal static class SettingsBridge
         ["AudioVideoPlayer"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
         ["AudioChatBox"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
         ["AudioTTSVolume"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
+        ["AudioLocalTTSVolume"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
+        // [CVR-COMPAT: audio-level-settings]
+        ["AudioMasterLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
+        ["AudioPlayerVoiceLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
+        ["AudioWorldSFXLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
+        ["AudioAvatarLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
+        ["AudioPropLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
+        ["AudioUiLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
+        ["AudioVideoPlayerLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
+        ["AudioChatBoxLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
+        ["AudioTTSLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
+        ["AudioLocalTTSLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
         ["AudioInputVolume"] = new SliderSpec { Min = 0, Max = 200, Unit = "%" },
         ["AudioInputSensitivity"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
         ["AudioMutedSpeechSensitivity"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
@@ -380,6 +392,8 @@ internal static class SettingsBridge
     private static readonly Dictionary<string, FloatSliderSpec> FloatSliders = new Dictionary<string, FloatSliderSpec>(StringComparer.Ordinal)
     {
         ["GraphicsUIOpacity"] = new FloatSliderSpec { Min = 50f, Max = 100f, Unit = "%" },
+        // [CVR-COMPAT: hud-vignette-typo]
+        ["HUDCustomizationVRVingetteStrength"] = new FloatSliderSpec { Min = 0f, Max = 100f, Unit = "%" },
         ["HUDCustomizationVRVignetteStrength"] = new FloatSliderSpec { Min = 0f, Max = 100f, Unit = "%" },
         ["HUDCustomizationShardTimeoutMinutes"] = new FloatSliderSpec { Min = 1f, Max = 60f, Unit = "min" },
         ["GravityRotationInterval"] = new FloatSliderSpec { Min = 0.1f, Max = 5f, Unit = "s" },
@@ -434,6 +448,9 @@ internal static class SettingsBridge
             return items;
         }
 
+        // [CVR-COMPAT: audio-level-settings]
+        bool hasAudioLevels = dict.ContainsKey("AudioMasterLevel");
+
         var ordered = dict
             .OrderBy(k => OgMeta.TryGetValue(k.Key, out var m) ? m.Order : int.MaxValue)
             .ThenBy(k => k.Key, StringComparer.OrdinalIgnoreCase);
@@ -443,6 +460,10 @@ internal static class SettingsBridge
             string key = kv.Key;
             CVRSettingsValue valObj = kv.Value;
             if (string.IsNullOrEmpty(key) || valObj == null)
+                continue;
+
+            // [CVR-COMPAT: audio-level-settings]
+            if (GameCompat.IsSupersededLegacyAudioKey(key, hasAudioLevels))
                 continue;
 
             OgMeta.TryGetValue(key, out OgSettingMeta og);

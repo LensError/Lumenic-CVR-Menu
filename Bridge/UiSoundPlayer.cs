@@ -176,8 +176,11 @@ internal static class UiSoundPlayer
             if (settings == null)
                 return 0.75f;
 
-            float master = Mathf.Clamp01(settings.GetSettingsInt("AudioMaster", 100) / 100f);
-            float uiVol = Mathf.Clamp01(settings.GetSettingsInt("AudioUi", 100) / 100f);
+            // [CVR-COMPAT: audio-level-settings]
+            string masterKey = GameCompat.ResolveAudioSettingKey(settings, "AudioMaster");
+            string uiKey = GameCompat.ResolveAudioSettingKey(settings, "AudioUi");
+            float master = Mathf.Clamp(settings.GetSettingsInt(masterKey, 100) / 100f, 0f, 1.5f);
+            float uiVol = Mathf.Clamp(settings.GetSettingsInt(uiKey, 100) / 100f, 0f, 1.5f);
             return Mathf.Clamp01(master * uiVol * 0.85f * Settings.UiClickVolume);
         }
         catch

@@ -46,15 +46,23 @@ namespace VideoPlayerRemote
         private static List<SavedVideoItem> _lastSearchResults = new List<SavedVideoItem>();
         private static string _lastSearchTerm = string.Empty;
 
+        private static bool _waitingForReady;
+
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static bool TryInit()
+        public static bool TryInit(Action onReadyInit = null)
         {
             if (_initialized) return true;
 
             try
             {
-                if (LumenicApi.ApiVersion < 1 || !LumenicApi.IsQuickMenuActive)
+                if (!LumenicApi.IsAvailable)
                 {
+                    if (!_waitingForReady && onReadyInit != null)
+                    {
+                        _waitingForReady = true;
+                        _readyCallback = onReadyInit;
+                        LumenicApi.OnReady += HandleLumenicReady;
+                    }
                     return false;
                 }
 
@@ -88,9 +96,30 @@ namespace VideoPlayerRemote
             }
         }
 
+        private static Action _readyCallback;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void HandleLumenicReady()
+        {
+            if (_waitingForReady)
+            {
+                _waitingForReady = false;
+                LumenicApi.OnReady -= HandleLumenicReady;
+            }
+            Action cb = _readyCallback;
+            _readyCallback = null;
+            cb?.Invoke();
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static void Shutdown()
         {
+            if (_waitingForReady)
+            {
+                _waitingForReady = false;
+                _readyCallback = null;
+                LumenicApi.OnReady -= HandleLumenicReady;
+            }
             if (!_initialized) return;
             _initialized = false;
 

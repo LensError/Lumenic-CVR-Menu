@@ -32,10 +32,12 @@ pub struct HostStateSnapshot {
     pub quick_mirror_open: bool,
     pub prop_delete_mode: bool,
 
-    // Quick audio volumes (0..=100)
+    // Quick audio volumes (0..=100 on Stable, 0..=150 on Nightly)
     pub audio_master: i32,
     pub audio_voice: i32,
     pub audio_video_player: i32,
+    #[serde(default = "default_audio_vol_max")]
+    pub audio_volume_max: i32,
 
     // One-shot external navigation sync from C# ViewManager
     pub nav_seq: u32,
@@ -224,6 +226,8 @@ pub struct CoreStatePatch {
     pub audio_master: i32,
     pub audio_voice: i32,
     pub audio_video_player: i32,
+    #[serde(default = "default_audio_vol_max")]
+    pub audio_volume_max: i32,
     pub nav_seq: u32,
     pub mm_open_seq: u32,
     pub nav_tab: String,
@@ -340,6 +344,7 @@ impl HostStateSnapshot {
         self.audio_master = patch.audio_master;
         self.audio_voice = patch.audio_voice;
         self.audio_video_player = patch.audio_video_player;
+        self.audio_volume_max = patch.audio_volume_max.max(100);
         self.nav_seq = patch.nav_seq;
         self.mm_open_seq = patch.mm_open_seq;
         self.nav_tab = patch.nav_tab;
@@ -486,6 +491,7 @@ impl Default for HostStateSnapshot {
             audio_master: 100,
             audio_voice: 100,
             audio_video_player: 100,
+            audio_volume_max: default_audio_vol_max(),
             nav_seq: 0,
             mm_open_seq: 0,
             nav_tab: String::new(),
@@ -575,6 +581,10 @@ impl Default for HostStateSnapshot {
             perf_logging: false,
         }
     }
+}
+
+fn default_audio_vol_max() -> i32 {
+    100
 }
 
 fn default_qm_preset_confirm_mode() -> String {
