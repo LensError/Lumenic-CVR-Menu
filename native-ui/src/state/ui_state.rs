@@ -387,7 +387,7 @@ impl ButtonGestureState {
         self.left_down
             && !self.triggered
             && self.active_id == widget_id
-            && self.elapsed_secs > 0.12
+            && self.elapsed_secs > crate::widgets::LONG_PRESS_GRACE_SECS
     }
 }
 

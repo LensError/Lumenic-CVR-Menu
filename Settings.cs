@@ -85,7 +85,19 @@ internal static class Settings
     public static bool EnableRecentHistory => _enableRecentHistory?.Value ?? true;
     public static bool QmModTabsIconOnly => _qmModTabsIconOnly?.Value ?? false;
     public static string QmPresetConfirmMode => NormalizePresetConfirmMode(_qmPresetConfirmMode?.Value);
-    public static float PanelOpacity => Mathf.Clamp(_panelOpacity?.Value ?? 1.0f, 0.50f, 1.0f);
+    public static float PanelOpacity
+    {
+        get
+        {
+            var cvr = ABI_RC.Core.Savior.MetaPort.Instance?.settings;
+            if (cvr != null)
+            {
+                float nativePct = cvr.GetSettingsFloat("GraphicsUIOpacity", 90f);
+                return Mathf.Clamp(nativePct / 100f, 0.50f, 1.0f);
+            }
+            return Mathf.Clamp(_panelOpacity?.Value ?? 0.90f, 0.50f, 1.0f);
+        }
+    }
     public static bool CursorGlow => _cursorGlow?.Value ?? true;
     public static float VrMainMenuScale => Mathf.Clamp(_vrMainMenuScale?.Value ?? 1.0f, 0.70f, 1.50f);
     public static float VrMainMenuDistance => Mathf.Clamp(_vrMainMenuDistance?.Value ?? 1.0f, 0.70f, 1.60f);
@@ -243,9 +255,9 @@ internal static class Settings
 
         _panelOpacity = CreateHiddenEntry(
             "PanelOpacity",
-            1.0f,
+            0.90f,
             "Menu & HUD Panel Opacity",
-            "Background opacity multiplier for menu cards and HUD elements (0.50 - 1.00).");
+            "Fallback background opacity multiplier when CVR's native GraphicsUIOpacity is unavailable (0.50 - 1.00).");
 
         _cursorGlow = CreateHiddenEntry(
             "CursorGlow",
@@ -419,7 +431,17 @@ internal static class Settings
     public static void SetEnableRecentHistory(bool value) => SetBool(_enableRecentHistory, value);
     public static void SetQmModTabsIconOnly(bool value) => SetBool(_qmModTabsIconOnly, value);
     public static void SetQmPresetConfirmMode(string mode) => SetString(_qmPresetConfirmMode, NormalizePresetConfirmMode(mode));
-    public static void SetPanelOpacity(float opacity) => SetFloat(_panelOpacity, opacity, 0.50f, 1.0f);
+    public static void SetPanelOpacity(float opacity)
+    {
+        float clamped = Mathf.Clamp(opacity, 0.50f, 1.0f);
+        var cvr = ABI_RC.Core.Savior.MetaPort.Instance?.settings;
+        if (cvr != null)
+        {
+            cvr.SetSettingsFloat("GraphicsUIOpacity", Mathf.Round(clamped * 100f));
+        }
+        SetFloat(_panelOpacity, clamped, 0.50f, 1.0f);
+        NotifyChanged();
+    }
     public static void SetCursorGlow(bool enabled) => SetBool(_cursorGlow, enabled);
     public static void SetVrMainMenuScale(float value) => SetFloat(_vrMainMenuScale, Mathf.Round(value * 20f) / 20f, 0.7f, 1.5f);
     public static void SetVrMainMenuDistance(float value) => SetFloat(_vrMainMenuDistance, Mathf.Round(value * 20f) / 20f, 0.7f, 1.6f);

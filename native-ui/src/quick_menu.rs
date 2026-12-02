@@ -1351,7 +1351,7 @@ fn render_home_center(
                             let eff_enabled = if reorder_mode { true } else { enabled };
                             let eff_accent = if is_selected { AMBER } else { tile_accent };
                             let hold_secs = if !reorder_mode && tile_key == "home" {
-                                Some(0.55)
+                                Some(crate::widgets::DEFAULT_LONG_PRESS_SECS)
                             } else {
                                 None
                             };

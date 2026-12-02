@@ -2182,7 +2182,7 @@ fn render_home_dashboard(
                             let eff_enabled = if reorder_mode { true } else { enabled };
                             let eff_accent = if is_selected { AMBER } else { tile_accent };
                             let hold_secs = if !reorder_mode && tool_key == "home" {
-                                Some(0.55)
+                                Some(crate::widgets::DEFAULT_LONG_PRESS_SECS)
                             } else {
                                 None
                             };
@@ -2609,7 +2609,7 @@ fn render_bottom_dock(
                 exit_lbl.as_ref(),
                 state.main_menu.quit_confirm || exit_charging,
                 if exit_charging || state.main_menu.quit_confirm { AMBER } else { RED },
-                Some(0.65),
+                Some(0.95),
                 AMBER,
                 Some(exit_tip.as_ref()),
             );

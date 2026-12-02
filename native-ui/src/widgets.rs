@@ -495,8 +495,8 @@ pub fn render_create_instance_form(
     .gap(8.0);
 }
 
-pub const DEFAULT_LONG_PRESS_SECS: f32 = 0.55;
-const LONG_PRESS_GRACE_SECS: f32 = 0.12;
+pub const DEFAULT_LONG_PRESS_SECS: f32 = 0.85;
+pub const LONG_PRESS_GRACE_SECS: f32 = 0.25;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ButtonGestureResult {

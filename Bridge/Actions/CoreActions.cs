@@ -127,7 +127,11 @@ internal static class CoreActions
         map["SetEnableRecentHistory"] = (obj, _) => Settings.SetEnableRecentHistory(obj.Value<bool>("enabled"));
         map["SetQmModTabsIconOnly"] = (obj, _) => Settings.SetQmModTabsIconOnly(obj.Value<bool>("enabled"));
         map["SetQmPresetConfirmMode"] = (obj, _) => Settings.SetQmPresetConfirmMode(obj.Value<string>("mode") ?? "sync");
-        map["SetPanelOpacity"] = (obj, _) => Settings.SetPanelOpacity(obj.Value<float>("opacity"));
+        map["SetPanelOpacity"] = (obj, mod) =>
+        {
+            Settings.SetPanelOpacity(obj.Value<float>("opacity"));
+            mod.MarkStateDirty(StateDomain.Core | StateDomain.Settings);
+        };
         map["SetCursorGlow"] = (obj, _) => Settings.SetCursorGlow(obj.Value<bool>("enabled"));
         map["SetVrMainMenuScale"] = (obj, _) => { Settings.SetVrMainMenuScale(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); };
         map["SetVrMainMenuDistance"] = (obj, _) => { Settings.SetVrMainMenuDistance(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); };

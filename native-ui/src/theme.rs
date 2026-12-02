@@ -10,10 +10,10 @@ pub const CVR_ORANGE: Color = Color::rgb(228, 54, 0);    // #E43600
 pub const WHISKY_SOUR: Color = Color::rgb(240, 165, 48); // #F0A530
 pub const APPLE_GREEN: Color = Color::rgb(55, 189, 60);  // #37BD3C
 
-pub const CARD_BG: Color = Color::rgba(34, 34, 34, 232);
-pub const CARD_INNER_BG: Color = Color::rgba(26, 26, 26, 226);
-pub const TILE_IDLE_BG: Color = Color::rgba(42, 42, 42, 230);
-pub const TILE_IDLE_HOVER: Color = Color::rgba(56, 56, 56, 242);
+pub const CARD_BG: Color = Color::rgba(34, 34, 34, 255);
+pub const CARD_INNER_BG: Color = Color::rgba(26, 26, 26, 255);
+pub const TILE_IDLE_BG: Color = Color::rgba(42, 42, 42, 255);
+pub const TILE_IDLE_HOVER: Color = Color::rgba(56, 56, 56, 255);
 pub const TILE_DISABLED_BG: Color = Color::rgba(28, 28, 28, 175);
 pub const BORDER_SUBTLE: Color = Color::rgba(255, 255, 255, 32);
 pub const SHADOW_CARD: Color = Color::rgba(0, 0, 0, 135);
@@ -211,6 +211,7 @@ pub fn begin_frame(state: &AppState) {
         palette.card_bg = scale_alpha(palette.card_bg, opacity);
         palette.card_inner_bg = scale_alpha(palette.card_inner_bg, opacity);
         palette.tile_idle_bg = scale_alpha(palette.tile_idle_bg, opacity);
+        palette.tile_idle_hover = scale_alpha(palette.tile_idle_hover, opacity);
     }
 
     let shadow_str = if ext.shadow_strength.is_finite() {

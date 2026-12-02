@@ -327,6 +327,7 @@ internal static class SettingsBridge
         ["GraphicsMenuFramerateTarget"] = new SliderSpec { Min = 30, Max = 144, Unit = "FPS" },
         ["GraphicsDesktopFOV"] = new SliderSpec { Min = 60, Max = 110, Unit = "deg" },
         ["GraphicsUIScale"] = new SliderSpec { Min = 50, Max = 150, Unit = "%" },
+        ["GraphicsUIOpacity"] = new SliderSpec { Min = 50, Max = 100, Unit = "%" },
         ["GeneralPlayerHeight"] = new SliderSpec { Min = 100, Max = 250, Unit = "cm" },
         ["GeneralPortalSafeDistance"] = new SliderSpec { Min = 0, Max = 300, Unit = "cm" },
         ["GeneralMinimumMenuTilt"] = new SliderSpec { Min = 0, Max = 90, Unit = "deg" },

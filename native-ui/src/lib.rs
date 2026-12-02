@@ -3136,8 +3136,8 @@ mod tests {
             let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
             lumenic_cvr_pointer_down(handle, SURFACE_MAIN, 0);
 
-            // Step without moving the pointer until the 0.55s hold threshold is crossed.
-            for _ in 0..7 {
+            // Step without moving the pointer until the 0.85s hold threshold is crossed.
+            for _ in 0..10 {
                 let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.1, false);
             }
 

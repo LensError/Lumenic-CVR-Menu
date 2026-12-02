@@ -934,7 +934,7 @@ fn render_overview_tab(
                                 clicked,
                                 false,
                                 false,
-                                Some(0.60),
+                                Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
                             );
                             crate::widgets::render_long_press_fill(
                                 ui,
