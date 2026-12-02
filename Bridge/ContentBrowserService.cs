@@ -180,6 +180,9 @@ internal sealed class ContentBrowserService
 
     private bool _creatingInstance;
     private string _createInstanceError = string.Empty;
+    private bool _categoryBusy;
+    private string _categoryError = string.Empty;
+    private string _categoryStatus = string.Empty;
     private GroupModPromptState _groupModPrompt;
     private TaskCompletionSource<bool> _groupModPromptTcs;
     private volatile bool _qmDirty = true;
@@ -1127,6 +1130,170 @@ internal sealed class ContentBrowserService
         });
     }
 
+    public void ClearCategoryFeedback()
+    {
+        lock (_lock)
+        {
+            _categoryError = string.Empty;
+            _categoryStatus = string.Empty;
+        }
+        _onDirty?.Invoke();
+    }
+
+    private static ApiCategoryTypes? ResolveApiCategoryType(string kind, out string listKind)
+    {
+        if (string.Equals(kind, "worlds", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, "world", StringComparison.OrdinalIgnoreCase))
+        {
+            listKind = "worlds";
+            return ApiCategoryTypes.Worlds;
+        }
+        if (string.Equals(kind, "avatars", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, "avatar", StringComparison.OrdinalIgnoreCase))
+        {
+            listKind = "avatars";
+            return ApiCategoryTypes.Avatars;
+        }
+        if (string.Equals(kind, "props", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, "prop", StringComparison.OrdinalIgnoreCase))
+        {
+            listKind = "props";
+            return ApiCategoryTypes.Props;
+        }
+        listKind = string.Empty;
+        return null;
+    }
+
+    public void CreateCategory(string kind, string name)
+    {
+        ApiCategoryTypes? catType = ResolveApiCategoryType(kind, out _);
+        if (!AuthManager.IsAuthenticated || catType == null)
+            return;
+
+        string trimmed = (name ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            lock (_lock) { _categoryError = "Enter a category name."; }
+            _onDirty?.Invoke();
+            return;
+        }
+
+        lock (_lock)
+        {
+            if (_categoryBusy) return;
+            _categoryBusy = true;
+            _categoryError = string.Empty;
+            _categoryStatus = string.Empty;
+        }
+        _onDirty?.Invoke();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                BaseResponse<object> resp = await Categories.AddCategory(catType.Value, trimmed);
+                if (resp != null && resp.IsSuccessStatusCode)
+                {
+                    await FetchCategoriesAsync(null);
+                    lock (_lock)
+                    {
+                        _categoryBusy = false;
+                        _categoryError = string.Empty;
+                        _categoryStatus = $"Created \"{trimmed}\"";
+                    }
+                }
+                else
+                {
+                    lock (_lock)
+                    {
+                        _categoryBusy = false;
+                        _categoryError = !string.IsNullOrWhiteSpace(resp?.Message)
+                            ? resp.Message
+                            : "Failed to create category.";
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] CreateCategory failed: {ex.Message}");
+                lock (_lock)
+                {
+                    _categoryBusy = false;
+                    _categoryError = ex.Message;
+                }
+            }
+            _onDirty?.Invoke();
+        });
+    }
+
+    public void DeleteCategory(string kind, string categoryKey)
+    {
+        ApiCategoryTypes? catType = ResolveApiCategoryType(kind, out string listKind);
+        if (!AuthManager.IsAuthenticated || catType == null || string.IsNullOrWhiteSpace(categoryKey))
+            return;
+
+        lock (_lock)
+        {
+            if (_categoryBusy) return;
+            _categoryBusy = true;
+            _categoryError = string.Empty;
+            _categoryStatus = string.Empty;
+        }
+        _onDirty?.Invoke();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                BaseResponse<object> resp = await Categories.DeleteCategory(catType.Value, categoryKey);
+                if (resp != null && resp.IsSuccessStatusCode)
+                {
+                    bool deletedWasActive = false;
+                    lock (_lock)
+                    {
+                        if (_detail != null)
+                        {
+                            _detail.Categories.RemoveAll(c => string.Equals(c, categoryKey, StringComparison.OrdinalIgnoreCase));
+                        }
+                        ListState st = GetListState(listKind);
+                        if (st != null && string.Equals(st.CategoryKey, categoryKey, StringComparison.OrdinalIgnoreCase))
+                        {
+                            st.CategoryKey = string.Empty;
+                            deletedWasActive = true;
+                        }
+                    }
+                    await FetchCategoriesAsync(deletedWasActive ? listKind : null);
+                    lock (_lock)
+                    {
+                        _categoryBusy = false;
+                        _categoryError = string.Empty;
+                        _categoryStatus = "Category deleted";
+                    }
+                }
+                else
+                {
+                    lock (_lock)
+                    {
+                        _categoryBusy = false;
+                        _categoryError = !string.IsNullOrWhiteSpace(resp?.Message)
+                            ? resp.Message
+                            : "Failed to delete category.";
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[ContentBrowser] DeleteCategory failed: {ex.Message}");
+                lock (_lock)
+                {
+                    _categoryBusy = false;
+                    _categoryError = ex.Message;
+                }
+            }
+            _onDirty?.Invoke();
+        });
+    }
+
     public void ToggleContentCategory(string kind, string id, string categoryKey)
     {
         if (!AuthManager.IsAuthenticated
@@ -1554,6 +1721,9 @@ internal sealed class ContentBrowserService
         List<InstanceMemberDto> instMembers = null;
         bool creatingInstance;
         string createInstanceError;
+        bool categoryBusy;
+        string categoryError;
+        string categoryStatus;
         GroupModPromptState groupModPromptCopy;
 
         lock (_lock)
@@ -1577,6 +1747,9 @@ internal sealed class ContentBrowserService
             discoverError = _discoverError;
             creatingInstance = _creatingInstance;
             createInstanceError = _createInstanceError;
+            categoryBusy = _categoryBusy;
+            categoryError = _categoryError;
+            categoryStatus = _categoryStatus;
             groupModPromptCopy = _groupModPrompt;
             detailCopy = _detail;
             if (detailCopy != null)
@@ -1672,6 +1845,9 @@ internal sealed class ContentBrowserService
             discover_error = discoverError,
             creating_instance = creatingInstance,
             create_instance_error = createInstanceError,
+            category_busy = categoryBusy,
+            category_error = categoryError,
+            category_status = categoryStatus,
             group_mod_prompt = groupModPromptCopy == null
                 ? null
                 : new

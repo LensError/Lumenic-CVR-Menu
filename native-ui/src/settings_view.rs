@@ -213,6 +213,68 @@ fn render_cvr_item(
             }
             is_hovered = res.hovered;
         }
+        "float_slider" => {
+            let min_v = item.float_min;
+            let max_v = if item.float_max > min_v {
+                item.float_max
+            } else {
+                min_v + 1.0
+            };
+            let span = max_v - min_v;
+            let host_val = item.float_val.clamp(min_v, max_v);
+            let (cur_f, last_host) = state
+                .main_menu
+                .settings_float_sliders
+                .entry(item.key.clone())
+                .or_insert((host_val, host_val));
+            if (*last_host - host_val).abs() > 0.0005 {
+                *cur_f = host_val;
+                *last_host = host_val;
+            }
+            let mut v = *cur_f;
+            let num_txt = if span >= 20.0 {
+                format!("{}", v.round() as i32)
+            } else if span >= 4.0 {
+                format!("{v:.1}")
+            } else {
+                format!("{v:.2}")
+            };
+            let val_txt = if item.unit.is_empty() {
+                num_txt
+            } else {
+                format!("{num_txt} {}", item.unit)
+            };
+            let res = crate::widgets::styled_slider(
+                ui,
+                &item.key,
+                &item.label,
+                &val_txt,
+                &mut v,
+                min_v..=max_v,
+                accent,
+                true,
+                false,
+            );
+            if res.changed {
+                let snapped = if span >= 20.0 {
+                    v.round()
+                } else if span >= 4.0 {
+                    (v * 10.0).round() / 10.0
+                } else {
+                    (v * 100.0).round() / 100.0
+                }
+                .clamp(min_v, max_v);
+                *cur_f = snapped;
+                if (snapped - *last_host).abs() > 0.0005 {
+                    *last_host = snapped;
+                    actions.push(UiAction::CvrSetFloat {
+                        key: item.key.clone(),
+                        value: snapped,
+                    });
+                }
+            }
+            is_hovered = res.hovered;
+        }
         "int_choice" | "str_choice" => {
             let is_int = item.kind == "int_choice";
             let total_label_chars: usize = item.choice_labels.iter().map(|s| s.len()).sum();

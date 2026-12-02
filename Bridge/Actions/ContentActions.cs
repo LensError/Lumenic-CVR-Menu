@@ -50,6 +50,16 @@ internal static class ContentActions
             obj.Value<string>("id") ?? string.Empty,
             obj.Value<string>("category_key") ?? string.Empty);
 
+        map["ContentCreateCategory"] = (obj, mod) => mod.Content?.CreateCategory(
+            obj.Value<string>("kind") ?? string.Empty,
+            obj.Value<string>("name") ?? string.Empty);
+
+        map["ContentDeleteCategory"] = (obj, mod) => mod.Content?.DeleteCategory(
+            obj.Value<string>("kind") ?? string.Empty,
+            obj.Value<string>("category_key") ?? string.Empty);
+
+        map["ContentClearCategoryFeedback"] = (_, mod) => mod.Content?.ClearCategoryFeedback();
+
         map["ContentCreateInstance"] = (obj, mod) => mod.Content?.CreateInstance(
             obj.Value<string>("world_id") ?? string.Empty,
             obj.Value<string>("privacy") ?? "Friends",

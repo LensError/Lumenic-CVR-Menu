@@ -35,6 +35,12 @@ pub fn commit_virtual_keyboard(
         "mm_share_filter" => {
             state.main_menu.share_filter_input = TextEditState::with_text(text);
         }
+        "mm_cat_create_input" => {
+            state.main_menu.cb_create_cat_input = TextEditState::with_text(text);
+        }
+        "mm_cat_pick_filter" => {
+            state.main_menu.cb_cat_picker_filter = TextEditState::with_text(text);
+        }
         "mm_set_search" => {
             state.main_menu.settings_search_input = TextEditState::with_text(text);
         }

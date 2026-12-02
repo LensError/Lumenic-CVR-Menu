@@ -143,6 +143,15 @@ pub enum UiAction {
         id: String,
         category_key: String,
     },
+    ContentCreateCategory {
+        kind: String,
+        name: String,
+    },
+    ContentDeleteCategory {
+        kind: String,
+        category_key: String,
+    },
+    ContentClearCategoryFeedback,
     ContentCreateInstance {
         world_id: String,
         privacy: String,

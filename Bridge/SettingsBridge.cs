@@ -36,6 +36,9 @@ internal static class SettingsBridge
         public bool HasRange;
         public int Min;
         public int Max;
+        public bool HasFloatRange;
+        public float FloatMin;
+        public float FloatMax;
         public (string Val, string Label)[] Choices;
     }
 
@@ -224,6 +227,17 @@ internal static class SettingsBridge
                     meta.HasRange = true;
                     meta.Min = minV;
                     meta.Max = maxV;
+                    meta.HasFloatRange = true;
+                    meta.FloatMin = minV;
+                    meta.FloatMax = maxV;
+                }
+                else if (float.TryParse(minStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float fMinV)
+                    && float.TryParse(maxStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float fMaxV)
+                    && fMaxV > fMinV)
+                {
+                    meta.HasFloatRange = true;
+                    meta.FloatMin = fMinV;
+                    meta.FloatMax = fMaxV;
                 }
 
                 string optsStr = GetAttr(inpAttrs, "data-options");
@@ -361,6 +375,27 @@ internal static class SettingsBridge
         ["ExperimentalMaxConcurrentDownloads"] = new SliderSpec { Min = 1, Max = 10, Unit = "" }
     };
 
+    private struct FloatSliderSpec { public float Min; public float Max; public string Unit; }
+
+    private static readonly Dictionary<string, FloatSliderSpec> FloatSliders = new Dictionary<string, FloatSliderSpec>(StringComparer.Ordinal)
+    {
+        ["GraphicsUIOpacity"] = new FloatSliderSpec { Min = 50f, Max = 100f, Unit = "%" },
+        ["HUDCustomizationVRVignetteStrength"] = new FloatSliderSpec { Min = 0f, Max = 100f, Unit = "%" },
+        ["HUDCustomizationShardTimeoutMinutes"] = new FloatSliderSpec { Min = 1f, Max = 60f, Unit = "min" },
+        ["GravityRotationInterval"] = new FloatSliderSpec { Min = 0.1f, Max = 5f, Unit = "s" },
+        ["PersonalPenVisibilityRadius"] = new FloatSliderSpec { Min = 1f, Max = 100f, Unit = "m" },
+        ["IKTrackingSmoothing"] = new FloatSliderSpec { Min = 0f, Max = 10f, Unit = "" },
+        ["ExperimentalOpenXRHandsPressThreshold"] = new FloatSliderSpec { Min = 0.1f, Max = 1f, Unit = "" },
+        ["ExperimentalProximityGrabRadiusScale"] = new FloatSliderSpec { Min = 0.05f, Max = 1f, Unit = "" },
+        ["GeneralUIPrimaryColourMaxLuma"] = new FloatSliderSpec { Min = 0f, Max = 100f, Unit = "%" },
+        ["SelfPortraitOpacity"] = new FloatSliderSpec { Min = 0f, Max = 100f, Unit = "%" },
+        ["SelfPortraitCameraDistance"] = new FloatSliderSpec { Min = 0.1f, Max = 5f, Unit = "m" },
+        ["SelfPortraitFarClipping"] = new FloatSliderSpec { Min = 0.5f, Max = 50f, Unit = "m" },
+        ["SelfPortraitPositionX"] = new FloatSliderSpec { Min = 0f, Max = 100f, Unit = "%" },
+        ["SelfPortraitPositionY"] = new FloatSliderSpec { Min = 0f, Max = 100f, Unit = "%" },
+        ["SelfPortraitScale"] = new FloatSliderSpec { Min = 5f, Max = 100f, Unit = "%" },
+    };
+
     private static readonly Dictionary<string, (string Val, string Label)[]> ChoiceSpecs =
         new Dictionary<string, (string, string)[]>(StringComparer.Ordinal)
         {
@@ -481,8 +516,26 @@ internal static class SettingsBridge
             }
             else if (valObj is CVRSettingsFloat)
             {
-                dto.kind = "float_step";
                 dto.float_val = settings.GetSettingsFloat(key);
+                if ((og != null && og.HasFloatRange) || FloatSliders.ContainsKey(key))
+                {
+                    dto.kind = "float_slider";
+                    if (key == "GraphicsUIOpacity")
+                    {
+                        dto.float_min = 50f;
+                        dto.float_max = 100f;
+                    }
+                    else
+                    {
+                        dto.float_min = (og != null && og.HasFloatRange) ? og.FloatMin : FloatSliders[key].Min;
+                        dto.float_max = (og != null && og.HasFloatRange) ? og.FloatMax : FloatSliders[key].Max;
+                    }
+                    dto.unit = FloatSliders.TryGetValue(key, out var fspec) ? fspec.Unit : string.Empty;
+                }
+                else
+                {
+                    dto.kind = "float_step";
+                }
                 items.Add(dto);
             }
             else if (valObj is CVRSettingsString)
@@ -526,6 +579,8 @@ internal static class SettingsBridge
         public string str_val = string.Empty;
         public int min_val;
         public int max_val;
+        public float float_min;
+        public float float_max;
         public string unit = string.Empty;
         public string[] choice_vals = Array.Empty<string>();
         public string[] choice_labels = Array.Empty<string>();

@@ -103,6 +103,9 @@ pub(super) fn render_detail_view(
     if state.main_menu.release_share_confirm && state.main_menu.share_modal_content_id != detail.id {
         state.main_menu.release_share_confirm = false;
     }
+    if state.main_menu.cb_cat_picker_open && state.main_menu.cb_cat_picker_content_id != detail.id {
+        state.main_menu.cb_cat_picker_open = false;
+    }
 
     let icon_p = match detail.kind.as_str() {
         "world" => icons::WORLD,
@@ -205,9 +208,12 @@ pub(super) fn render_detail_view(
             ui.row(|ui| {
                 // --- LEFT SHOWCASE COLUMN (360px): SQUARE IMAGE OR LIVE 3D STUDIO + PRIMARY CTA ---
                 ui.col(|ui| {
-                    let share_modal_active = state.main_menu.share_modal_open
-                        && state.main_menu.share_modal_content_id == detail.id;
-                    if detail.kind == "avatar" && detail.has_3d_preview && !share_modal_active {
+                    let modal_over_3d = (state.main_menu.share_modal_open
+                        && state.main_menu.share_modal_content_id == detail.id)
+                        || state.main_menu.cb_cat_picker_open
+                        || state.main_menu.cb_create_cat_kind.is_some()
+                        || state.main_menu.cb_delete_cat_confirm.is_some();
+                    if detail.kind == "avatar" && detail.has_3d_preview && !modal_over_3d {
                         let avtr_target = format!("avatar:{}", detail.id);
                         ui.row(|ui| {
                             icons::icon(ui, icons::AVATAR, 14.0).fg(accent);
@@ -678,91 +684,8 @@ pub(super) fn render_detail_view(
                     .bd(1.0, border_subtle())
                     .bevel_rounded(8.5, 1.5);
 
-                    // Favorites & Lists Card
-                    let user_cats: Vec<(String, String)> = match detail.kind.as_str() {
-                        "avatar" => &state.host.content.avatar_categories,
-                        _ => &state.host.content.prop_categories,
-                    }
-                    .iter()
-                    .filter(|c| !c.is_system)
-                    .map(|c| (c.key.clone(), c.name.clone()))
-                    .collect();
-
-                    if !user_cats.is_empty() {
-                        ui.col(|ui| {
-                            ui.row(|ui| {
-                                icons::icon(ui, icons::STAR, 12.0).fg(AMBER);
-                                let fav_lbl = crate::i18n::t("cb.favorites_lists");
-                        ui.txt(fav_lbl.as_ref())
-                                    .sz(crate::theme::fs(10.5))
-                                    .semibold()
-                                    .fg(TEXT_MUTED);
-                            })
-                            .align_center()
-                            .gap(5.0);
-
-                            for row_cats in user_cats.chunks(4) {
-                                ui.row(|ui| {
-                                    for (ckey, cname) in row_cats {
-                                        let assigned = detail
-                                            .categories
-                                            .iter()
-                                            .any(|k| k.eq_ignore_ascii_case(ckey));
-                                        if ui
-                                            .btn_with(&format!("mm_det_cat_{ckey}"), |ui| {
-                                                ui.txt(cname)
-                                                    .sz(crate::theme::fs(10.5))
-                                                    .semibold()
-                                                    .align(TextAlign::Center)
-                                                    .fg(if assigned {
-                                                        TEXT_PRIMARY
-                                                    } else {
-                                                        TEXT_MUTED
-                                                    })
-                                                    .ellipsis()
-                                                    .grow(1.0);
-                                            })
-                                            .grow(1.0)
-                                            .px(8.0)
-                                            .py(5.5)
-                                            .bg(if assigned {
-                                                tint_alpha(AMBER, 48)
-                                            } else {
-                                                tile_idle_bg()
-                                            })
-                                            .hover_bg(tile_idle_hover())
-                                            .bd(
-                                                1.0,
-                                                if assigned {
-                                                    tint_alpha(AMBER, 185)
-                                                } else {
-                                                    border_subtle()
-                                                },
-                                            )
-                                            .bevel_rounded(5.5, 1.3)
-                                            .clicked()
-                                        {
-                                            push_click(actions);
-                                            actions.push(UiAction::ContentToggleCategory {
-                                                kind: detail.kind.clone(),
-                                                id: detail.id.clone(),
-                                                category_key: ckey.clone(),
-                                            });
-                                        }
-                                    }
-                                    for _ in row_cats.len()..4 {
-                                        ui.col(|_| {}).grow(1.0);
-                                    }
-                                })
-                                .gap(6.0);
-                            }
-                        })
-                        .p(10.0)
-                        .gap(7.0)
-                        .bg(card_inner_bg())
-                        .bd(1.0, border_subtle())
-                        .bevel_rounded(8.5, 1.5);
-                    }
+                    // Compact Favorites / Categories dropdown trigger (opens searchable multi-select modal)
+                    render_detail_categories_trigger(ui, state, detail, accent, actions);
                 })
                 .grow(1.0)
                 .h_frac(1.0)
@@ -1023,63 +946,8 @@ pub(super) fn render_detail_view(
                     .grow(1.0)
                     .no_scrollbar();
 
-                    // User categories / Favorites assignment strip
-                    let user_cats: Vec<(String, String)> = state
-                        .host
-                        .content
-                        .world_categories
-                        .iter()
-                        .filter(|c| !c.is_system)
-                        .map(|c| (c.key.clone(), c.name.clone()))
-                        .collect();
-
-                    if !user_cats.is_empty() {
-                        ui.row_wrap(|ui| {
-                            icons::icon(ui, icons::STAR, 12.0).fg(AMBER);
-                            for (ckey, cname) in user_cats.iter().take(6) {
-                                let assigned = detail
-                                    .categories
-                                    .iter()
-                                    .any(|k| k.eq_ignore_ascii_case(ckey));
-                                if ui
-                                    .btn_with(&format!("mm_det_cat_{ckey}"), |ui| {
-                                        ui.txt(cname)
-                                            .sz(crate::theme::fs(10.0))
-                                            .semibold()
-                                            .fg(if assigned { TEXT_PRIMARY } else { TEXT_MUTED })
-                                            .ellipsis();
-                                    })
-                                    .px(8.0)
-                                    .py(4.0)
-                                    .bg(if assigned {
-                                        tint_alpha(AMBER, 48)
-                                    } else {
-                                        tile_idle_bg()
-                                    })
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(
-                                        1.0,
-                                        if assigned {
-                                            tint_alpha(AMBER, 185)
-                                        } else {
-                                            border_subtle()
-                                        },
-                                    )
-                                    .bevel_rounded(5.0, 1.3)
-                                    .clicked()
-                                {
-                                    push_click(actions);
-                                    actions.push(UiAction::ContentToggleCategory {
-                                        kind: detail.kind.clone(),
-                                        id: detail.id.clone(),
-                                        category_key: ckey.clone(),
-                                    });
-                                }
-                            }
-                        })
-                        .align_center()
-                        .gap(5.0);
-                    }
+                    // Compact Favorites / Categories dropdown trigger (opens searchable multi-select modal)
+                    render_detail_categories_trigger(ui, state, detail, accent, actions);
 
                     // Primary action buttons
                     ui.row(|ui| {
@@ -1445,9 +1313,7 @@ pub(crate) fn render_content_share_modal(
                             .btn_with("mm_share_refresh", |ui| {
                                 icons::icon(ui, icons::RELOAD, 14.0).fg(TEXT_MUTED);
                             })
-                            .w(28.0)
-                            .h(28.0)
-                            .center()
+                            .p(6.0)
                             .bg(tile_idle_bg())
                             .hover_bg(tile_idle_hover())
                             .bd(1.0, border_subtle())
@@ -1464,11 +1330,9 @@ pub(crate) fn render_content_share_modal(
 
                         if ui
                             .btn_with("mm_share_close", |ui| {
-                                icons::icon(ui, icons::CLOSE, 15.0).fg(TEXT_PRIMARY);
+                                icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_PRIMARY);
                             })
-                            .w(28.0)
-                            .h(28.0)
-                            .center()
+                            .p(6.0)
                             .bg(tile_idle_bg())
                             .hover_bg(tint_alpha(RED, 60))
                             .bd(1.0, border_subtle())
@@ -1853,6 +1717,397 @@ pub(crate) fn render_content_share_modal(
                 .bd(1.5, accent)
                 .bevel_rounded(12.0, 2.0)
                 .shadow(22.0, Color::rgba(0, 0, 0, 200));
+                let _ = card.hovered();
+                ui.col(|_| {}).grow(1.0);
+            })
+            .w_frac(1.0);
+            ui.col(|_| {}).grow(1.0);
+        })
+        .w_frac(1.0)
+        .h_frac(1.0);
+    })
+    .w_frac(1.0)
+    .h_frac(1.0);
+}
+
+fn render_detail_categories_trigger(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    detail: &ContentDetailSnapshot,
+    _accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let cat_pool = match detail.kind.as_str() {
+        "world" => &state.host.content.world_categories,
+        "avatar" => &state.host.content.avatar_categories,
+        _ => &state.host.content.prop_categories,
+    };
+    let user_cats: Vec<(&str, &str)> = cat_pool
+        .iter()
+        .filter(|c| !c.is_system)
+        .map(|c| (c.key.as_str(), c.name.as_str()))
+        .collect();
+
+    let assigned_names: Vec<&str> = user_cats
+        .iter()
+        .filter(|(ckey, _)| {
+            detail
+                .categories
+                .iter()
+                .any(|k| k.eq_ignore_ascii_case(ckey))
+        })
+        .map(|(_, cname)| *cname)
+        .collect();
+
+    let assigned_count = assigned_names.len();
+    let summary = if assigned_count == 0 {
+        String::from("Categories: None")
+    } else if assigned_count <= 2 {
+        format!("Categories: {}", assigned_names.join(", "))
+    } else {
+        format!(
+            "Categories: {}, {} +{} more",
+            assigned_names[0],
+            assigned_names[1],
+            assigned_count - 2
+        )
+    };
+
+    if ui
+        .btn_with("mm_det_cats_trigger", |ui| {
+            ui.row(|ui| {
+                icons::icon(ui, icons::STAR, 14.0).fg(if assigned_count > 0 {
+                    AMBER
+                } else {
+                    TEXT_MUTED
+                });
+                ui.txt(&summary)
+                    .sz(crate::theme::fs(11.0))
+                    .semibold()
+                    .fg(if assigned_count > 0 {
+                        TEXT_PRIMARY
+                    } else {
+                        TEXT_MUTED
+                    })
+                    .ellipsis()
+                    .grow(1.0);
+                if assigned_count > 0 {
+                    ui.txt(&format!("{assigned_count}"))
+                        .sz(crate::theme::fs(10.0))
+                        .bold()
+                        .fg(AMBER)
+                        .px(6.0)
+                        .py(1.5)
+                        .bg(tint_alpha(AMBER, 32))
+                        .bd(1.0, tint_alpha(AMBER, 130))
+                        .bevel_rounded(4.5, 1.0);
+                }
+                icons::icon(ui, icons::CHEVRON_DOWN, 14.0).fg(TEXT_MUTED);
+            })
+            .align_center()
+            .gap(6.0)
+            .grow(1.0);
+        })
+        .w_frac(1.0)
+        .px(10.0)
+        .py(7.5)
+        .bg(if assigned_count > 0 {
+            tint_alpha(AMBER, 26)
+        } else {
+            card_inner_bg()
+        })
+        .hover_bg(tile_idle_hover())
+        .bd(
+            1.0,
+            if assigned_count > 0 {
+                tint_alpha(AMBER, 145)
+            } else {
+                border_subtle()
+            },
+        )
+        .bevel_rounded(7.5, 1.3)
+        .clicked()
+    {
+        push_click(actions);
+        state.main_menu.cb_cat_picker_open = true;
+        state.main_menu.cb_cat_picker_content_id = detail.id.clone();
+        state.main_menu.cb_cat_picker_filter.set_text("");
+        actions.push(UiAction::ContentClearCategoryFeedback);
+    }
+}
+
+pub(crate) fn render_content_category_picker_modal(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    detail: &ContentDetailSnapshot,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let list_kind = match detail.kind.as_str() {
+        "world" => "worlds",
+        "avatar" => "avatars",
+        _ => "props",
+    };
+    let user_cats: Vec<(String, String)> = match detail.kind.as_str() {
+        "world" => &state.host.content.world_categories,
+        "avatar" => &state.host.content.avatar_categories,
+        _ => &state.host.content.prop_categories,
+    }
+    .iter()
+    .filter(|c| !c.is_system)
+    .map(|c| (c.key.clone(), c.name.clone()))
+    .collect();
+
+    let assigned_count = user_cats
+        .iter()
+        .filter(|(ckey, _)| {
+            detail
+                .categories
+                .iter()
+                .any(|k| k.eq_ignore_ascii_case(ckey))
+        })
+        .count();
+
+    ui.zstack(|ui| {
+        if crate::theme::modal_scrim(ui, "mm_cat_pick_scrim_fx", "mm_cat_pick_scrim_hit") {
+            push_click(actions);
+            state.main_menu.cb_cat_picker_open = false;
+        }
+
+        ui.col(|ui| {
+            ui.col(|_| {}).grow(1.0);
+            ui.row(|ui| {
+                ui.col(|_| {}).grow(1.0);
+                let mut card = ui
+                    .col(|ui| {
+                        // Header
+                        ui.row(|ui| {
+                            icons::icon(ui, icons::STAR, 17.0).fg(AMBER);
+                            let title = if detail.name.is_empty() {
+                                String::from("Categories")
+                            } else {
+                                format!("Categories: {}", detail.name)
+                            };
+                            ui.txt(&title)
+                                .sz(crate::theme::fs(14.0))
+                                .bold()
+                                .fg(TEXT_PRIMARY)
+                                .ellipsis()
+                                .grow(1.0);
+
+                            if assigned_count > 0 {
+                                ui.txt(&format!("{assigned_count} selected"))
+                                    .sz(crate::theme::fs(10.0))
+                                    .semibold()
+                                    .fg(AMBER)
+                                    .px(7.0)
+                                    .py(2.5)
+                                    .bg(tint_alpha(AMBER, 30))
+                                    .bd(1.0, tint_alpha(AMBER, 130))
+                                    .bevel_rounded(5.0, 1.0);
+                            }
+
+                            if ui
+                                .btn_with("mm_cat_pick_new", |ui| {
+                                    ui.row(|ui| {
+                                        icons::icon(ui, icons::ADD, 13.0).fg(accent);
+                                        ui.txt("New")
+                                            .sz(crate::theme::fs(10.5))
+                                            .semibold()
+                                            .fg(TEXT_PRIMARY);
+                                    })
+                                    .align_center()
+                                    .gap(3.0);
+                                })
+                                .px(8.0)
+                                .py(4.5)
+                                .bg(tint_alpha(accent, 34))
+                                .hover_bg(tint_alpha(accent, 68))
+                                .bd(1.0, tint_alpha(accent, 155))
+                                .bevel_rounded(6.0, 1.2)
+                                .clicked()
+                            {
+                                push_click(actions);
+                                state.main_menu.cb_create_cat_kind = Some(String::from(list_kind));
+                                state.main_menu.cb_create_cat_input.set_text("");
+                                actions.push(UiAction::ContentClearCategoryFeedback);
+                            }
+
+                            if ui
+                                .btn_with("mm_cat_pick_close", |ui| {
+                                    icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_PRIMARY);
+                                })
+                                .p(6.0)
+                                .bg(tile_idle_bg())
+                                .hover_bg(tint_alpha(RED, 60))
+                                .bd(1.0, border_subtle())
+                                .bevel_rounded(6.0, 1.2)
+                                .clicked()
+                            {
+                                push_click(actions);
+                                state.main_menu.cb_cat_picker_open = false;
+                            }
+                        })
+                        .align_center()
+                        .gap(7.0);
+
+                        // Search filter
+                        ui.row(|ui| {
+                            icons::icon(ui, icons::SEARCH, 13.5).fg(TEXT_MUTED);
+                            let mut f_inp = ui
+                                .input(
+                                    "mm_cat_pick_filter",
+                                    &mut state.main_menu.cb_cat_picker_filter,
+                                )
+                                .placeholder("Filter categories...")
+                                .bg(card_inner_bg())
+                                .fg(TEXT_PRIMARY)
+                                .grow(1.0);
+                            if state.host.is_vr && f_inp.clicked() {
+                                actions.push(UiAction::OpenVirtualKeyboard {
+                                    surface_id: 0,
+                                    field_id: String::from("mm_cat_pick_filter"),
+                                    initial_text: state.main_menu.cb_cat_picker_filter.text(),
+                                    title: String::from("Filter Categories"),
+                                    placeholder: String::from("Filter categories..."),
+                                    max_len: 48,
+                                    hidden: false,
+                                });
+                            }
+                            crate::widgets::search_clear_btn(
+                                ui,
+                                "mm_cat_pick_filter_clear",
+                                &mut state.main_menu.cb_cat_picker_filter,
+                                actions,
+                            );
+                        })
+                        .align_center()
+                        .gap(6.0)
+                        .px(8.0)
+                        .py(4.0)
+                        .bg(card_inner_bg())
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(6.5, 1.2);
+
+                        let q = state
+                            .main_menu
+                            .cb_cat_picker_filter
+                            .text()
+                            .trim()
+                            .to_ascii_lowercase();
+                        let filtered: Vec<&(String, String)> = user_cats
+                            .iter()
+                            .filter(|(_, name)| {
+                                q.is_empty() || name.to_ascii_lowercase().contains(&q)
+                            })
+                            .collect();
+
+                        if filtered.is_empty() {
+                            ui.col(|ui| {
+                                ui.txt(if user_cats.is_empty() {
+                                    "No custom categories yet. Click + New to create one."
+                                } else {
+                                    "No matching categories."
+                                })
+                                .sz(crate::theme::fs(11.5))
+                                .align(TextAlign::Center)
+                                .fg(TEXT_DIM)
+                                .wrap();
+                            })
+                            .center()
+                            .grow(1.0)
+                            .p(16.0);
+                        } else {
+                            ui.scroll("mm_cat_pick_list", |ui| {
+                                for (ckey, cname) in filtered {
+                                    let assigned = detail
+                                        .categories
+                                        .iter()
+                                        .any(|k| k.eq_ignore_ascii_case(ckey));
+                                    if ui
+                                        .btn_with(&format!("mm_cat_pick_row_{ckey}"), |ui| {
+                                            ui.row(|ui| {
+                                                ui.col(|ui| {
+                                                    if assigned {
+                                                        icons::icon(ui, icons::CHECK, 13.0)
+                                                            .fg(AMBER);
+                                                    }
+                                                })
+                                                .w(20.0)
+                                                .h(20.0)
+                                                .center()
+                                                .bg(if assigned {
+                                                    tint_alpha(AMBER, 38)
+                                                } else {
+                                                    tile_idle_bg()
+                                                })
+                                                .bd(
+                                                    1.0,
+                                                    if assigned {
+                                                        tint_alpha(AMBER, 195)
+                                                    } else {
+                                                        border_subtle()
+                                                    },
+                                                )
+                                                .bevel_rounded(4.5, 1.0);
+
+                                                ui.txt(cname)
+                                                    .sz(crate::theme::fs(11.5))
+                                                    .semibold()
+                                                    .fg(if assigned {
+                                                        TEXT_PRIMARY
+                                                    } else {
+                                                        TEXT_MUTED
+                                                    })
+                                                    .ellipsis()
+                                                    .grow(1.0);
+                                            })
+                                            .align_center()
+                                            .gap(9.0)
+                                            .grow(1.0);
+                                        })
+                                        .w_frac(1.0)
+                                        .px(10.0)
+                                        .py(7.0)
+                                        .bg(if assigned {
+                                            tint_alpha(AMBER, 30)
+                                        } else {
+                                            card_inner_bg()
+                                        })
+                                        .hover_bg(tile_idle_hover())
+                                        .bd(
+                                            1.0,
+                                            if assigned {
+                                                tint_alpha(AMBER, 165)
+                                            } else {
+                                                border_subtle()
+                                            },
+                                        )
+                                        .bevel_rounded(6.5, 1.2)
+                                        .clicked()
+                                    {
+                                        push_click(actions);
+                                        actions.push(UiAction::ContentToggleCategory {
+                                            kind: detail.kind.clone(),
+                                            id: detail.id.clone(),
+                                            category_key: ckey.clone(),
+                                        });
+                                    }
+                                }
+                            })
+                            .grow(1.0)
+                            .gap(5.0)
+                            .no_scrollbar();
+                        }
+                    })
+                    .w(480.0)
+                    .h(430.0)
+                    .p(16.0)
+                    .gap(10.0)
+                    .bg(Color::rgba(24, 24, 24, 250))
+                    .bd(1.5, accent)
+                    .bevel_rounded(12.0, 2.0)
+                    .shadow(22.0, Color::rgba(0, 0, 0, 200));
                 let _ = card.hovered();
                 ui.col(|_| {}).grow(1.0);
             })

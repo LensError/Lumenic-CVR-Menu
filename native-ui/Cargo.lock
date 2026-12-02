@@ -824,8 +824,8 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lumenic"
-version = "0.1.9"
-source = "git+https://github.com/LensError/Lumenic#709a4a0618506630111ccf2ab1183c43003cd007"
+version = "0.1.10"
+source = "git+https://github.com/LensError/Lumenic#3322d644f651dc30a871fc1d13020ab7b5754bfd"
 dependencies = [
  "arboard",
  "cosmic-text",

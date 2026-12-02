@@ -256,6 +256,9 @@ pub(crate) fn has_active_modal(state: &AppState) -> bool {
         || state.main_menu.active_dropdown.is_some()
         || state.main_menu.info_modal_open
         || state.main_menu.share_modal_open
+        || state.main_menu.cb_create_cat_kind.is_some()
+        || state.main_menu.cb_delete_cat_confirm.is_some()
+        || state.main_menu.cb_cat_picker_open
 }
 
 pub fn back_button_label(state: &AppState, fallback: &'static str) -> std::borrow::Cow<'static, str> {
@@ -634,6 +637,23 @@ pub fn render_main_menu(
             } else if let Some(dd) = state.main_menu.active_dropdown.take() {
                 if crate::settings_view::render_dropdown_modal(ui, &dd, accent, actions, "mm") {
                     state.main_menu.active_dropdown = Some(dd);
+                }
+            } else if state.main_menu.cb_delete_cat_confirm.is_some()
+                || state.main_menu.cb_create_cat_kind.is_some()
+            {
+                crate::content_browser::render_category_manage_modal(ui, state, accent, actions);
+            } else if state.main_menu.cb_cat_picker_open {
+                let pick_detail = state.host.content.detail.clone();
+                if let Some(detail) = pick_detail {
+                    if state.main_menu.cb_cat_picker_content_id == detail.id {
+                        crate::content_browser::render_content_category_picker_modal(
+                            ui, state, &detail, accent, actions,
+                        );
+                    } else {
+                        state.main_menu.cb_cat_picker_open = false;
+                    }
+                } else {
+                    state.main_menu.cb_cat_picker_open = false;
                 }
             } else if state.main_menu.share_modal_open {
                 let share_detail = state.host.content.detail.clone();

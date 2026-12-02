@@ -109,6 +109,7 @@ pub struct MainMenuState {
     pub legal_requested_docs: Vec<String>,
     pub settings_search_input: TextEditState,
     pub settings_sliders: HashMap<String, (f32, i32)>,
+    pub settings_float_sliders: HashMap<String, (f32, f32)>,
     pub avatar_sliders: HashMap<String, (f32, f32)>,
     pub aas_profile_edit_mode: bool,
     pub aas_profile_editor_target: String,
@@ -135,6 +136,13 @@ pub struct MainMenuState {
     pub share_picker_tab: usize, // 0 = In Instance, 1 = Friends
     pub share_filter_input: TextEditState,
     pub release_share_confirm: bool,
+    pub cb_manage_categories: bool,
+    pub cb_create_cat_kind: Option<String>,
+    pub cb_create_cat_input: TextEditState,
+    pub cb_delete_cat_confirm: Option<(String, String, String)>,
+    pub cb_cat_picker_open: bool,
+    pub cb_cat_picker_content_id: String,
+    pub cb_cat_picker_filter: TextEditState,
 }
 
 impl Default for MainMenuState {
@@ -188,6 +196,7 @@ impl Default for MainMenuState {
             legal_requested_docs: Vec::new(),
             settings_search_input: TextEditState::new(),
             settings_sliders: HashMap::new(),
+            settings_float_sliders: HashMap::new(),
             avatar_sliders: HashMap::new(),
             aas_profile_edit_mode: false,
             aas_profile_editor_target: String::new(),
@@ -214,6 +223,13 @@ impl Default for MainMenuState {
             share_picker_tab: 0,
             share_filter_input: TextEditState::new(),
             release_share_confirm: false,
+            cb_manage_categories: false,
+            cb_create_cat_kind: None,
+            cb_create_cat_input: TextEditState::new(),
+            cb_delete_cat_confirm: None,
+            cb_cat_picker_open: false,
+            cb_cat_picker_content_id: String::new(),
+            cb_cat_picker_filter: TextEditState::new(),
         }
     }
 }

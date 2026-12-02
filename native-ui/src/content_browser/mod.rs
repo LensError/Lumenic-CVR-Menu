@@ -1,7 +1,8 @@
 mod detail;
 
 pub(crate) use detail::{
-    render_content_share_modal, render_instance_detail_view, render_instance_member_strip,
+    render_content_category_picker_modal, render_content_share_modal, render_instance_detail_view,
+    render_instance_member_strip,
 };
 use detail::render_detail_view;
 
@@ -12,8 +13,8 @@ use crate::state::{
     AppState, ContentCardItem, ContentCategoryItem, ContentListSnapshot, UiAction,
 };
 use crate::theme::{
-    push_click, tint_alpha, AMBER, border_subtle, card_bg, card_inner_bg, EMERALD, SHADOW_CARD,
-    TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
+    push_click, tint_alpha, AMBER, border_subtle, card_bg, card_inner_bg, EMERALD, RED,
+    SHADOW_CARD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 
 fn kind_meta(tab_id: &str) -> (&'static str, &'static str, &'static str) {
@@ -262,12 +263,62 @@ pub fn render_content_browser(
         ui.row(|ui| {
             // --- LEFT SIDEBAR: CATEGORIES ---
             ui.col(|ui| {
-                let cats_lbl = crate::i18n::t("cb.categories");
-                ui.txt(cats_lbl.as_ref())
-                    .sz(crate::theme::fs(11.5))
-                    .semibold()
-                    .fg(TEXT_MUTED)
-                    .px(4.0);
+                ui.row(|ui| {
+                    let cats_lbl = crate::i18n::t("cb.categories");
+                    ui.txt(cats_lbl.as_ref())
+                        .sz(crate::theme::fs(11.5))
+                        .semibold()
+                        .fg(TEXT_MUTED)
+                        .grow(1.0);
+
+                    if ui
+                        .btn_with(&format!("mm_cb_cat_add_{tab_id}"), |ui| {
+                            icons::icon(ui, icons::ADD, 13.5).fg(accent);
+                        })
+                        .p(5.0)
+                        .bg(tint_alpha(accent, 28))
+                        .hover_bg(tint_alpha(accent, 64))
+                        .bd(1.0, tint_alpha(accent, 140))
+                        .bevel_rounded(5.0, 1.1)
+                        .clicked()
+                    {
+                        push_click(actions);
+                        state.main_menu.cb_create_cat_kind = Some(String::from(tab_id));
+                        state.main_menu.cb_create_cat_input.set_text("");
+                        actions.push(UiAction::ContentClearCategoryFeedback);
+                    }
+
+                    let manage_on = state.main_menu.cb_manage_categories;
+                    if ui
+                        .btn_with(&format!("mm_cb_cat_edit_{tab_id}"), |ui| {
+                            icons::icon(ui, icons::EDIT, 12.5)
+                                .fg(if manage_on { AMBER } else { TEXT_MUTED });
+                        })
+                        .p(5.0)
+                        .bg(if manage_on {
+                            tint_alpha(AMBER, 44)
+                        } else {
+                            tile_idle_bg()
+                        })
+                        .hover_bg(tile_idle_hover())
+                        .bd(
+                            1.0,
+                            if manage_on {
+                                tint_alpha(AMBER, 175)
+                            } else {
+                                border_subtle()
+                            },
+                        )
+                        .bevel_rounded(5.0, 1.1)
+                        .clicked()
+                    {
+                        push_click(actions);
+                        state.main_menu.cb_manage_categories = !manage_on;
+                    }
+                })
+                .align_center()
+                .gap(4.0)
+                .px(4.0);
 
                 ui.scroll(&format!("mm_cb_cats_{tab_id}"), |ui| {
                     if categories.is_empty() {
@@ -322,8 +373,44 @@ pub fn render_content_browser(
                                 .fg(TEXT_DIM)
                                 .pt(8.0)
                                 .px(4.0);
+                            let manage_on = state.main_menu.cb_manage_categories;
                             for cat in usr_cats {
-                                render_category_btn(ui, tab_id, cat, &list, accent, actions);
+                                if manage_on {
+                                    ui.row(|ui| {
+                                        ui.col(|ui| {
+                                            render_category_btn(
+                                                ui, tab_id, cat, &list, accent, actions,
+                                            );
+                                        })
+                                        .grow(1.0);
+                                        if ui
+                                            .btn_with(
+                                                &format!("mm_cb_cat_del_{}_{}", tab_id, cat.key),
+                                                |ui| {
+                                                    icons::icon(ui, icons::TRASH, 13.0).fg(RED);
+                                                },
+                                            )
+                                            .p(5.5)
+                                            .bg(tint_alpha(RED, 28))
+                                            .hover_bg(tint_alpha(RED, 70))
+                                            .bd(1.0, tint_alpha(RED, 130))
+                                            .bevel_rounded(5.5, 1.2)
+                                            .clicked()
+                                        {
+                                            push_click(actions);
+                                            state.main_menu.cb_delete_cat_confirm = Some((
+                                                String::from(tab_id),
+                                                cat.key.clone(),
+                                                cat.name.clone(),
+                                            ));
+                                            actions.push(UiAction::ContentClearCategoryFeedback);
+                                        }
+                                    })
+                                    .align_center()
+                                    .gap(4.0);
+                                } else {
+                                    render_category_btn(ui, tab_id, cat, &list, accent, actions);
+                                }
                             }
                         }
                     }
@@ -1243,6 +1330,315 @@ fn render_content_card(
                 id: item.id.clone(),
             });
         }
+    }
+}
+
+pub(crate) fn render_category_manage_modal(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    if let Some((kind, cat_key, cat_name)) = state.main_menu.cb_delete_cat_confirm.clone() {
+        let busy = state.host.content.category_busy;
+        let err = state.host.content.category_error.clone();
+        ui.zstack(|ui| {
+            if crate::theme::modal_scrim(ui, "mm_cat_del_scrim_fx", "mm_cat_del_scrim_hit")
+                && !busy
+            {
+                push_click(actions);
+                state.main_menu.cb_delete_cat_confirm = None;
+            }
+
+            ui.col(|ui| {
+                ui.col(|_| {}).grow(1.0);
+                ui.row(|ui| {
+                    ui.col(|_| {}).grow(1.0);
+                    let mut card = ui
+                        .col(|ui| {
+                            ui.row(|ui| {
+                                icons::icon(ui, icons::TRASH, 17.0).fg(RED);
+                                ui.txt("Delete Category?")
+                                    .sz(crate::theme::fs(14.5))
+                                    .bold()
+                                    .fg(TEXT_PRIMARY)
+                                    .grow(1.0);
+                                if ui
+                                    .btn_with("mm_cat_del_close", |ui| {
+                                        icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
+                                    })
+                                    .p(5.5)
+                                    .bg(tile_idle_bg())
+                                    .hover_bg(tint_alpha(RED, 60))
+                                    .bd(1.0, border_subtle())
+                                    .bevel_rounded(6.0, 1.2)
+                                    .clicked()
+                                    && !busy
+                                {
+                                    push_click(actions);
+                                    state.main_menu.cb_delete_cat_confirm = None;
+                                }
+                            })
+                            .align_center()
+                            .gap(8.0);
+
+                            ui.txt(&format!(
+                                "Are you sure you want to delete \"{}\"?",
+                                cat_name
+                            ))
+                            .sz(crate::theme::fs(12.0))
+                            .fg(TEXT_MUTED)
+                            .wrap();
+
+                            if !err.is_empty() {
+                                ui.txt(&err)
+                                    .sz(crate::theme::fs(10.5))
+                                    .fg(RED)
+                                    .wrap();
+                            }
+
+                            ui.row(|ui| {
+                                if ui
+                                    .btn_with("mm_cat_del_cancel", |ui| {
+                                        ui.txt("Cancel")
+                                            .sz(crate::theme::fs(11.5))
+                                            .semibold()
+                                            .align(TextAlign::Center)
+                                            .fg(TEXT_PRIMARY)
+                                            .grow(1.0);
+                                    })
+                                    .grow(1.0)
+                                    .py(8.0)
+                                    .bg(tile_idle_bg())
+                                    .hover_bg(tile_idle_hover())
+                                    .bd(1.0, border_subtle())
+                                    .bevel_rounded(6.5, 1.3)
+                                    .clicked()
+                                    && !busy
+                                {
+                                    push_click(actions);
+                                    state.main_menu.cb_delete_cat_confirm = None;
+                                }
+
+                                if ui
+                                    .btn_with("mm_cat_del_confirm", |ui| {
+                                        ui.txt(if busy { "Deleting..." } else { "Delete" })
+                                            .sz(crate::theme::fs(11.5))
+                                            .bold()
+                                            .align(TextAlign::Center)
+                                            .fg(TEXT_PRIMARY)
+                                            .grow(1.0);
+                                    })
+                                    .grow(1.0)
+                                    .py(8.0)
+                                    .bg(tint_alpha(RED, 70))
+                                    .hover_bg(tint_alpha(RED, 110))
+                                    .bd(1.5, RED)
+                                    .bevel_rounded(6.5, 1.3)
+                                    .opacity(if busy { 0.55 } else { 1.0 })
+                                    .clicked()
+                                    && !busy
+                                {
+                                    push_click(actions);
+                                    state.main_menu.cb_delete_cat_confirm = None;
+                                    actions.push(UiAction::ContentDeleteCategory {
+                                        kind: kind.clone(),
+                                        category_key: cat_key.clone(),
+                                    });
+                                }
+                            })
+                            .gap(8.0);
+                        })
+                        .w(420.0)
+                        .p(16.0)
+                        .gap(12.0)
+                        .bg(Color::rgba(24, 24, 24, 250))
+                        .bd(1.5, RED)
+                        .bevel_rounded(12.0, 2.0)
+                        .shadow(22.0, Color::rgba(0, 0, 0, 200));
+                    let _ = card.hovered();
+                    ui.col(|_| {}).grow(1.0);
+                })
+                .w_frac(1.0);
+                ui.col(|_| {}).grow(1.0);
+            })
+            .w_frac(1.0)
+            .h_frac(1.0);
+        })
+        .w_frac(1.0)
+        .h_frac(1.0);
+        return;
+    }
+
+    if let Some(kind) = state.main_menu.cb_create_cat_kind.clone() {
+        let busy = state.host.content.category_busy;
+        let err = state.host.content.category_error.clone();
+        let kind_lbl = match kind.as_str() {
+            "worlds" | "world" => "World",
+            "avatars" | "avatar" => "Avatar",
+            _ => "Prop",
+        };
+        ui.zstack(|ui| {
+            if crate::theme::modal_scrim(ui, "mm_cat_add_scrim_fx", "mm_cat_add_scrim_hit")
+                && !busy
+            {
+                push_click(actions);
+                state.main_menu.cb_create_cat_kind = None;
+            }
+
+            ui.col(|ui| {
+                ui.col(|_| {}).grow(1.0);
+                ui.row(|ui| {
+                    ui.col(|_| {}).grow(1.0);
+                    let mut card = ui
+                        .col(|ui| {
+                            ui.row(|ui| {
+                                icons::icon(ui, icons::ADD, 17.0).fg(accent);
+                                ui.txt(&format!("New {kind_lbl} Category"))
+                                    .sz(crate::theme::fs(14.5))
+                                    .bold()
+                                    .fg(TEXT_PRIMARY)
+                                    .grow(1.0);
+                                if ui
+                                    .btn_with("mm_cat_add_close", |ui| {
+                                        icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
+                                    })
+                                    .p(5.5)
+                                    .bg(tile_idle_bg())
+                                    .hover_bg(tint_alpha(RED, 60))
+                                    .bd(1.0, border_subtle())
+                                    .bevel_rounded(6.0, 1.2)
+                                    .clicked()
+                                    && !busy
+                                {
+                                    push_click(actions);
+                                    state.main_menu.cb_create_cat_kind = None;
+                                }
+                            })
+                            .align_center()
+                            .gap(8.0);
+
+                            ui.row(|ui| {
+                                let mut inp = ui
+                                    .input(
+                                        "mm_cat_create_input",
+                                        &mut state.main_menu.cb_create_cat_input,
+                                    )
+                                    .placeholder("Category name...")
+                                    .bg(card_inner_bg())
+                                    .fg(TEXT_PRIMARY)
+                                    .grow(1.0);
+                                if state.host.is_vr && inp.clicked() {
+                                    actions.push(UiAction::OpenVirtualKeyboard {
+                                        surface_id: 0,
+                                        field_id: String::from("mm_cat_create_input"),
+                                        initial_text: state.main_menu.cb_create_cat_input.text(),
+                                        title: format!("New {kind_lbl} Category"),
+                                        placeholder: String::from("Category name..."),
+                                        max_len: 48,
+                                        hidden: false,
+                                    });
+                                }
+                                crate::widgets::search_clear_btn(
+                                    ui,
+                                    "mm_cat_create_clear",
+                                    &mut state.main_menu.cb_create_cat_input,
+                                    actions,
+                                );
+                            })
+                            .align_center()
+                            .gap(6.0)
+                            .px(8.0)
+                            .py(5.0)
+                            .bg(card_inner_bg())
+                            .bd(1.0, border_subtle())
+                            .bevel_rounded(6.5, 1.3);
+
+                            if !err.is_empty() {
+                                ui.txt(&err)
+                                    .sz(crate::theme::fs(10.5))
+                                    .fg(RED)
+                                    .wrap();
+                            }
+
+                            let name_trimmed = state
+                                .main_menu
+                                .cb_create_cat_input
+                                .text()
+                                .trim()
+                                .to_owned();
+                            let can_submit = !busy && !name_trimmed.is_empty();
+
+                            ui.row(|ui| {
+                                if ui
+                                    .btn_with("mm_cat_add_cancel", |ui| {
+                                        ui.txt("Cancel")
+                                            .sz(crate::theme::fs(11.5))
+                                            .semibold()
+                                            .align(TextAlign::Center)
+                                            .fg(TEXT_PRIMARY)
+                                            .grow(1.0);
+                                    })
+                                    .grow(1.0)
+                                    .py(8.0)
+                                    .bg(tile_idle_bg())
+                                    .hover_bg(tile_idle_hover())
+                                    .bd(1.0, border_subtle())
+                                    .bevel_rounded(6.5, 1.3)
+                                    .clicked()
+                                    && !busy
+                                {
+                                    push_click(actions);
+                                    state.main_menu.cb_create_cat_kind = None;
+                                }
+
+                                if ui
+                                    .btn_with("mm_cat_add_submit", |ui| {
+                                        ui.txt(if busy { "Creating..." } else { "Create" })
+                                            .sz(crate::theme::fs(11.5))
+                                            .bold()
+                                            .align(TextAlign::Center)
+                                            .fg(TEXT_PRIMARY)
+                                            .grow(1.0);
+                                    })
+                                    .grow(1.0)
+                                    .py(8.0)
+                                    .bg(tint_alpha(EMERALD, 55))
+                                    .hover_bg(tint_alpha(EMERALD, 90))
+                                    .bd(1.5, EMERALD)
+                                    .bevel_rounded(6.5, 1.3)
+                                    .opacity(if can_submit { 1.0 } else { 0.5 })
+                                    .clicked()
+                                    && can_submit
+                                {
+                                    push_click(actions);
+                                    state.main_menu.cb_create_cat_kind = None;
+                                    actions.push(UiAction::ContentCreateCategory {
+                                        kind: kind.clone(),
+                                        name: name_trimmed,
+                                    });
+                                }
+                            })
+                            .gap(8.0);
+                        })
+                        .w(440.0)
+                        .p(16.0)
+                        .gap(12.0)
+                        .bg(Color::rgba(24, 24, 24, 250))
+                        .bd(1.5, accent)
+                        .bevel_rounded(12.0, 2.0)
+                        .shadow(22.0, Color::rgba(0, 0, 0, 200));
+                    let _ = card.hovered();
+                    ui.col(|_| {}).grow(1.0);
+                })
+                .w_frac(1.0);
+                ui.col(|_| {}).grow(1.0);
+            })
+            .w_frac(1.0)
+            .h_frac(1.0);
+        })
+        .w_frac(1.0)
+        .h_frac(1.0);
     }
 }
 
