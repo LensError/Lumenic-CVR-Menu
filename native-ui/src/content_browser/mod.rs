@@ -1,6 +1,8 @@
 mod detail;
 
-pub(crate) use detail::{render_instance_detail_view, render_instance_member_strip};
+pub(crate) use detail::{
+    render_content_share_modal, render_instance_detail_view, render_instance_member_strip,
+};
 use detail::render_detail_view;
 
 use lumenic::{Color, ImageFit, TextAlign, UiContext};

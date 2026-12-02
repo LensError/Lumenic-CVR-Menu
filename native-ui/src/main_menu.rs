@@ -255,6 +255,7 @@ pub(crate) fn has_active_modal(state: &AppState) -> bool {
         || state.extensions.mm_modal.is_some()
         || state.main_menu.active_dropdown.is_some()
         || state.main_menu.info_modal_open
+        || state.main_menu.share_modal_open
 }
 
 pub fn back_button_label(state: &AppState, fallback: &'static str) -> std::borrow::Cow<'static, str> {
@@ -633,6 +634,22 @@ pub fn render_main_menu(
             } else if let Some(dd) = state.main_menu.active_dropdown.take() {
                 if crate::settings_view::render_dropdown_modal(ui, &dd, accent, actions, "mm") {
                     state.main_menu.active_dropdown = Some(dd);
+                }
+            } else if state.main_menu.share_modal_open {
+                let share_detail = state.host.content.detail.clone();
+                if let Some(detail) = share_detail {
+                    if state.main_menu.share_modal_content_id == detail.id
+                        && detail.is_mine
+                        && (detail.kind == "avatar" || detail.kind == "prop")
+                    {
+                        crate::content_browser::render_content_share_modal(
+                            ui, state, &detail, accent, actions,
+                        );
+                    } else {
+                        state.main_menu.share_modal_open = false;
+                    }
+                } else {
+                    state.main_menu.share_modal_open = false;
                 }
             }
         })
