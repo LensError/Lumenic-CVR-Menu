@@ -1118,20 +1118,22 @@ pub fn render_ext_node(
                             })
                             .ellipsis();
                     }
-                    let mut resp = ui
-                        .slider("__track", &mut v, min_v..=max_v)
-                        .compact()
-                        .fill(fill_col)
-                        .no_bg()
-                        .borderless()
-                        .no_focus_ring()
-                        .track_h(14.0)
-                        .track_bg(tile_idle_bg())
-                        .track_bd(1.0, border_subtle())
-                        .enabled(!node.disabled)
-                        .w_frac(1.0);
-                    changed = resp.changed();
-                    hovered = resp.hovered();
+                    let res = crate::widgets::render_slider_track(
+                        ui,
+                        &mut v,
+                        min_v..=max_v,
+                        fill_col,
+                        !node.disabled,
+                        (node.step > 0.0).then_some(node.step),
+                        crate::widgets::SliderTrackOverrides {
+                            fine_tune: node.fine_tune,
+                            fine_tune_step: node.fine_tune_step,
+                            fine_tune_percent: node.fine_tune_percent,
+                            randomize: node.randomize,
+                        },
+                    );
+                    changed = res.changed;
+                    hovered = res.hovered;
                 })
                 .px(10.0)
                 .py(7.0)

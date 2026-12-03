@@ -112,6 +112,18 @@ public sealed class ExtButtonGestures
     public string LongPressColor { get; set; }
 }
 
+/// <summary>
+/// Optional per-slider fine-tune and randomize controls.
+/// Null fields inherit the active global theme override (if any).
+/// </summary>
+public sealed class ExtSliderOptions
+{
+    public bool? FineTune { get; set; }
+    public float? FineTuneStep { get; set; }
+    public bool? FineTunePercent { get; set; }
+    public bool? Randomize { get; set; }
+}
+
 internal sealed class ExtNodeDto
 {
     [JsonProperty("kind")] public string Kind { get; set; } = string.Empty;
@@ -139,6 +151,10 @@ internal sealed class ExtNodeDto
     [JsonProperty("min", DefaultValueHandling = DefaultValueHandling.Ignore)] public float Min { get; set; }
     [JsonProperty("max", DefaultValueHandling = DefaultValueHandling.Ignore)] public float Max { get; set; }
     [JsonProperty("step", DefaultValueHandling = DefaultValueHandling.Ignore)] public float Step { get; set; }
+    [JsonProperty("fine_tune", NullValueHandling = NullValueHandling.Ignore)] public bool? FineTune { get; set; }
+    [JsonProperty("fine_tune_step", NullValueHandling = NullValueHandling.Ignore)] public float? FineTuneStep { get; set; }
+    [JsonProperty("fine_tune_percent", NullValueHandling = NullValueHandling.Ignore)] public bool? FineTunePercent { get; set; }
+    [JsonProperty("randomize", NullValueHandling = NullValueHandling.Ignore)] public bool? Randomize { get; set; }
     [JsonProperty("columns", DefaultValueHandling = DefaultValueHandling.Ignore)] public int Columns { get; set; }
     [JsonProperty("options", NullValueHandling = NullValueHandling.Ignore)] public List<string> Options { get; set; }
     [JsonProperty("selected_index", DefaultValueHandling = DefaultValueHandling.Ignore)] public int SelectedIndex { get; set; }
@@ -511,6 +527,23 @@ public sealed class UiBuilder
         string tooltip = null,
         ExtStyle style = null)
     {
+        Slider(id, label, value, min, max, onChange, options: null, step, fg, disabled, tooltip, style);
+    }
+
+    public void Slider(
+        string id,
+        string label,
+        float value,
+        float min,
+        float max,
+        Action<float> onChange,
+        ExtSliderOptions options,
+        float step = 0f,
+        string fg = null,
+        bool disabled = false,
+        string tooltip = null,
+        ExtStyle style = null)
+    {
         if (!string.IsNullOrEmpty(id) && onChange != null)
             _callbacks.FloatChanges[id] = onChange;
 
@@ -519,6 +552,9 @@ public sealed class UiBuilder
         if (safeMax <= safeMin) safeMax = safeMin + 1f;
         float safeVal = (float.IsNaN(value) || float.IsInfinity(value)) ? safeMin : Math.Max(safeMin, Math.Min(safeMax, value));
         float safeStep = (float.IsNaN(step) || float.IsInfinity(step) || step < 0f) ? 0f : step;
+        float? safeFtStep = options?.FineTuneStep is float fts && !float.IsNaN(fts) && !float.IsInfinity(fts) && fts > 0f
+            ? fts
+            : null;
 
         _nodes.Add(new ExtNodeDto
         {
@@ -529,6 +565,10 @@ public sealed class UiBuilder
             Min = safeMin,
             Max = safeMax,
             Step = safeStep,
+            FineTune = options?.FineTune,
+            FineTuneStep = safeFtStep,
+            FineTunePercent = options?.FineTunePercent,
+            Randomize = options?.Randomize,
             Fg = fg,
             Disabled = disabled,
             Tooltip = tooltip,

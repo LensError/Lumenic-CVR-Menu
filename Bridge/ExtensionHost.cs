@@ -849,6 +849,8 @@ internal sealed class ExtensionHost
         float glowIntensity = 1f, shadowStrength = 1f, panelOpacity = 1f;
         string cardBg = null, cardInnerBg = null, tileIdleBg = null, tileIdleHover = null;
         string borderSubtle = null, textPrimary = null, textMuted = null, textDim = null, accentOverride = null;
+        bool sliderFineTune = false, sliderFineTunePercent = false, sliderRandomize = false;
+        float sliderFineTuneStep = 1f;
 
         // Apply ascending priority so higher priority overrides lower.
         foreach (var entry in _themeEntries.OrderBy(e => e.Priority))
@@ -879,6 +881,11 @@ internal sealed class ExtensionHost
             if (!string.IsNullOrEmpty(p.TextMuted)) textMuted = p.TextMuted;
             if (!string.IsNullOrEmpty(p.TextDim)) textDim = p.TextDim;
             if (!string.IsNullOrEmpty(p.AccentOverride)) accentOverride = p.AccentOverride;
+
+            if (p.SliderFineTune.HasValue) sliderFineTune = p.SliderFineTune.Value;
+            if (p.SliderFineTuneStep.HasValue) sliderFineTuneStep = p.SliderFineTuneStep.Value;
+            if (p.SliderFineTunePercent.HasValue) sliderFineTunePercent = p.SliderFineTunePercent.Value;
+            if (p.SliderRandomize.HasValue) sliderRandomize = p.SliderRandomize.Value;
         }
 
         return new
@@ -906,7 +913,11 @@ internal sealed class ExtensionHost
             text_primary = textPrimary,
             text_muted = textMuted,
             text_dim = textDim,
-            accent_override = accentOverride
+            accent_override = accentOverride,
+            slider_fine_tune = sliderFineTune,
+            slider_fine_tune_step = sliderFineTuneStep,
+            slider_fine_tune_percent = sliderFineTunePercent,
+            slider_randomize = sliderRandomize
         };
     }
 

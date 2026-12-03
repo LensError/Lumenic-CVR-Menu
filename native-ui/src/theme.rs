@@ -70,6 +70,10 @@ pub struct ThemeRuntime {
     pub tile_min_height: f32,
     pub qm_action_columns: usize,
     pub glow_intensity: f32,
+    pub slider_fine_tune: bool,
+    pub slider_fine_tune_step: f32,
+    pub slider_fine_tune_percent: bool,
+    pub slider_randomize: bool,
 }
 
 impl Default for ThemeRuntime {
@@ -87,6 +91,10 @@ impl Default for ThemeRuntime {
             tile_min_height: 52.0,
             qm_action_columns: 3,
             glow_intensity: 1.0,
+            slider_fine_tune: false,
+            slider_fine_tune_step: 1.0,
+            slider_fine_tune_percent: false,
+            slider_randomize: false,
         }
     }
 }
@@ -297,6 +305,14 @@ pub fn begin_frame(state: &AppState) {
         } else {
             1.0
         },
+        slider_fine_tune: ext.slider_fine_tune,
+        slider_fine_tune_step: if ext.slider_fine_tune_step.is_finite() && ext.slider_fine_tune_step > 0.0 {
+            ext.slider_fine_tune_step.clamp(0.001, 10000.0)
+        } else {
+            1.0
+        },
+        slider_fine_tune_percent: ext.slider_fine_tune_percent,
+        slider_randomize: ext.slider_randomize,
     };
 
     ACTIVE_PALETTE.with(|p| p.set(palette));
@@ -410,6 +426,26 @@ pub fn qm_action_cols() -> usize {
 #[inline]
 pub fn glow_intensity() -> f32 {
     ACTIVE_THEME.with(|t| t.get().glow_intensity)
+}
+
+#[inline]
+pub fn slider_fine_tune() -> bool {
+    ACTIVE_THEME.with(|t| t.get().slider_fine_tune)
+}
+
+#[inline]
+pub fn slider_fine_tune_step() -> f32 {
+    ACTIVE_THEME.with(|t| t.get().slider_fine_tune_step)
+}
+
+#[inline]
+pub fn slider_fine_tune_percent() -> bool {
+    ACTIVE_THEME.with(|t| t.get().slider_fine_tune_percent)
+}
+
+#[inline]
+pub fn slider_randomize() -> bool {
+    ACTIVE_THEME.with(|t| t.get().slider_randomize)
 }
 
 #[inline]

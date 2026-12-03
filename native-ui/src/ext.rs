@@ -50,6 +50,12 @@ pub struct ExtThemeOverride {
     pub text_muted: Option<String>,
     pub text_dim: Option<String>,
     pub accent_override: Option<String>,
+
+    pub slider_fine_tune: bool,
+    #[serde(default = "default_one")]
+    pub slider_fine_tune_step: f32,
+    pub slider_fine_tune_percent: bool,
+    pub slider_randomize: bool,
 }
 
 impl Default for ExtThemeOverride {
@@ -79,6 +85,10 @@ impl Default for ExtThemeOverride {
             text_muted: None,
             text_dim: None,
             accent_override: None,
+            slider_fine_tune: false,
+            slider_fine_tune_step: 1.0,
+            slider_fine_tune_percent: false,
+            slider_randomize: false,
         }
     }
 }
@@ -259,6 +269,10 @@ pub struct ExtNode {
     pub min: f32,
     pub max: f32,
     pub step: f32,
+    pub fine_tune: Option<bool>,
+    pub fine_tune_step: Option<f32>,
+    pub fine_tune_percent: Option<bool>,
+    pub randomize: Option<bool>,
     pub columns: usize,
     pub options: Vec<String>,
     pub selected_index: usize,

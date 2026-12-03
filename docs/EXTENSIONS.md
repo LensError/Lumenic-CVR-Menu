@@ -305,7 +305,11 @@ var handle = LumenicApi.Theme.SetOverride("com.example.bigtext", new ExtThemePat
     PaddingScale = 1.1f,
     QmActionColumns = 2,         // Switch Quick Actions grid from 3x3 to 2 columns
     PanelOpacity = 0.92f,
-    AccentOverride = "#38BDF8"   // Optional hex color (#RRGGBB or #RRGGBBAA)
+    AccentOverride = "#38BDF8",  // Optional hex color (#RRGGBB or #RRGGBBAA)
+    SliderFineTune = true,       // Add - / + step buttons on all sliders
+    SliderFineTuneStep = 1f,     // Step size (e.g. 1, 5, 0.5)
+    SliderFineTunePercent = false, // true = treat step as % of each slider's range
+    SliderRandomize = false      // Add randomize dice button on all sliders
 }, priority: 10);
 
 // Load a custom TTF/OTF font and optionally make it the default:
@@ -463,6 +467,7 @@ LumenicApi.Sections.Inject("my.mod", LumenicSections.QmHomeActions, ExtSlotPosit
   - `Toggle(string id, string label, bool value, Action<bool> onChange, string icon = null, bool disabled = false, float? size = null, string tooltip = null, ExtStyle style = null)`
   - `Slider(string id, string label, float value, float min, float max, Action<float> onChange, float step = 0f, string fg = null, bool disabled = false, string tooltip = null, ExtStyle style = null)`
     - Format values directly in `label` (e.g. `$"Speed ({speed:0.00}x)"`); `step > 0` snaps emitted values.
+    - Per-slider fine-tune / randomize overload: `Slider(id, label, value, min, max, onChange, new ExtSliderOptions { FineTune = true, FineTuneStep = 1f, FineTunePercent = false, Randomize = true }, ...)` (null fields inherit the active global `ExtThemePatch` setting).
   - `TextInput(string id, string text, string placeholder = null, Action<string> onChange = null, Action<string> onSubmit = null, int maxLen = 256, bool password = false, bool disabled = false, string tooltip = null, ExtStyle style = null)`
     - `onChange` fires per edit on desktop; `onSubmit` fires on Enter (desktop) or VR virtual keyboard Confirm.
     - `password: true` masks characters with `*` and disables copy/cut on desktop, and passes `hidden: true` to VR keyboard.

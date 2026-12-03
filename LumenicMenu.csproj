@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <FailOnCVRDeployError>false</FailOnCVRDeployError>
-    <DefaultItemExcludes>$(DefaultItemExcludes);extensions\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);extensions\**;TestExtensions\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">

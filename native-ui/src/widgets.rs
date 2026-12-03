@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use lumenic::{Color, ImageFit, Rect, TextAlign, TextureId, UiContext};
 
 use crate::state::{UiAction, UserGroupItem};
@@ -9,6 +11,243 @@ use crate::theme::{
 pub struct SliderResult {
     pub changed: bool,
     pub hovered: bool,
+}
+
+thread_local! {
+    static SLIDER_RNG_STATE: Cell<u64> = const { Cell::new(0x9E37_79B9_7F4A_7C15) };
+}
+
+fn next_rand_f32(mix: u64) -> f32 {
+    SLIDER_RNG_STATE.with(|cell| {
+        let mut x = cell.get() ^ mix.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        if x == 0 {
+            x = 0x9E37_79B9_7F4A_7C15;
+        }
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        cell.set(x);
+        ((x >> 40) as f32) / ((1u32 << 24) as f32)
+    })
+}
+
+/// Computes the step size for a slider of width `span`.
+/// In percent mode, scales by `raw_step%` of `span`.
+/// In fixed mode, auto-scales normalized/small ranges (`span <= 2.5`, e.g. `0..1`, `-1..1`, `0.5..2.5`)
+/// by `0.01` so step `1` acts as `0.01` and step `5` acts as `0.05`.
+pub(crate) fn effective_fine_tune_step(span: f32, raw_step: f32, is_percent: bool) -> f32 {
+    if is_percent {
+        (span * (raw_step / 100.0)).max(1e-5)
+    } else if span <= 2.5 {
+        (raw_step * 0.01).max(1e-5)
+    } else {
+        raw_step.max(1e-5)
+    }
+}
+
+/// Snaps `cur` strictly up (`dir > 0`) or down (`dir < 0`) to the next multiple of `step`
+/// relative to `origin` (e.g. `1.22` with `+1` -> `2.0`, `2.0` with `+1` -> `3.0`).
+pub(crate) fn step_slider_value(
+    cur: f32,
+    min_v: f32,
+    max_v: f32,
+    step: f32,
+    origin: f32,
+    dir: i32,
+) -> f32 {
+    let step = step.max(1e-5);
+    let rel = (cur - origin) / step;
+    let eps = 1e-4_f32;
+    let idx = if dir > 0 {
+        (rel + eps).floor() + 1.0
+    } else {
+        (rel - eps).ceil() - 1.0
+    };
+    let next = (origin + idx * step).clamp(min_v, max_v);
+    if next.abs() < 1e-6 && min_v <= 0.0 && max_v >= 0.0 {
+        0.0
+    } else {
+        next
+    }
+}
+
+fn randomize_slider_value(cur: f32, min_v: f32, max_v: f32, step_override: Option<f32>) -> f32 {
+    let span = max_v - min_v;
+    if span <= 1e-6 {
+        return min_v;
+    }
+    let mix = (cur.to_bits() as u64) ^ ((min_v.to_bits() as u64) << 16) ^ ((max_v.to_bits() as u64) << 32);
+    let mut candidate = min_v + span * next_rand_f32(mix);
+    if let Some(s) = step_override {
+        if s > 0.0 {
+            candidate = (((candidate - min_v) / s).round() * s + min_v).clamp(min_v, max_v);
+        }
+    }
+    candidate.clamp(min_v, max_v)
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct SliderTrackOverrides {
+    pub fine_tune: Option<bool>,
+    pub fine_tune_step: Option<f32>,
+    pub fine_tune_percent: Option<bool>,
+    pub randomize: Option<bool>,
+}
+
+/// Shared slider track with optional `-` / `+` fine-tune and randomize controls
+/// (per-slider overrides take precedence over global theme settings).
+pub fn render_slider_track(
+    ui: &mut UiContext,
+    value: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    accent: Color,
+    enabled: bool,
+    step_override: Option<f32>,
+    overrides: SliderTrackOverrides,
+) -> SliderResult {
+    let fine_tune = overrides
+        .fine_tune
+        .unwrap_or_else(crate::theme::slider_fine_tune);
+    let randomize = overrides
+        .randomize
+        .unwrap_or_else(crate::theme::slider_randomize);
+    if !fine_tune && !randomize {
+        let mut resp = ui
+            .slider("__track", value, range)
+            .compact()
+            .fill(accent)
+            .no_bg()
+            .borderless()
+            .no_focus_ring()
+            .track_h(14.0)
+            .track_bg(tile_idle_bg())
+            .track_bd(1.0, border_subtle())
+            .enabled(enabled)
+            .w_frac(1.0);
+        return SliderResult {
+            changed: resp.changed(),
+            hovered: resp.hovered(),
+        };
+    }
+
+    let min_v = *range.start();
+    let max_v = *range.end();
+    let span = (max_v - min_v).abs();
+    let raw_step = overrides
+        .fine_tune_step
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .map(|v| v.clamp(0.001, 10000.0))
+        .unwrap_or_else(crate::theme::slider_fine_tune_step);
+    let is_percent = overrides
+        .fine_tune_percent
+        .unwrap_or_else(crate::theme::slider_fine_tune_percent);
+    let step = effective_fine_tune_step(span, raw_step, is_percent);
+    let origin = if is_percent { min_v } else { 0.0 };
+
+    let mut changed = false;
+    let mut hovered = false;
+    let mut row_resp = ui
+        .row(|ui| {
+            if fine_tune {
+                let can_dec = enabled && (*value > min_v + 1e-5);
+                let dec_btn = ui
+                    .btn_with("__ft_dec", |ui| {
+                        crate::icons::icon(ui, "remove", 13.0)
+                            .fg(if can_dec { TEXT_PRIMARY } else { TEXT_DIM });
+                    })
+                    .w(20.0)
+                    .h(20.0)
+                    .p(0.0)
+                    .center()
+                    .bg(tile_idle_bg())
+                    .hover_bg(tile_idle_hover())
+                    .bd(1.0, border_subtle())
+                    .r(4.0)
+                    .enabled(can_dec)
+                    .opacity(if can_dec { 1.0 } else { 0.45 });
+                hovered |= dec_btn.hovered();
+                if can_dec && dec_btn.clicked() {
+                    let next = step_slider_value(*value, min_v, max_v, step, origin, -1);
+                    if (next - *value).abs() > 1e-6 {
+                        *value = next;
+                        changed = true;
+                    }
+                }
+            }
+
+            let mut track_resp = ui
+                .slider("__track", value, min_v..=max_v)
+                .compact()
+                .fill(accent)
+                .no_bg()
+                .borderless()
+                .no_focus_ring()
+                .track_h(14.0)
+                .track_bg(tile_idle_bg())
+                .track_bd(1.0, border_subtle())
+                .enabled(enabled)
+                .grow(1.0);
+            changed |= track_resp.changed();
+            hovered |= track_resp.hovered();
+
+            if fine_tune {
+                let can_inc = enabled && (*value < max_v - 1e-5);
+                let inc_btn = ui
+                    .btn_with("__ft_inc", |ui| {
+                        crate::icons::icon(ui, "add", 13.0)
+                            .fg(if can_inc { TEXT_PRIMARY } else { TEXT_DIM });
+                    })
+                    .w(20.0)
+                    .h(20.0)
+                    .p(0.0)
+                    .center()
+                    .bg(tile_idle_bg())
+                    .hover_bg(tile_idle_hover())
+                    .bd(1.0, border_subtle())
+                    .r(4.0)
+                    .enabled(can_inc)
+                    .opacity(if can_inc { 1.0 } else { 0.45 });
+                hovered |= inc_btn.hovered();
+                if can_inc && inc_btn.clicked() {
+                    let next = step_slider_value(*value, min_v, max_v, step, origin, 1);
+                    if (next - *value).abs() > 1e-6 {
+                        *value = next;
+                        changed = true;
+                    }
+                }
+            }
+
+            if randomize {
+                let rnd_btn = ui
+                    .btn_with("__ft_rnd", |ui| {
+                        crate::icons::icon(ui, "casino", 13.0)
+                            .fg(if enabled { accent } else { TEXT_DIM });
+                    })
+                    .w(20.0)
+                    .h(20.0)
+                    .p(0.0)
+                    .center()
+                    .bg(tile_idle_bg())
+                    .hover_bg(tile_idle_hover())
+                    .bd(1.0, border_subtle())
+                    .r(4.0)
+                    .enabled(enabled)
+                    .opacity(if enabled { 1.0 } else { 0.45 });
+                hovered |= rnd_btn.hovered();
+                if enabled && rnd_btn.clicked() {
+                    let next = randomize_slider_value(*value, min_v, max_v, step_override);
+                    if (next - *value).abs() > 1e-6 {
+                        *value = next;
+                        changed = true;
+                    }
+                }
+            }
+        })
+        .align_center()
+        .gap(4.0)
+        .w_frac(1.0);
+    hovered |= row_resp.hovered();
+    SliderResult { changed, hovered }
 }
 
 /// Unified LumenicMenu slider: static WidgetId (never drops drag mid-slide),
@@ -46,20 +285,17 @@ pub fn styled_slider(
         .align_center()
         .gap(6.0);
 
-        let mut resp = ui
-            .slider("__track", value, range)
-            .compact()
-            .fill(accent)
-            .no_bg()
-            .borderless()
-            .no_focus_ring()
-            .track_h(14.0)
-            .track_bg(tile_idle_bg())
-            .track_bd(1.0, border_subtle())
-            .enabled(enabled)
-            .w_frac(1.0);
-        changed = resp.changed();
-        hovered = resp.hovered();
+        let res = render_slider_track(
+            ui,
+            value,
+            range,
+            accent,
+            enabled,
+            None,
+            SliderTrackOverrides::default(),
+        );
+        changed = res.changed;
+        hovered = res.hovered;
     });
     let mut col_resp = if flat {
         col.px(2.0).py(3.0).gap(4.0).w_frac(1.0)
@@ -841,4 +1077,50 @@ pub fn shimmer_card_grid(ui: &mut UiContext, cols: usize, rows: usize, card_h: f
     })
     .grow(1.0)
     .gap(8.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{effective_fine_tune_step, step_slider_value};
+
+    #[test]
+    fn fine_tune_auto_detects_small_vs_large_ranges() {
+        // Normalized / small ranges auto-scale by 0.01 in fixed mode.
+        assert!((effective_fine_tune_step(1.0, 1.0, false) - 0.01).abs() < 1e-6);
+        assert!((effective_fine_tune_step(1.0, 5.0, false) - 0.05).abs() < 1e-6);
+        assert!((effective_fine_tune_step(2.0, 1.0, false) - 0.01).abs() < 1e-6);
+        // Large ranges use the raw step.
+        assert!((effective_fine_tune_step(100.0, 1.0, false) - 1.0).abs() < 1e-6);
+        assert!((effective_fine_tune_step(70.0, 5.0, false) - 5.0).abs() < 1e-6);
+        // Percent mode scales by % of span.
+        assert!((effective_fine_tune_step(200.0, 5.0, true) - 10.0).abs() < 1e-5);
+        assert!((effective_fine_tune_step(1.0, 5.0, true) - 0.05).abs() < 1e-6);
+    }
+
+    #[test]
+    fn fine_tune_snaps_to_next_and_prev_step_multiples() {
+        // Fractional value snaps cleanly to next/prev multiple of step.
+        assert!((step_slider_value(1.22, 0.0, 100.0, 1.0, 0.0, 1) - 2.0).abs() < 1e-5);
+        assert!((step_slider_value(1.22, 0.0, 100.0, 1.0, 0.0, -1) - 1.0).abs() < 1e-5);
+
+        // Normalized 0..1 slider with auto-scaled 0.01 step.
+        let s01 = effective_fine_tune_step(1.0, 1.0, false);
+        assert!((step_slider_value(0.224, 0.0, 1.0, s01, 0.0, 1) - 0.23).abs() < 1e-5);
+        assert!((step_slider_value(0.224, 0.0, 1.0, s01, 0.0, -1) - 0.22).abs() < 1e-5);
+
+        // Exact multiples advance by a full step.
+        assert!((step_slider_value(2.0, 0.0, 100.0, 1.0, 0.0, 1) - 3.0).abs() < 1e-5);
+        assert!((step_slider_value(2.0, 0.0, 100.0, 1.0, 0.0, -1) - 1.0).abs() < 1e-5);
+
+        // Step of 5 snaps to multiples of 5.
+        assert!((step_slider_value(1.22, 0.0, 100.0, 5.0, 0.0, 1) - 5.0).abs() < 1e-5);
+        assert!((step_slider_value(7.3, 0.0, 100.0, 5.0, 0.0, -1) - 5.0).abs() < 1e-5);
+        assert!((step_slider_value(5.0, 0.0, 100.0, 5.0, 0.0, 1) - 10.0).abs() < 1e-5);
+
+        // Negative values and range clamping.
+        assert!((step_slider_value(-1.22, -10.0, 10.0, 1.0, 0.0, 1) - (-1.0)).abs() < 1e-5);
+        assert!((step_slider_value(-1.22, -10.0, 10.0, 1.0, 0.0, -1) - (-2.0)).abs() < 1e-5);
+        assert!((step_slider_value(99.5, 0.0, 100.0, 5.0, 0.0, 1) - 100.0).abs() < 1e-5);
+        assert!((step_slider_value(0.2, 0.0, 100.0, 5.0, 0.0, -1) - 0.0).abs() < 1e-5);
+    }
 }

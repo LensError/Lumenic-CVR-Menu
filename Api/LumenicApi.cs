@@ -83,6 +83,11 @@ public sealed class ExtThemePatch
     public string TextMuted { get; set; }
     public string TextDim { get; set; }
     public string AccentOverride { get; set; }
+
+    public bool? SliderFineTune { get; set; }
+    public float? SliderFineTuneStep { get; set; }
+    public bool? SliderFineTunePercent { get; set; }
+    public bool? SliderRandomize { get; set; }
 }
 
 /// <summary>
