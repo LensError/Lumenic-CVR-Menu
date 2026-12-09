@@ -199,6 +199,7 @@ pub struct ContentDetailSnapshot {
     pub updated_at: String,
     pub file_size_text: String,
     pub platforms: Vec<String>,
+    pub tags: Vec<String>,
     pub has_3d_preview: bool,
     pub is_current_avatar: bool,
     pub is_public: bool,

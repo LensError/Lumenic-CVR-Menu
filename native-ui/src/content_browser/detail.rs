@@ -72,6 +72,20 @@ fn render_detail_metadata_badges(
             .bevel_rounded(5.0, 1.2);
         }
 
+        for tag in &detail.tags {
+            ui.row(|ui| {
+                ui.txt(tag)
+                    .sz(crate::theme::fs(10.0))
+                    .semibold()
+                    .fg(AMBER);
+            })
+            .px(8.0)
+            .py(3.5)
+            .bg(tint_alpha(AMBER, 26))
+            .bd(1.0, tint_alpha(AMBER, 125))
+            .bevel_rounded(5.0, 1.2);
+        }
+
         for plat in detail.platforms.iter().take(2) {
             ui.row(|ui| {
                 ui.txt(plat)

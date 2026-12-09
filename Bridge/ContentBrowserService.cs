@@ -111,6 +111,7 @@ internal sealed class ContentBrowserService
         public string ShareStatus = string.Empty;
         public List<InstanceMemberDto> SharedUsers = new List<InstanceMemberDto>();
         public List<string> Platforms = new List<string>();
+        public List<string> Tags = new List<string>();
         public List<string> Categories = new List<string>();
         public List<InstanceDto> Instances = new List<InstanceDto>();
     }
@@ -1913,6 +1914,7 @@ internal sealed class ContentBrowserService
                     updated_at = detailCopy.UpdatedAt,
                     file_size_text = detailCopy.FileSizeText,
                     platforms = detailCopy.Platforms ?? new List<string>(),
+                    tags = detailCopy.Tags ?? new List<string>(),
                     has_3d_preview = detailCopy.Kind == "avatar" && PlayerPreviewRig.CanPreviewAvatar(detailCopy.Id),
                     is_current_avatar = detailCopy.Kind == "avatar" && string.Equals(detailCopy.Id, MetaPort.Instance?.currentAvatarGuid, StringComparison.OrdinalIgnoreCase),
                     is_public = detailCopy.IsPublic,
@@ -2272,6 +2274,18 @@ internal sealed class ContentBrowserService
                     next.Platforms.Add(platLabel);
                 if (kv.Value != null)
                 {
+                    if (kv.Value.Tags != null)
+                    {
+                        foreach (string rawTag in kv.Value.Tags)
+                        {
+                            string tag = FormatContentTag(rawTag);
+                            if (!string.IsNullOrEmpty(tag)
+                                && !next.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                            {
+                                next.Tags.Add(tag);
+                            }
+                        }
+                    }
                     if (kv.Value.FileSize > bestSize)
                         bestSize = kv.Value.FileSize;
                     if (kv.Value.UpdatedAt > latestUpdate)
@@ -2283,6 +2297,50 @@ internal sealed class ContentBrowserService
             if (latestUpdate > DateTime.MinValue.AddYears(1))
                 next.UpdatedAt = latestUpdate.ToLocalTime().ToString("MMM d, yyyy");
         }
+    }
+
+    private static string FormatContentTag(string rawTag)
+    {
+        if (string.IsNullOrWhiteSpace(rawTag))
+            return string.Empty;
+
+        string compact = rawTag.Trim()
+            .Replace(" ", string.Empty)
+            .Replace("_", string.Empty)
+            .Replace("-", string.Empty)
+            .ToLowerInvariant();
+
+        switch (compact)
+        {
+            case "nudity":
+                return "Explicit";
+            case "gore":
+                return "Gore";
+            case "horror":
+                return "Horror";
+            case "jumpscare":
+                return "Jumpscare";
+            case "explicit":
+                return "Explicit";
+            case "suggestive":
+                return "Suggestive";
+            case "violence":
+                return "Violence";
+            case "loudaudio":
+                return "Loud Audio";
+            case "longrangeaudio":
+                return "Long Range Audio";
+            case "flashingeffects":
+            case "flashingeffects2":
+            case "extremelybright":
+            case "flashingcolors":
+            case "flashinglights":
+                return "Flashing Effects";
+            case "screeneffects":
+            case "screenfx":
+                return "Screen Effects";
+        }
+        return rawTag.Trim();
     }
 
     private static string FormatFileSize(ulong bytes)
