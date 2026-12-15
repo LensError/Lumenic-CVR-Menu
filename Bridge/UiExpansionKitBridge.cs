@@ -607,7 +607,7 @@ internal sealed class UiExpansionKitBridge : IDisposable
             min = tup.Item1;
             max = tup.Item2;
             snap = tup.Item3;
-            return max > min;
+            return max > min && double.IsFinite(min) && double.IsFinite(max);
         }
         return false;
     }
