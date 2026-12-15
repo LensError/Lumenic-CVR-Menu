@@ -584,8 +584,8 @@ pub(super) fn render_detail_view(
                 // --- RIGHT DETAILS COLUMN: AUTHOR + METADATA + DESCRIPTION + FAVORITES ---
                 ui.col(|ui| {
                     // Author Card
-                    if !detail.author_name.is_empty() {
-                        if ui
+                    if !detail.author_name.is_empty()
+                        && ui
                             .btn_with("mm_det_author_card", |ui| {
                                 ui.row(|ui| {
                                     if let Some(tex) =
@@ -668,7 +668,6 @@ pub(super) fn render_detail_view(
                                 user_id: detail.author_id.clone(),
                             });
                         }
-                    }
 
                     // Metadata Badges Row
                     render_detail_metadata_badges(ui, detail, accent);
@@ -835,8 +834,8 @@ pub(super) fn render_detail_view(
                             .bg(card_inner_bg())
                             .bevel_rounded(8.0, 1.3);
                         }
-                        if has_pano {
-                            if ui
+                        if has_pano
+                            && ui
                                 .btn_with("mm_det_pano_toggle_360", |ui| {
                                     let p360 = crate::i18n::t("cb.open_360_preview");
                                 ui.txt(p360.as_ref())
@@ -857,12 +856,11 @@ pub(super) fn render_detail_view(
                                 push_click(actions);
                                 state.main_menu.world_pano_enabled = true;
                             }
-                        }
                     }
 
                     // Creator card for World
-                    if !detail.author_name.is_empty() {
-                        if ui
+                    if !detail.author_name.is_empty()
+                        && ui
                             .btn_with("mm_det_world_author_card", |ui| {
                                 ui.row(|ui| {
                                     if let Some(tex) =
@@ -944,7 +942,6 @@ pub(super) fn render_detail_view(
                                 user_id: detail.author_id.clone(),
                             });
                         }
-                    }
 
                     // Metadata Badges Row for World (file size, upload/updated dates, visibility, platforms)
                     render_detail_metadata_badges(ui, detail, accent);
@@ -2377,8 +2374,8 @@ pub(crate) fn render_instance_detail_view(
                                 .bold()
                                 .fg(TEXT_PRIMARY)
                                 .ellipsis();
-                            if !inst.world_author_name.is_empty() {
-                                if ui
+                            if !inst.world_author_name.is_empty()
+                                && ui
                                     .btn_with("mm_id_world_author", |ui| {
                                         ui.txt(&format!("by {}", inst.world_author_name))
                                             .sz(crate::theme::fs(10.5))
@@ -2401,7 +2398,6 @@ pub(crate) fn render_instance_detail_view(
                                         user_id: inst.world_author_id.clone(),
                                     });
                                 }
-                            }
                         })
                         .gap(2.0)
                         .grow(1.0);
@@ -2492,8 +2488,8 @@ pub(crate) fn render_instance_detail_view(
                     }
 
                     // Instance Host / Owner card
-                    if !inst.owner_name.is_empty() {
-                        if ui
+                    if !inst.owner_name.is_empty()
+                        && ui
                             .btn_with("mm_id_owner_card", |ui| {
                                 ui.row(|ui| {
                                     if let Some(tex) = state.main_textures.get(&inst.owner_image_key) {
@@ -2574,11 +2570,10 @@ pub(crate) fn render_instance_detail_view(
                                 user_id: inst.owner_id.clone(),
                             });
                         }
-                    }
 
                     // Group card (if group instance)
-                    if !inst.group_id.is_empty() && !inst.group_name.is_empty() {
-                        if ui
+                    if !inst.group_id.is_empty() && !inst.group_name.is_empty()
+                        && ui
                             .btn_with("mm_id_group_card", |ui| {
                                 ui.row(|ui| {
                                     if let Some(tex) = state.main_textures.get(&inst.group_image_key) {
@@ -2629,7 +2624,6 @@ pub(crate) fn render_instance_detail_view(
                             });
                             state.main_menu.active_tab = String::from("friends");
                         }
-                    }
 
                     if !inst.can_join && !inst.cannot_join_reason.is_empty() {
                         ui.row(|ui| {

@@ -282,8 +282,8 @@ pub fn render_group_detail_view(
                 );
             }
 
-            if !gd.loading && !gd.id.is_empty() && !gd.is_member {
-                if gd.setting_privacy_join == 0 || gd.setting_privacy_join == 1 {
+            if !gd.loading && !gd.id.is_empty() && !gd.is_member
+                && (gd.setting_privacy_join == 0 || gd.setting_privacy_join == 1) {
                     let is_req = gd.setting_privacy_join == 1;
                     let fb = state
                         .main_gestures
@@ -340,10 +340,9 @@ pub fn render_group_detail_view(
                         });
                     }
                 }
-            }
 
-            if !gd.loading && !gd.id.is_empty() && gd.is_member && !gd.is_featured {
-                if ui
+            if !gd.loading && !gd.id.is_empty() && gd.is_member && !gd.is_featured
+                && ui
                     .btn_with("mm_gd_feature", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::STAR, 12.5).fg(accent);
@@ -368,7 +367,6 @@ pub fn render_group_detail_view(
                         group_id: gd.id.clone(),
                     });
                 }
-            }
         })
         .align_center()
         .px(12.0)
@@ -1185,8 +1183,8 @@ fn render_members_tab(
                 }
             }
 
-            if can_moderate {
-                if ui
+            if can_moderate
+                && ui
                     .btn_with("mm_gd_toggle_manage", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::SHIELD, 12.5)
@@ -1229,7 +1227,6 @@ fn render_members_tab(
                         state.main_menu.group_mass_confirm = false;
                     }
                 }
-            }
         })
         .align_center()
         .gap(6.0);
@@ -1560,8 +1557,8 @@ fn render_members_tab(
                         let role_col = group_role_color(role_lbl, accent);
 
                         ui.row(|ui| {
-                            if gd.can_manage_roles {
-                                if ui
+                            if gd.can_manage_roles
+                                && ui
                                     .btn_with(&format!("mm_gd_chk_{}", m.id), |ui| {
                                         if selected {
                                             icons::icon(ui, icons::CHECK, 13.0).fg(EMERALD);
@@ -1609,7 +1606,6 @@ fn render_members_tab(
                                             .insert(m.id.clone());
                                     }
                                 }
-                            }
 
                             if ui
                                 .btn_with(&format!("mm_gd_m_{}", m.id), |ui| {
@@ -1653,8 +1649,8 @@ fn render_members_tab(
                                 open_user_profile(state, &gd.id, &m.id, actions);
                             }
 
-                            if can_edit_member {
-                                if ui
+                            if can_edit_member
+                                && ui
                                     .btn_with(&format!("mm_gd_role_{}", m.id), |ui| {
                                         ui.row(|ui| {
                                             ui.txt(role_lbl)
@@ -1699,7 +1695,6 @@ fn render_members_tab(
                                             options,
                                         });
                                 }
-                            }
 
                             if gd.can_kick && !m.id.is_empty() && !is_owner_row && !is_self_row {
                                 let kick_key = format!("kick_grp_{}", m.id);

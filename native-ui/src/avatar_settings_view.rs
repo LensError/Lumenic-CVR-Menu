@@ -164,8 +164,8 @@ pub fn render_avatar_settings_page(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    let entries: Vec<AvatarSettingEntry> = state.host.avatar_settings.entries.clone();
-    let profiles: Vec<String> = state.host.avatar_settings.profiles.clone();
+    let entries = std::mem::take(&mut state.host.avatar_settings.entries);
+    let profiles = std::mem::take(&mut state.host.avatar_settings.profiles);
     let auto_apply = state.host.avatar_settings.auto_apply;
     let has_staged = state.host.avatar_settings.has_staged;
     let current_profile = state.host.avatar_settings.current_profile.clone();
@@ -1069,6 +1069,9 @@ pub fn render_avatar_settings_page(
     })
     .grow(1.0)
     .gap(9.0);
+
+    state.host.avatar_settings.entries = entries;
+    state.host.avatar_settings.profiles = profiles;
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1084,11 +1087,13 @@ fn render_slider_axis(
     actions: &mut Vec<UiAction>,
 ) {
     let safe_max = if max_v > min_v { max_v } else { min_v + 1.0 };
-    let (cur, last_host) = state
-        .main_menu
-        .avatar_sliders
-        .entry(key.to_owned())
-        .or_insert((host_val, host_val));
+    let sliders = &mut state.main_menu.avatar_sliders;
+    if !sliders.contains_key(key) {
+        sliders.insert(key.to_owned(), (host_val, host_val));
+    }
+    let (cur, last_host) = sliders
+        .get_mut(key)
+        .expect("slider entry inserted above");
     if (*last_host - host_val).abs() > 0.001 {
         *cur = host_val;
         *last_host = host_val;

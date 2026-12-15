@@ -651,8 +651,8 @@ pub fn render_user_detail_view(
                                             });
                                         }
 
-                                        if !g.id.is_empty() && detail.is_local && !g.is_featured {
-                                            if ui
+                                        if !g.id.is_empty() && detail.is_local && !g.is_featured
+                                            && ui
                                                 .btn_with(&format!("mm_ud_feat_g_{}", g.id), |ui| {
                                                     ui.txt("Feature")
                                                         .sz(crate::theme::fs(10.5))
@@ -672,7 +672,6 @@ pub fn render_user_detail_view(
                                                     group_id: g.id.clone(),
                                                 });
                                             }
-                                        }
                                     })
                                     .align_center()
                                     .grow(1.0)

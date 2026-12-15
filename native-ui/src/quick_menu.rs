@@ -1848,10 +1848,8 @@ fn render_home_center(
                     .gap(4.0);
 
                     let filter_idx = state.quick.qm_pinned_filter;
-                    let pinned: Vec<crate::state::PinnedContentItem> = state
-                        .host
-                        .content
-                        .pinned_items
+                    let all_pins = std::mem::take(&mut state.host.content.pinned_items);
+                    let pinned: Vec<&crate::state::PinnedContentItem> = all_pins
                         .iter()
                         .filter(|p| match filter_idx {
                             1 => p.kind == "avatar",
@@ -1859,13 +1857,12 @@ fn render_home_center(
                             3 => p.kind == "prop",
                             _ => true,
                         })
-                        .cloned()
                         .collect();
 
                     if pinned.is_empty() {
                         ui.col(|ui| {
                             icons::icon(ui, icons::PIN, 20.0).fg(TEXT_DIM);
-                            let empty_pin = if state.host.content.pinned_items.is_empty() {
+                            let empty_pin = if all_pins.is_empty() {
                                 crate::i18n::t("qm.pinned_empty")
                             } else {
                                 crate::i18n::t("qm.pinned_empty_filter")
@@ -1986,6 +1983,7 @@ fn render_home_center(
                         .gap(4.5)
                         .no_scrollbar();
                     }
+                    state.host.content.pinned_items = all_pins;
                 })
                 .grow(0.95)
                 .h_frac(1.0)
@@ -2235,9 +2233,7 @@ fn render_qm_world_instance_modal(
                         .gap(8.0);
 
                         ui.txt("Privacy").sz(crate::theme::fs(10.5)).semibold().fg(TEXT_MUTED);
-                        let my_groups = state.host.social.my_groups.clone();
                         let creating_inst = state.host.content.creating_instance;
-                        let create_err = state.host.content.create_instance_error.clone();
                         crate::widgets::render_create_instance_form(
                             ui,
                             "qm_wm",
@@ -2245,9 +2241,9 @@ fn render_qm_world_instance_modal(
                             &mut state.host.default_instance_privacy,
                             &mut state.host.default_instance_region,
                             &mut state.host.default_instance_group_id,
-                            &my_groups,
+                            &state.host.social.my_groups,
                             creating_inst,
-                            &create_err,
+                            &state.host.content.create_instance_error,
                             false,
                             accent,
                             actions,
@@ -2317,7 +2313,7 @@ pub fn render_qm_presets_drawer(
     let has_staged = state.host.avatar_settings.has_staged;
     let current_profile = state.host.avatar_settings.current_profile.clone();
     let staged_profile = state.host.avatar_settings.staged_profile.clone();
-    let profiles = state.host.avatar_settings.profiles.clone();
+    let profiles = std::mem::take(&mut state.host.avatar_settings.profiles);
     let load_mode = if confirm_mode { "preview" } else { "apply" };
 
     let close_discard = |state: &mut AppState, actions: &mut Vec<UiAction>| {
@@ -2616,6 +2612,8 @@ pub fn render_qm_presets_drawer(
     })
     .w_frac(1.0)
     .h_frac(1.0);
+
+    state.host.avatar_settings.profiles = profiles;
 }
 
 pub fn render_group_mod_prompt_modal(

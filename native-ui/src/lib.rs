@@ -406,6 +406,9 @@ pub extern "C" fn lumenic_cvr_abi_version() -> u32 {
     ABI_VERSION
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_last_error(dst_ptr: *mut u8, dst_cap: usize) -> usize {
     let result = catch_unwind(AssertUnwindSafe(|| {
@@ -508,6 +511,9 @@ pub extern "C" fn lumenic_cvr_create(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_destroy(handle: *mut HostHandle) {
     if handle.is_null() {
@@ -522,6 +528,9 @@ pub unsafe extern "C" fn lumenic_cvr_destroy(handle: *mut HostHandle) {
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_resize(
     handle: *mut HostHandle,
@@ -574,6 +583,9 @@ pub unsafe extern "C" fn lumenic_cvr_resize(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_pointer_move(
     handle: *mut HostHandle,
@@ -680,6 +692,9 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_move(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_pointer_down(
     handle: *mut HostHandle,
@@ -743,6 +758,9 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_down(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_pointer_up(
     handle: *mut HostHandle,
@@ -775,6 +793,9 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_up(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_pointer_scroll(
     handle: *mut HostHandle,
@@ -848,6 +869,9 @@ fn reset_pointer_drag_and_preview(hnd: &mut HostHandle, surface_id: u32) {
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_pointer_leave(handle: *mut HostHandle, surface_id: u32) {
     let Some(hnd) = (unsafe { handle.as_mut() }) else {
@@ -866,6 +890,9 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_leave(handle: *mut HostHandle, surf
     });
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_pointer_cancel(handle: *mut HostHandle, surface_id: u32) {
     let Some(hnd) = (unsafe { handle.as_mut() }) else {
@@ -881,6 +908,9 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_cancel(handle: *mut HostHandle, sur
     });
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_key_down(
     handle: *mut HostHandle,
@@ -923,6 +953,9 @@ pub unsafe extern "C" fn lumenic_cvr_key_down(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_text_input(
     handle: *mut HostHandle,
@@ -957,6 +990,9 @@ pub unsafe extern "C" fn lumenic_cvr_text_input(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_clear_focus(handle: *mut HostHandle, surface_id: u32) {
     let Some(hnd) = (unsafe { handle.as_mut() }) else {
@@ -1004,6 +1040,9 @@ pub unsafe extern "C" fn lumenic_cvr_clear_focus(handle: *mut HostHandle, surfac
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_commit_virtual_keyboard(
     handle: *mut HostHandle,
@@ -1050,6 +1089,9 @@ pub unsafe extern "C" fn lumenic_cvr_commit_virtual_keyboard(
     })
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_upload_image_bytes(
     handle: *mut HostHandle,
@@ -1116,6 +1158,9 @@ pub unsafe extern "C" fn lumenic_cvr_upload_image_bytes(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_register_font(
     name_ptr: *const u8,
@@ -1153,6 +1198,9 @@ pub unsafe extern "C" fn lumenic_cvr_register_font(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_set_default_font_family(
     name_ptr: *const u8,
@@ -1183,6 +1231,9 @@ pub unsafe extern "C" fn lumenic_cvr_set_default_font_family(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_push_domain_json(
     handle: *mut HostHandle,
@@ -1284,6 +1335,9 @@ pub unsafe extern "C" fn lumenic_cvr_push_domain_json(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_push_state_json(
     handle: *mut HostHandle,
@@ -1333,6 +1387,9 @@ pub unsafe extern "C" fn lumenic_cvr_push_state_json(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_push_extensions_json(
     handle: *mut HostHandle,
@@ -1371,6 +1428,9 @@ pub unsafe extern "C" fn lumenic_cvr_push_extensions_json(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_set_locale_override(
     handle: *mut HostHandle,
@@ -1419,6 +1479,10 @@ pub unsafe extern "C" fn lumenic_cvr_set_locale_override(
 
 /// Stateless, thread-safe image decoder callable from C# background worker threads
 /// without touching the WGL context or `HostHandle`.
+///
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_decode_image(
     bytes_ptr: *const u8,
@@ -1472,6 +1536,9 @@ pub unsafe extern "C" fn lumenic_cvr_decode_image(
     matches!(res, Ok(Ok(())))
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_free_decoded(ptr: *mut u8, len: usize) {
     if ptr.is_null() || len == 0 {
@@ -1496,6 +1563,10 @@ pub struct RgbaUploadItem {
 
 /// Uploads a batch of pre-decoded RGBA8 textures inside a single WGL context bind.
 /// Writes `1` (success) or `0` (failure) into `out_results[i]` when non-null.
+///
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_upload_rgba_batch(
     handle: *mut HostHandle,
@@ -1601,6 +1672,9 @@ pub unsafe extern "C" fn lumenic_cvr_upload_rgba_batch(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_upload_rgba_texture(
     handle: *mut HostHandle,
@@ -1680,6 +1754,9 @@ pub unsafe extern "C" fn lumenic_cvr_upload_rgba_texture(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_push_telemetry(
     handle: *mut HostHandle,
@@ -1897,6 +1974,9 @@ fn step_surface_inner(
     Ok(flags)
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_step(
     handle: *mut HostHandle,
@@ -1928,6 +2008,10 @@ pub unsafe extern "C" fn lumenic_cvr_step(
 
 /// Steps the UI surface and, if rendered (or forced), reads RGBA8 pixels into `dst_ptr`
 /// within the same WGL context bind to avoid redundant context switches.
+///
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_step_and_read(
     handle: *mut HostHandle,
@@ -1959,6 +2043,9 @@ pub unsafe extern "C" fn lumenic_cvr_step_and_read(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_read_pixels(
     handle: *mut HostHandle,
@@ -2010,6 +2097,9 @@ pub unsafe extern "C" fn lumenic_cvr_read_pixels(
     }
 }
 
+/// # Safety
+///
+/// Pointer arguments must be valid for the lengths passed with them, and `handle` must be a live pointer from `lumenic_cvr_create`.
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_poll_actions_json(
     handle: *mut HostHandle,
@@ -2120,7 +2210,7 @@ mod tests {
             );
 
             // Some interior pixels must be drawn (non-zero alpha).
-            let non_zero_alpha = pixels.chunks_exact(4).filter(|p| p[3] > 0).count();
+            let non_zero_alpha = pixels.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).count();
             assert!(
                 non_zero_alpha > 10_000,
                 "expected rendered UI pixels, only found {non_zero_alpha}"
@@ -2455,10 +2545,13 @@ mod tests {
                             let bb = btn.bounds;
                             let cx = b.x + b.w * 0.5;
                             let cy = b.y + b.h * 0.5;
-                            if cx >= bb.x - 4.0 && cx <= bb.x + bb.w + 4.0 && cy >= bb.y - 4.0 && cy <= bb.y + bb.h + 4.0 {
-                                if best_btn.is_none_or(|prev| bb.w * bb.h < prev.bounds.w * prev.bounds.h) {
-                                    best_btn = Some(btn);
-                                }
+                            if cx >= bb.x - 4.0
+                                && cx <= bb.x + bb.w + 4.0
+                                && cy >= bb.y - 4.0
+                                && cy <= bb.y + bb.h + 4.0
+                                && best_btn.is_none_or(|prev| bb.w * bb.h < prev.bounds.w * prev.bounds.h)
+                            {
+                                best_btn = Some(btn);
                             }
                         }
                         if let Some(btn) = best_btn {
@@ -2828,7 +2921,7 @@ mod tests {
 
         unsafe {
             let key = b"test_batch_tex";
-            let rgba = vec![255u8; 4 * 4 * 4];
+            let rgba = [255u8; 4 * 4 * 4];
             let item = RgbaUploadItem {
                 surface_id: SURFACE_MAIN,
                 width: 4,
@@ -2855,7 +2948,7 @@ mod tests {
             assert_eq!(flags & STEP_FLAG_ERROR_OR_PANIC, 0);
             assert_ne!(flags & STEP_FLAG_RENDERED, 0);
             assert_ne!(flags & STEP_FLAG_PIXELS_READ, 0);
-            let non_zero_alpha = pixels.chunks_exact(4).filter(|p| p[3] > 0).count();
+            let non_zero_alpha = pixels.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).count();
             assert!(non_zero_alpha > 1_000);
 
             lumenic_cvr_destroy(handle);
