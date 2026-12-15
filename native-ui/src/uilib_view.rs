@@ -51,8 +51,8 @@ pub fn render_uilib_page(
         // --- PAGE HEADER (Back button, Title/Subtitle, Breadcrumbs, Header Buttons, Status Badges) ---
         ui.col(|ui| {
             ui.row(|ui| {
-            if page.can_go_back {
-                if ui
+            if page.can_go_back
+                && ui
                     .btn_with("uilib_back_btn", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
@@ -72,7 +72,6 @@ pub fn render_uilib_page(
                     push_click(actions);
                     actions.push(UiAction::UiLibGoBack);
                 }
-            }
 
             ui.col(|ui| {
                 let title = if page.title.is_empty() {
@@ -104,8 +103,8 @@ pub fn render_uilib_page(
 
             if is_player_details || !visible_header_buttons.is_empty() {
                 ui.row(|ui| {
-                    if is_player_details {
-                        if ui
+                    if is_player_details
+                        && ui
                             .btn_with("uilib_player_open_mm", |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icons::HOME, 13.5).fg(accent);
@@ -126,7 +125,6 @@ pub fn render_uilib_page(
                             push_click(actions);
                             actions.push(UiAction::OpenPlayerInMainMenu);
                         }
-                    }
                     for hb in &visible_header_buttons {
                         render_compact_header_button(ui, state, hb, accent, actions);
                     }

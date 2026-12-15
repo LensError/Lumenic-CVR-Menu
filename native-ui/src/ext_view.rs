@@ -137,6 +137,7 @@ fn apply_style<'a>(
     sb
 }
 
+#[allow(clippy::too_many_arguments)]
 fn push_ext_event(
     actions: &mut Vec<UiAction>,
     ext_id: &str,
@@ -956,12 +957,10 @@ pub fn render_ext_node(
                 set_hovered_tooltip(state, surface_name, &node.tooltip);
             }
             let surface_id = if surface_name == "main" { 0 } else { 1 };
-            let long_press_secs = node.has_long_press.then(|| {
-                if node.long_press_secs > 0.0 {
-                    node.long_press_secs
-                } else {
-                    crate::widgets::DEFAULT_LONG_PRESS_SECS
-                }
+            let long_press_secs = node.has_long_press.then_some(if node.long_press_secs > 0.0 {
+                node.long_press_secs
+            } else {
+                crate::widgets::DEFAULT_LONG_PRESS_SECS
             });
             let g = crate::widgets::eval_button_gestures(
                 state.gesture_state_mut(surface_id),

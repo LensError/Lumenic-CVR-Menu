@@ -957,10 +957,8 @@ pub fn render_settings_page(
                             }
                         }
 
-                        let filtered: Vec<CvrSettingItem> = state
-                            .host
-                            .cvr_settings
-                            .items
+                        let all_items = std::mem::take(&mut state.host.cvr_settings.items);
+                        let filtered: Vec<&CvrSettingItem> = all_items
                             .iter()
                             .filter(|it| {
                                 if q.is_empty() {
@@ -974,12 +972,10 @@ pub fn render_settings_page(
                                         true
                                     }
                                 } else {
-                                    it.label.to_ascii_lowercase().contains(&q)
-                                        || it.key.to_ascii_lowercase().contains(&q)
-                                        || it.category.to_ascii_lowercase().contains(&q)
+                                    let ci = crate::widgets::contains_ascii_ci;
+                                    ci(&it.label, &q) || ci(&it.key, &q) || ci(&it.category, &q)
                                 }
                             })
-                            .cloned()
                             .collect();
 
                         total_hits += filtered.len();
@@ -1031,9 +1027,10 @@ pub fn render_settings_page(
                             bucket.push(item);
                         }
                         flush_bucket(ui, state, &cur_group, &mut bucket);
+                        state.host.cvr_settings.items = all_items;
 
-                        if total_hits == 0 {
-                            if crate::widgets::empty_state(
+                        if total_hits == 0
+                            && crate::widgets::empty_state(
                                 ui,
                                 icons::SEARCH,
                                 "No matching settings",
@@ -1052,7 +1049,6 @@ pub fn render_settings_page(
                             ) {
                                 state.main_menu.settings_search_input.set_text("");
                             }
-                        }
                     }
                 })
                 .grow(1.0)
@@ -1099,8 +1095,8 @@ fn render_lumenic_settings(
     let in_hud = sub_tab.is_none() || sub_tab == Some(1);
     let m = |lbl: &str, extra: &str| {
         q.is_empty()
-            || lbl.to_ascii_lowercase().contains(q)
-            || extra.to_ascii_lowercase().contains(q)
+            || crate::widgets::contains_ascii_ci(lbl, q)
+            || crate::widgets::contains_ascii_ci(extra, q)
             || "lumenicmenu".contains(q)
     };
 

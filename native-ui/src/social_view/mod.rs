@@ -186,28 +186,25 @@ pub fn render_friends_page(
                 .to_ascii_lowercase();
             let filter_mode = state.main_menu.friends_filter;
             if filter_mode == 3 {
-                let filtered_recent: Vec<RecentUserEntryItem> = state
-                    .host
-                    .social
-                    .recent_users
+                let all_recent = std::mem::take(&mut state.host.social.recent_users);
+                let filtered_recent: Vec<&RecentUserEntryItem> = all_recent
                     .iter()
                     .filter(|u| {
-                        q.is_empty()
-                            || u.name.to_ascii_lowercase().contains(&q)
-                            || u.world_name.to_ascii_lowercase().contains(&q)
-                            || u.instance_name.to_ascii_lowercase().contains(&q)
-                            || u.instance_privacy.to_ascii_lowercase().contains(&q)
-                            || u.rank.to_ascii_lowercase().contains(&q)
+                        let ci = crate::widgets::contains_ascii_ci;
+                        ci(&u.name, &q)
+                            || ci(&u.world_name, &q)
+                            || ci(&u.instance_name, &q)
+                            || ci(&u.instance_privacy, &q)
+                            || ci(&u.rank, &q)
                     })
-                    .cloned()
                     .collect();
 
-                if !q.is_empty() && !state.host.social.recent_users.is_empty() {
+                if !q.is_empty() && !all_recent.is_empty() {
                     ui.row(|ui| {
                         ui.txt(&format!(
                             "Showing {} of {} recently seen",
                             filtered_recent.len(),
-                            state.host.social.recent_users.len()
+                            all_recent.len()
                         ))
                         .sz(crate::theme::fs(10.5))
                         .fg(TEXT_MUTED)
@@ -237,7 +234,7 @@ pub fn render_friends_page(
                     if crate::widgets::empty_state(
                         ui,
                         icons::PLAYERS,
-                        if state.host.social.recent_users.is_empty() {
+                        if all_recent.is_empty() {
                             "No recently seen users yet"
                         } else {
                             "No recently seen users match your search"
@@ -285,11 +282,11 @@ pub fn render_friends_page(
                         actions,
                     );
                 }
+                drop(filtered_recent);
+                state.host.social.recent_users = all_recent;
             } else {
-                let filtered: Vec<FriendEntryItem> = state
-                    .host
-                    .social
-                    .friends
+                let all_friends = std::mem::take(&mut state.host.social.friends);
+                let filtered: Vec<&FriendEntryItem> = all_friends
                     .iter()
                     .filter(|f| {
                         let match_status = match filter_mode {
@@ -297,21 +294,20 @@ pub fn render_friends_page(
                             2 => !f.is_online,
                             _ => true,
                         };
-                        let match_q = q.is_empty()
-                            || f.name.to_ascii_lowercase().contains(&q)
-                            || f.instance_name.to_ascii_lowercase().contains(&q)
-                            || f.instance_privacy.to_ascii_lowercase().contains(&q);
+                        let ci = crate::widgets::contains_ascii_ci;
+                        let match_q = ci(&f.name, &q)
+                            || ci(&f.instance_name, &q)
+                            || ci(&f.instance_privacy, &q);
                         match_status && match_q
                     })
-                    .cloned()
                     .collect();
 
-                if !q.is_empty() && !state.host.social.friends.is_empty() {
+                if !q.is_empty() && !all_friends.is_empty() {
                     ui.row(|ui| {
                         ui.txt(&format!(
                             "Showing {} of {} friends",
                             filtered.len(),
-                            state.host.social.friends.len()
+                            all_friends.len()
                         ))
                         .sz(crate::theme::fs(10.5))
                         .fg(TEXT_MUTED)
@@ -398,6 +394,8 @@ pub fn render_friends_page(
                         actions,
                     );
                 }
+                drop(filtered);
+                state.host.social.friends = all_friends;
             }
         })
         .grow(1.0)
