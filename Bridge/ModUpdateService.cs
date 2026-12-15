@@ -30,8 +30,9 @@ internal sealed class ModUpdateService
         "- Settings Sliders & Categories: Decimal settings now use proper sliders, and settings categories can be managed natively with a compact category picker.\n" +
         "- Panel Opacity Matches the Game: LumenicMenu now follows ChilloutVR's UI opacity setting, and 100% is fully solid. Long-press timing was tuned.\n" +
         "- Content Warnings: Warning tags now show on world, avatar, and prop detail pages.\n" +
-        "- ChilloutVR Stable & Nightly: One build now works on both.\n" +
-        "- Stability & Performance: A single broken mod or menu element can no longer freeze the menu, a failed game patch falls back to the vanilla menu, and settings save even when the menus are off. The menu opens faster, and avatar parameters, friends, and search pages are smoother.";
+        "- Updated for the Latest ChilloutVR Update: Fixes Advanced Avatar Settings not showing up for avatars with toggles after the recent game update. This version needs the current ChilloutVR update.\n" +
+        "- Stability & Performance: A single broken mod or menu element can no longer freeze the menu, a failed game patch falls back to the vanilla menu, and settings save even when the menus are off. The menu opens faster, and avatar parameters, friends, and search pages are smoother.\n" +
+        "- Mod Settings Fix: Mod settings with unlimited ranges no longer break the Mod Settings page.";
 
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/LensError/Lumenic-CVR-Menu/releases/latest";
     private const string DefaultReleasePageUrl = "https://github.com/LensError/Lumenic-CVR-Menu/releases/latest";
