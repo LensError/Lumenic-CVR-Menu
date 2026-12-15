@@ -38,7 +38,8 @@ internal enum StateDomain
     Settings = 1 << 5,
     AvatarSettings = 1 << 6,
     Uix = 1 << 7,
-    All = Core | StaticCatalog | UiLib | Content | Social | Settings | AvatarSettings | Uix
+    Media = 1 << 8,
+    All = Core | StaticCatalog | UiLib | Content | Social | Settings | AvatarSettings | Uix | Media
 }
 
 /// <summary>
@@ -175,6 +176,7 @@ internal sealed class HostStateBuilder
         public float ui_click_volume;
         public string ui_sound_pack;
         public bool enable_recent_history;
+        public bool enable_media_metadata;
         public bool qm_mod_tabs_icon_only;
         public string qm_preset_confirm_mode;
         public float panel_opacity;
@@ -218,6 +220,7 @@ internal sealed class HostStateBuilder
 
     private string _lastCoreJson = string.Empty;
     private string _lastUiLibJson = string.Empty;
+    private string _lastMediaJson = string.Empty;
     private string _lastContentJson = string.Empty;
     private string _lastSocialJson = string.Empty;
     private string _lastSettingsJson = string.Empty;
@@ -229,6 +232,7 @@ internal sealed class HostStateBuilder
     {
         _lastCoreJson = string.Empty;
         _lastUiLibJson = string.Empty;
+        _lastMediaJson = string.Empty;
         _lastContentJson = string.Empty;
         _lastSocialJson = string.Empty;
         _lastSettingsJson = string.Empty;
@@ -307,6 +311,15 @@ internal sealed class HostStateBuilder
                 string uiLibJson = JsonConvert.SerializeObject(uiLibSnap);
                 PushIfChanged(bridge, NativeBridge.DomainUiLib, "UiLib", uiLibJson, ref _lastUiLibJson);
             }
+        }
+
+        if (mainVisible && ((dirty & StateDomain.Media) != 0 || string.IsNullOrEmpty(_lastMediaJson)))
+        {
+            object mediaSnap = Settings.EnableMediaMetadata
+                ? mod.MediaMetadata?.Snapshot ?? new MediaBridgeSnapshot()
+                : new MediaBridgeSnapshot();
+            string mediaJson = JsonConvert.SerializeObject(mediaSnap);
+            PushIfChanged(bridge, NativeBridge.DomainMedia, "Media", mediaJson, ref _lastMediaJson);
         }
 
         if (quickVisible && !mainVisible)
@@ -618,6 +631,7 @@ internal sealed class HostStateBuilder
             ui_click_volume = Settings.UiClickVolume,
             ui_sound_pack = Settings.UiSoundPack,
             enable_recent_history = Settings.EnableRecentHistory,
+            enable_media_metadata = Settings.EnableMediaMetadata,
             qm_mod_tabs_icon_only = Settings.QmModTabsIconOnly,
             qm_preset_confirm_mode = Settings.QmPresetConfirmMode,
             panel_opacity = Settings.PanelOpacity,

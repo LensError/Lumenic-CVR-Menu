@@ -44,6 +44,7 @@ public sealed class LumenicMenuMod : MelonMod
     internal ModUpdateService Updates { get; private set; }
     internal SystemAlertService SystemAlerts { get; private set; }
     internal LegalDocsService LegalDocs { get; private set; }
+    internal MediaBridgeService MediaMetadata { get; private set; }
     internal LumenicHudManager Hud { get; private set; }
 
     private bool _keyboardLocked;
@@ -58,6 +59,7 @@ public sealed class LumenicMenuMod : MelonMod
     private float _lastTelemetryPollTime = -10f;
     private float _lastDynamicUiPollTime = -10f;
     private float _lastSocialLivePollTime = -10f;
+    private bool _mediaWanted;
     private int _lastTelFps = int.MinValue;
     private int _lastTelGamePing = int.MinValue;
     private int _lastTelVoicePing = int.MinValue;
@@ -87,6 +89,7 @@ public sealed class LumenicMenuMod : MelonMod
         _bridge = new NativeBridge();
         _images = new ImageLoaderService(_bridge);
         _stateBuilder = new HostStateBuilder();
+        MediaMetadata = new MediaBridgeService(() => MarkStateDirty(StateDomain.Media));
         _previewRig = new PreviewRigCoordinator();
         _liveEvents = new LiveEventWiring(this);
         UiLib = new UiLibBridge();
@@ -248,6 +251,14 @@ public sealed class LumenicMenuMod : MelonMod
             {
                 MarkStateDirty(StateDomain.Social);
             }
+        }
+
+        bool mediaWanted = mainShownNow && Settings.EnableMediaMetadata;
+        if (mediaWanted != _mediaWanted)
+        {
+            _mediaWanted = mediaWanted;
+            MediaMetadata?.SetVisible(mediaWanted);
+            MarkStateDirty(StateDomain.Media);
         }
 
         bool anyActions = false;
@@ -718,6 +729,7 @@ public sealed class LumenicMenuMod : MelonMod
     private void OnSettingsChanged()
     {
         QuickMenuUI.SyncToggles();
+        MarkStateDirty(StateDomain.Media);
 
         bool mainNow = Settings.EnableMainMenu;
         bool quickNow = Settings.EnableQuickMenu;
@@ -855,6 +867,8 @@ public sealed class LumenicMenuMod : MelonMod
     {
         MelonLogger.Error($"[LumenicMenu] Reverting to Vanilla UI: {reason}");
         SetKeyboardInputLock(false);
+        _mediaWanted = false;
+        MediaMetadata?.SetVisible(false);
         _mainSurface?.ClearLiveOverlay();
         _quickSurface?.ClearLiveOverlay();
         Settings.SetEnableMainMenu(false);
@@ -913,6 +927,9 @@ public sealed class LumenicMenuMod : MelonMod
 
         _images?.Dispose();
         _images = null;
+
+        MediaMetadata?.Dispose();
+        MediaMetadata = null;
 
         _bridge?.Dispose();
         _bridge = null;

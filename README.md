@@ -44,6 +44,7 @@ All LumenicMenu options are available inside **Settings -> LumenicMenu** (and in
 - **Appearance & Comfort:** Text Size presets (`75%` / `100%` / `125%` / `150%`), player accent colorizing, click sound pack (`SoftSub`, `Glass`, `Vanilla`), compact icon-only Quick Menu mod tabs, and separate Desktop/VR scroll speeds.
 - **HUD Layout:** Separate Desktop and VR horizontal/vertical spread plus individual sizes for Alerts & Icons, Mic Icon, Notifications, and ChatBox, each with individual Reset and Reset All buttons.
 - **Performance & Privacy:** Configurable UI refresh cap (`15 - 144 Hz`), optional local Recent History toggle, and one-click clear for local history data.
+- **Now Playing (Windows):** The Main Menu Home media card reads the current Windows media session (title, artist, app) through a small helper exe that LumenicMenu extracts to `UserData/LumenicMenu/` and runs only while the Main Menu is open. It exits when the game closes, is skipped under Wine/Proton, and can be turned off with **Show Now Playing** in the settings (`EnableMediaMetadata` preference). Prev/Play/Next buttons use normal media keys either way.
 
 > [!NOTE]
 > If you run into a base-game issue and want to verify whether it is caused by a mod, toggle LumenicMenu off or remove `LumenicMenu.dll` from `ChilloutVR/Mods/` and restart the game.

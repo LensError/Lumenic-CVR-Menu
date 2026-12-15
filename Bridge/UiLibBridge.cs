@@ -845,6 +845,7 @@ internal sealed class UiLibBridge
 
             bool isToolbox = string.Equals(label, "Toolbox", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(modName, "Toolbox", StringComparison.OrdinalIgnoreCase)
+                || tabIcon.IndexOf("Toolbox", StringComparison.OrdinalIgnoreCase) >= 0
                 || id.IndexOf("Toolbox", StringComparison.OrdinalIgnoreCase) >= 0;
 
             if (isToolbox)
@@ -853,7 +854,7 @@ internal sealed class UiLibBridge
                 tabs.Insert(3, new
                 {
                     id,
-                    label = "Toolbox",
+                    label = "ToolBox",
                     mod_name = "CVR",
                     icon_key = string.Empty,
                     active = _activeTabId == id,

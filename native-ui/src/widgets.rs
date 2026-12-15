@@ -417,7 +417,7 @@ pub fn hex_avatar(
             .fit(ImageFit::Cover)
             .hexagon_pointy()
             .r(3.0)
-            .bd(border_w, tint_alpha(border_col, 175));
+            .bd(border_w, border_subtle());
         return;
     }
     let init = name
@@ -437,7 +437,7 @@ pub fn hex_avatar(
     .w(size)
     .h(size)
     .bg(tint_alpha(border_col, 28))
-    .bd(border_w, tint_alpha(border_col, 155))
+    .bd(border_w, border_subtle())
     .hexagon_pointy()
     .r(3.0);
 }
@@ -457,6 +457,25 @@ pub fn privacy_badge_color(privacy: &str, accent: Color) -> Color {
 }
 
 /// Renders a single key-value stat row inside info modals.
+/// Standard accent "Retry" button for failed detail loads.
+pub fn retry_btn(ui: &mut UiContext, id: &str, accent: Color) -> bool {
+    let label = crate::i18n::t("common.retry");
+    ui.btn_with(id, |ui| {
+        ui.txt(label.as_ref())
+            .sz(crate::theme::fs(11.0))
+            .bold()
+            .fg(TEXT_PRIMARY);
+    })
+    .min_h(36.0)
+    .px(14.0)
+    .py(6.0)
+    .bg(tint_alpha(accent, 48))
+    .hover_bg(tint_alpha(accent, 78))
+    .bd(1.0, tint_alpha(accent, 175))
+    .bevel_rounded(6.0, 1.3)
+    .clicked()
+}
+
 pub fn info_stat_row(ui: &mut UiContext, label: &str, value: &str, value_col: Color, px_pad: f32) {
     ui.row(|ui| {
         ui.txt(label)
@@ -530,14 +549,7 @@ pub fn render_create_instance_form(
                         tile_idle_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if active {
-                            tint_alpha(accent, 190)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(5.5, 1.3)
                     .clicked()
                 {
@@ -633,14 +645,7 @@ pub fn render_create_instance_form(
                     tile_idle_bg()
                 })
                 .hover_bg(tile_idle_hover())
-                .bd(
-                    1.0,
-                    if active {
-                        tint_alpha(accent, 190)
-                    } else {
-                        border_subtle()
-                    },
-                )
+                .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                 .bevel_rounded(5.5, 1.3)
                 .clicked()
             {
@@ -979,7 +984,7 @@ pub fn scroll_to_top_overlay(
             .center()
             .bg(tint_alpha(accent, 64))
             .hover_bg(tint_alpha(accent, 100))
-            .bd(1.0, tint_alpha(accent, 195))
+            .bd(1.0, border_subtle())
             .bevel_rounded(7.5, 1.3)
             .shadow(10.0, Color::rgba(0, 0, 0, 150))
             .clicked()
@@ -1026,7 +1031,7 @@ pub fn empty_state(
                 .py(6.0)
                 .bg(tint_alpha(accent, 45))
                 .hover_bg(tint_alpha(accent, 78))
-                .bd(1.0, tint_alpha(accent, 175))
+                .bd(1.0, border_subtle())
                 .bevel_rounded(6.0, 1.3)
                 .clicked()
             {

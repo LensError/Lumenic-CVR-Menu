@@ -225,7 +225,7 @@ fn centered_modal_shell(
     id_prefix: &str,
     width: f32,
     scrim_alpha: u8,
-    accent: Color,
+    _accent: Color,
     body: impl FnOnce(&mut UiContext),
 ) {
     ui.zstack(|ui| {
@@ -255,7 +255,7 @@ fn centered_modal_shell(
                     .p(20.0)
                     .gap(12.0)
                     .bg(card_bg())
-                    .bd(1.5, tint_alpha(accent, 185))
+                    .bd(1.5, border_subtle())
                     .bevel_rounded(12.0, 2.2)
                     .shadow(24.0, SHADOW_CARD);
                 ui.col(|_| {}).grow(1.0);
@@ -348,7 +348,7 @@ fn render_language_stage(
                                         .px(6.0)
                                         .py(2.0)
                                         .bg(tint_alpha(accent, 34))
-                                        .bd(1.0, tint_alpha(accent, 110))
+                                        .bd(1.0, border_subtle())
                                         .r(4.0);
                                 } else if !loc.native_validated {
                                     let b = crate::i18n::t("lang.draft_short");
@@ -376,14 +376,7 @@ fn render_language_stage(
                             tile_idle_bg()
                         })
                         .hover_bg(tile_idle_hover())
-                        .bd(
-                            if is_active { 1.5 } else { 1.0 },
-                            if is_active {
-                                tint_alpha(accent, 210)
-                            } else {
-                                border_subtle()
-                            },
-                        )
+                        .bd(if is_active { 1.5 } else { 1.0 }, border_subtle())
                         .bevel_rounded(7.5, 1.3)
                         .clicked()
                         && !is_active
@@ -456,7 +449,7 @@ fn render_language_stage(
                 .py(9.0)
                 .bg(tint_alpha(accent, 65))
                 .hover_bg(tint_alpha(accent, 98))
-                .bd(1.5, accent)
+                .bd(1.5, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
             {
@@ -614,7 +607,7 @@ fn render_disclaimer_stage(
                 .py(9.0)
                 .bg(tint_alpha(accent, 65))
                 .hover_bg(tint_alpha(accent, 98))
-                .bd(1.5, accent)
+                .bd(1.5, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
             {
@@ -643,7 +636,7 @@ fn quick_toggle_row(
     label: &str,
     desc: &str,
     active: bool,
-    accent: Color,
+    _accent: Color,
 ) -> bool {
     let on_off = if active {
         crate::i18n::t("common.on")
@@ -697,7 +690,7 @@ fn quick_toggle_row(
     .py(7.0)
     .bg(card_inner_bg())
     .hover_bg(tile_idle_hover())
-    .bd(1.0, if active { tint_alpha(accent, 95) } else { border_subtle() })
+    .bd(1.0, border_subtle())
     .bevel_rounded(6.5, 1.3)
     .clicked()
 }
@@ -745,7 +738,7 @@ fn render_quick_settings_stage(
                 .px(8.0)
                 .py(3.5)
                 .bg(tint_alpha(accent, 34))
-                .bd(1.0, tint_alpha(accent, 115))
+                .bd(1.0, border_subtle())
                 .bevel_rounded(5.0, 1.2);
         })
         .align_center()
@@ -781,14 +774,7 @@ fn render_quick_settings_stage(
                                 tile_idle_bg()
                             })
                             .hover_bg(tile_idle_hover())
-                            .bd(
-                                1.0,
-                                if active {
-                                    tint_alpha(accent, 195)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
+                            .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                             .bevel_rounded(5.5, 1.3)
                             .clicked()
                         {
@@ -944,14 +930,7 @@ fn render_quick_settings_stage(
                                 tile_idle_bg()
                             })
                             .hover_bg(tile_idle_hover())
-                            .bd(
-                                1.0,
-                                if active {
-                                    tint_alpha(accent, 195)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
+                            .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                             .bevel_rounded(5.5, 1.3)
                             .clicked()
                         {
@@ -1143,7 +1122,7 @@ fn render_quick_settings_stage(
                 .py(8.5)
                 .bg(tint_alpha(accent, 65))
                 .hover_bg(tint_alpha(accent, 98))
-                .bd(1.5, accent)
+                .bd(1.5, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
             {
@@ -1260,7 +1239,7 @@ fn render_tour_offer_stage(
                 .py(9.0)
                 .bg(tint_alpha(accent, 65))
                 .hover_bg(tint_alpha(accent, 98))
-                .bd(1.5, accent)
+                .bd(1.5, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
             {
@@ -1429,7 +1408,7 @@ fn render_spotlight_tour(
                 .w(tr.w + 4.0)
                 .h(tr.h + 4.0)
                 .bg(Color::TRANSPARENT)
-                .bd(3.0, tint_alpha(accent, 95))
+                .bd(3.0, border_subtle())
                 .r(10.0)
                 .passthrough();
             ui.col(|_| {})
@@ -1437,7 +1416,7 @@ fn render_spotlight_tour(
                 .w(tr.w)
                 .h(tr.h)
                 .bg(Color::TRANSPARENT)
-                .bd(2.0, accent)
+                .bd(2.0, border_subtle())
                 .r(8.5)
                 .passthrough();
 
@@ -1462,7 +1441,7 @@ fn render_spotlight_tour(
             .p(16.0)
             .gap(10.0)
             .bg(card_bg())
-            .bd(1.5, tint_alpha(accent, 210))
+            .bd(1.5, border_subtle())
             .bevel_rounded(11.0, 2.0)
             .shadow(22.0, SHADOW_CARD);
         });
@@ -1548,7 +1527,7 @@ fn render_tour_callout_contents(
             .px(7.0)
             .py(2.5)
             .bg(tint_alpha(accent, 34))
-            .bd(1.0, tint_alpha(accent, 115))
+            .bd(1.0, border_subtle())
             .bevel_rounded(4.5, 1.1);
 
         if let Some(g) = gesture {
@@ -1643,7 +1622,7 @@ fn render_tour_callout_contents(
             .py(7.0)
             .bg(tint_alpha(accent, 65))
             .hover_bg(tint_alpha(accent, 98))
-            .bd(1.5, accent)
+            .bd(1.5, border_subtle())
             .bevel_rounded(6.0, 1.3)
             .clicked()
         {

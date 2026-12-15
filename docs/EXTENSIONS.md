@@ -300,7 +300,7 @@ LumenicMenu ships built-in **Text Size** presets in Settings (`75%`, `100%`, `12
 var handle = LumenicApi.Theme.SetOverride("com.example.bigtext", new ExtThemePatch
 {
     FontScaleOverride = 1.65f,   // Override beyond the built-in 150% slider (0.5 - 2.5)
-    TileMinHeight = 68f,         // Give Quick Actions tiles extra height so large text fits cleanly
+    TileMinHeight = 68f,         // Minimum height of Quick Menu action tiles and Main Menu Quick Tools tiles (default 50)
     SpacingScale = 1.15f,        // Adjust gaps proportionally
     PaddingScale = 1.1f,
     QmActionColumns = 2,         // Switch Quick Actions grid from 3x3 to 2 columns
@@ -333,7 +333,7 @@ Built-in regions have stable IDs defined in `LumenicSections`:
 | `qm.home.actions` | Quick Menu Home Quick Actions grid | `OverrideStyle` (incl. `Columns`, `MinHeight`, `FontScale`), `Inject`, `Replace`, `Hidden` |
 | `qm.player_details.actions` | Quick Menu Player Details page | `Inject` custom player action buttons/cards |
 | `mm.home.banner` | Top of Main Menu Home | `Inject` custom status/media strip |
-| `mm.home.quick_tools` | Main Menu Home Quick Tools card (right column) | `Inject` (`InsideStart`/`InsideEnd` render inside the Quick Tools card; `Before`/`After` above/below), `OverrideStyle`, `Replace`, `Hidden` |
+| `mm.home.quick_tools` | Main Menu Home Quick Tools card (center column, below Friends/Worlds) | `Inject` (`Before`/`InsideStart` render above the Quick Tools card, `InsideEnd`/`After` below it), `OverrideStyle`, `Replace`, `Hidden` |
 | `mm.settings.lumenic` | Inside Main Menu -> Settings -> LumenicMenu | `Inject` custom mod settings cards |
 
 Examples:

@@ -30,6 +30,7 @@ internal sealed class NativeBridge : IDisposable
     public const uint DomainSettings = 5;
     public const uint DomainAvatarSettings = 6;
     public const uint DomainUix = 7;
+    public const uint DomainMedia = 8;
 
     public const uint StepFlagRendered = 1u << 0;
     public const uint StepFlagTextFocused = 1u << 1;
@@ -393,7 +394,7 @@ internal sealed class NativeBridge : IDisposable
         }
     }
 
-    private static bool VerifyFileHash(string path, byte[] expectedHash)
+    internal static bool VerifyFileHash(string path, byte[] expectedHash)
     {
         if (!File.Exists(path))
             return false;

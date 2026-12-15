@@ -96,7 +96,7 @@ fn render_detail_metadata_badges(
             .px(8.0)
             .py(3.5)
             .bg(tint_alpha(accent, 24))
-            .bd(1.0, tint_alpha(accent, 110))
+            .bd(1.0, border_subtle())
             .bevel_rounded(5.0, 1.2);
         }
     })
@@ -207,9 +207,19 @@ pub(super) fn render_detail_view(
         } else if !detail.error.is_empty() {
             ui.col(|ui| {
                 ui.txt(&detail.error).sz(crate::theme::fs(12.5)).fg(AMBER).wrap();
+                if !detail.id.is_empty()
+                    && crate::widgets::retry_btn(ui, "mm_det_retry", accent)
+                {
+                    push_click(actions);
+                    actions.push(UiAction::ContentLoadDetail {
+                        kind: detail.kind.clone(),
+                        id: detail.id.clone(),
+                    });
+                }
             })
             .center()
             .grow(1.0)
+            .gap(10.0)
             .p(16.0)
             .bg(card_bg())
             .bd(1.0, border_subtle())
@@ -382,7 +392,7 @@ pub(super) fn render_detail_view(
                             .py(10.0)
                             .bg(tint_alpha(accent, 52))
                             .hover_bg(tint_alpha(accent, 85))
-                            .bd(1.5, tint_alpha(accent, 195))
+                            .bd(1.5, border_subtle())
                             .bevel_rounded(7.5, 1.4)
                             .clicked()
                         {
@@ -449,14 +459,7 @@ pub(super) fn render_detail_view(
                                             tile_idle_bg()
                                         })
                                         .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
-                                            if is_pinned {
-                                                tint_alpha(accent, 185)
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
+                                        .bd(1.0, if is_pinned { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(6.5, 1.3)
                                         .clicked()
                                 {
@@ -486,7 +489,7 @@ pub(super) fn render_detail_view(
                                         .py(7.5)
                                         .bg(tint_alpha(accent, 34))
                                         .hover_bg(tint_alpha(accent, 64))
-                                        .bd(1.0, tint_alpha(accent, 165))
+                                        .bd(1.0, border_subtle())
                                         .bevel_rounded(6.5, 1.3)
                                         .clicked()
                                 {
@@ -597,7 +600,7 @@ pub(super) fn render_detail_view(
                                             .fit(ImageFit::Cover)
                                             .hexagon_pointy()
                                             .r(3.5)
-                                            .bd(1.5, tint_alpha(accent, 185));
+                                            .bd(1.5, border_subtle());
                                     } else {
                                         let init = detail
                                             .author_name
@@ -617,7 +620,7 @@ pub(super) fn render_detail_view(
                                         .w(42.0)
                                         .h(42.0)
                                         .bg(tint_alpha(accent, 28))
-                                        .bd(1.5, tint_alpha(accent, 160))
+                                        .bd(1.5, border_subtle())
                                         .hexagon_pointy()
                                         .r(3.5);
                                     }
@@ -756,7 +759,7 @@ pub(super) fn render_detail_view(
                             .h(220.0)
                             .p(7.0)
                             .bg_radial(Color::rgb(26, 36, 54), Color::rgb(10, 14, 22))
-                            .bd(1.0, tint_alpha(accent, 110))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(8.0, 1.3);
 
                         state.main_menu.aas_preview_rendered = true;
@@ -850,7 +853,7 @@ pub(super) fn render_detail_view(
                                 .py(5.0)
                                 .bg(tint_alpha(accent, 38))
                                 .hover_bg(tint_alpha(accent, 68))
-                                .bd(1.0, tint_alpha(accent, 150))
+                                .bd(1.0, border_subtle())
                                 .bevel_rounded(5.5, 1.2)
                                 .clicked()
                             {
@@ -874,7 +877,7 @@ pub(super) fn render_detail_view(
                                             .fit(ImageFit::Cover)
                                             .hexagon_pointy()
                                             .r(3.0)
-                                            .bd(1.5, tint_alpha(accent, 175));
+                                            .bd(1.5, border_subtle());
                                     } else {
                                         let init = detail
                                             .author_name
@@ -894,7 +897,7 @@ pub(super) fn render_detail_view(
                                         .w(36.0)
                                         .h(36.0)
                                         .bg(tint_alpha(accent, 28))
-                                        .bd(1.5, tint_alpha(accent, 155))
+                                        .bd(1.5, border_subtle())
                                         .hexagon_pointy()
                                         .r(3.0);
                                     }
@@ -1042,14 +1045,7 @@ pub(super) fn render_detail_view(
                                             tile_idle_bg()
                                         })
                                         .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
-                                            if is_pinned {
-                                                tint_alpha(accent, 185)
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
+                                        .bd(1.0, if is_pinned { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(7.0, 1.3)
                                         .clicked()
                                     {
@@ -1527,14 +1523,7 @@ pub(crate) fn render_content_share_modal(
                                             tile_idle_bg()
                                         })
                                         .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
-                                            if active {
-                                                tint_alpha(accent, 195)
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
+                                        .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(6.0, 1.2)
                                         .clicked()
                                     {
@@ -1678,7 +1667,7 @@ pub(crate) fn render_content_share_modal(
                                                     .py(4.0)
                                                     .bg(tint_alpha(accent, 45))
                                                     .hover_bg(tint_alpha(accent, 80))
-                                                    .bd(1.0, tint_alpha(accent, 180))
+                                                    .bd(1.0, border_subtle())
                                                     .bevel_rounded(5.0, 1.1)
                                                     .opacity(if detail.share_busy {
                                                         0.5
@@ -1728,7 +1717,7 @@ pub(crate) fn render_content_share_modal(
                 .p(16.0)
                 .gap(10.0)
                 .bg(Color::rgba(24, 24, 24, 250))
-                .bd(1.5, accent)
+                .bd(1.5, border_subtle())
                 .bevel_rounded(12.0, 2.0)
                 .shadow(22.0, Color::rgba(0, 0, 0, 200));
                 let _ = card.hovered();
@@ -1937,7 +1926,7 @@ pub(crate) fn render_content_category_picker_modal(
                                 .py(4.5)
                                 .bg(tint_alpha(accent, 34))
                                 .hover_bg(tint_alpha(accent, 68))
-                                .bd(1.0, tint_alpha(accent, 155))
+                                .bd(1.0, border_subtle())
                                 .bevel_rounded(6.0, 1.2)
                                 .clicked()
                             {
@@ -2119,7 +2108,7 @@ pub(crate) fn render_content_category_picker_modal(
                     .p(16.0)
                     .gap(10.0)
                     .bg(Color::rgba(24, 24, 24, 250))
-                    .bd(1.5, accent)
+                    .bd(1.5, border_subtle())
                     .bevel_rounded(12.0, 2.0)
                     .shadow(22.0, Color::rgba(0, 0, 0, 200));
                 let _ = card.hovered();
@@ -2218,7 +2207,7 @@ pub(crate) fn render_instance_member_strip(
                 .px(6.0)
                 .py(2.0)
                 .bg(tint_alpha(accent, 24))
-                .bd(1.0, tint_alpha(accent, 95))
+                .bd(1.0, border_subtle())
                 .bevel_rounded(4.5, 1.0);
         }
     })
@@ -2328,9 +2317,18 @@ pub(crate) fn render_instance_detail_view(
         if !inst.error.is_empty() {
             ui.col(|ui| {
                 ui.txt(&inst.error).sz(crate::theme::fs(12.5)).fg(AMBER).wrap();
+                if !inst.id.is_empty()
+                    && crate::widgets::retry_btn(ui, "mm_id_retry", accent)
+                {
+                    push_click(actions);
+                    actions.push(UiAction::ContentLoadInstanceDetail {
+                        instance_id: inst.id.clone(),
+                    });
+                }
             })
             .center()
             .grow(1.0)
+            .gap(10.0)
             .p(16.0)
             .bg(card_bg())
             .bd(1.0, border_subtle())
@@ -2503,7 +2501,7 @@ pub(crate) fn render_instance_detail_view(
                                             .fit(ImageFit::Cover)
                                             .hexagon_pointy()
                                             .r(3.0)
-                                            .bd(1.5, tint_alpha(accent, 175));
+                                            .bd(1.5, border_subtle());
                                     } else {
                                         let init = inst
                                             .owner_name
@@ -2523,7 +2521,7 @@ pub(crate) fn render_instance_detail_view(
                                         .w(38.0)
                                         .h(38.0)
                                         .bg(tint_alpha(accent, 28))
-                                        .bd(1.5, tint_alpha(accent, 155))
+                                        .bd(1.5, border_subtle())
                                         .hexagon_pointy()
                                         .r(3.0);
                                     }
@@ -2771,7 +2769,7 @@ pub(crate) fn render_instance_detail_view(
                                                         .fit(ImageFit::Cover)
                                                         .hexagon_pointy()
                                                         .r(3.5)
-                                                        .bd(1.5, tint_alpha(accent, 160));
+                                                        .bd(1.5, border_subtle());
                                                 } else {
                                                     let init = m
                                                         .name
@@ -2791,7 +2789,7 @@ pub(crate) fn render_instance_detail_view(
                                                     .w(40.0)
                                                     .h(40.0)
                                                     .bg(tint_alpha(accent, 30))
-                                                    .bd(1.5, tint_alpha(accent, 160))
+                                                    .bd(1.5, border_subtle())
                                                     .hexagon_pointy()
                                                     .r(3.5);
                                                 }

@@ -30,6 +30,7 @@ pub const DOMAIN_SOCIAL: u32 = 4;
 pub const DOMAIN_SETTINGS: u32 = 5;
 pub const DOMAIN_AVATAR_SETTINGS: u32 = 6;
 pub const DOMAIN_UIX: u32 = 7;
+pub const DOMAIN_MEDIA: u32 = 8;
 
 pub const STEP_FLAG_RENDERED: u32 = 1 << 0;
 pub const STEP_FLAG_TEXT_FOCUSED: u32 = 1 << 1;
@@ -1266,6 +1267,14 @@ pub unsafe extern "C" fn lumenic_cvr_push_domain_json(
                 hnd.state.host.uix_categories = uix.uix_categories;
                 hnd.mark_surface_dirty(SURFACE_MAIN);
             }
+            DOMAIN_MEDIA => {
+                let media: crate::state::MediaSnapshot = serde_json::from_slice(bytes)
+                    .map_err(|e| format!("media JSON parse error: {e}"))?;
+                if hnd.state.host.media != media {
+                    hnd.state.host.media = media;
+                    hnd.mark_surface_dirty(SURFACE_MAIN);
+                }
+            }
             _ => return Err(format!("invalid domain_id: {domain_id}")),
         }
         Ok(())
@@ -2074,6 +2083,87 @@ mod tests {
         let mut buf = vec![0u8; len];
         unsafe { lumenic_cvr_last_error(buf.as_mut_ptr(), buf.len()) };
         String::from_utf8_lossy(&buf).into_owned()
+    }
+
+    unsafe fn click_main_label(handle: *mut HostHandle, label: &str) {
+        let rect = {
+            let hnd = &*handle;
+            hnd.host
+                .surface(hnd.main_surface)
+                .unwrap()
+                .ui()
+                .semantics()
+                .iter()
+                .find(|n| n.label == label)
+                .map(|n| n.bounds)
+                .unwrap_or_else(|| panic!("expected '{label}' label on Main Menu"))
+        };
+        let cx = rect.x + rect.w * 0.5;
+        let cy = rect.y + rect.h * 0.5;
+        lumenic_cvr_pointer_move(handle, SURFACE_MAIN, cx, cy);
+        let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+        lumenic_cvr_pointer_down(handle, SURFACE_MAIN, 0);
+        let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+        lumenic_cvr_pointer_up(handle, SURFACE_MAIN, 0);
+        let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+        let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+    }
+
+    #[test]
+    fn ffi_main_menu_home_quick_tools_reorder_selects_deselects_and_swaps() {
+        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        assert!(!handle.is_null());
+
+        unsafe {
+            (&mut *handle).state.main_menu.mm_tools_reorder_mode = true;
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+
+            click_main_label(handle, "Seated");
+            assert_eq!((&*handle).state.main_menu.mm_tools_reorder_selected, Some(1));
+
+            click_main_label(handle, "Seated");
+            assert_eq!((&*handle).state.main_menu.mm_tools_reorder_selected, None);
+
+            click_main_label(handle, "Seated");
+            click_main_label(handle, "Flight");
+            let hnd = &*handle;
+            assert_eq!(hnd.state.main_menu.mm_tools_reorder_selected, None);
+            assert_eq!(&hnd.state.host.mm_quick_tools_order[..3], ["vr", "flight", "seated"]);
+            assert!(hnd
+                .actions
+                .iter()
+                .any(|a| matches!(a, state::UiAction::SetTileOrder { .. })));
+
+            lumenic_cvr_destroy(handle);
+        }
+    }
+
+    #[test]
+    fn ffi_main_menu_home_friend_click_opens_friends_tab_profile() {
+        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        assert!(!handle.is_null());
+
+        unsafe {
+            (&mut *handle).state.host.online_friends = vec![state::OnlineFriendItem {
+                id: String::from("friend-1"),
+                name: String::from("Kestrel"),
+                world_name: String::from("Rainy Rooftop"),
+                status: String::new(),
+            }];
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+            let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+
+            click_main_label(handle, "Kestrel");
+            let hnd = &*handle;
+            assert_eq!(hnd.state.main_menu.active_tab, "friends");
+            assert!(hnd.actions.iter().any(|a| matches!(
+                a,
+                state::UiAction::SocialLoadUserDetail { user_id } if user_id == "friend-1"
+            )));
+
+            lumenic_cvr_destroy(handle);
+        }
     }
 
     #[test]
@@ -3125,9 +3215,9 @@ mod tests {
                     .ui()
                     .semantics()
                     .iter()
-                    .find(|n| n.label == "Props" && n.bounds.y > 600.0)
+                    .find(|n| n.label == "Props" && n.bounds.y < 240.0)
                     .map(|n| n.bounds)
-                    .expect("expected Main Menu Props dock button")
+                    .expect("expected Main Menu Props navigation button")
             };
             let cx = props_rect.x + props_rect.w * 0.5;
             let cy = props_rect.y + props_rect.h * 0.5;

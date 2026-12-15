@@ -361,6 +361,9 @@ pub enum UiAction {
     SetEnableRecentHistory {
         enabled: bool,
     },
+    SetEnableMediaMetadata {
+        enabled: bool,
+    },
     SetQmModTabsIconOnly {
         enabled: bool,
     },

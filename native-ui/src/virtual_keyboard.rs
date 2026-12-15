@@ -47,6 +47,30 @@ pub fn commit_virtual_keyboard(
         "mm_uix_cat_search" => {
             state.main_menu.uix_search_input = TextEditState::with_text(text);
         }
+        other if other.starts_with("mm_uix_n_") || other.starts_with("mm_uix_t_") => {
+            let full_key = &other["mm_uix_n_".len()..];
+            if let Some((category, entry)) = full_key.split_once("::") {
+                if let Some((buf, _)) = state.main_menu.uix_text_inputs.get_mut(full_key) {
+                    buf.set_text(text);
+                }
+                if other.starts_with("mm_uix_n_") {
+                    if let Ok(value) = text.trim().parse::<f64>() {
+                        actions.push(UiAction::UixSetNumber {
+                            category: category.to_owned(),
+                            entry: entry.to_owned(),
+                            value,
+                            save: true,
+                        });
+                    }
+                } else {
+                    actions.push(UiAction::UixSetString {
+                        category: category.to_owned(),
+                        entry: entry.to_owned(),
+                        value: text.to_owned(),
+                    });
+                }
+            }
+        }
         "mm_grp_name_input" => {
             state.main_menu.group_name_input = TextEditState::with_text(text);
         }

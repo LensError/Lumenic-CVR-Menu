@@ -246,7 +246,7 @@ pub fn render_ext_page(
             .py(pad(7.0))
             .gap(sp(8.0))
             .bg(card_bg())
-            .bd(1.0, tint_alpha(accent, 95))
+            .bd(1.0, border_subtle())
             .bevel_rounded(rad(8.6), bev(1.3))
             .shadow(10.0, shadow_card());
         }
@@ -344,7 +344,7 @@ pub fn render_ext_modal(
                     .p(pad(14.0))
                     .gap(sp(8.0))
                     .bg(Color::rgba(15, 19, 28, 248))
-                    .bd(1.5, accent)
+                    .bd(1.5, border_subtle())
                     .bevel_rounded(rad(12.0), bev(2.0))
                     .shadow(22.0, Color::rgba(0, 0, 0, 190));
                 let _ = card.hovered();
@@ -1297,7 +1297,7 @@ pub fn render_ext_node(
                     .bg(tile_idle_bg())
                     .hover_bg(tile_idle_hover())
                     .fg(text_primary())
-                    .bd(1.0, tint_alpha(accent, 140))
+                    .bd(1.0, border_subtle())
                     .bevel_rounded(rad(6.0), bev(1.3))
                     .enabled(!node.disabled);
                 let mut resp = apply_style(sb, &node.style, accent);
@@ -1308,7 +1308,7 @@ pub fn render_ext_node(
                     .bg(tile_idle_bg())
                     .hover_bg(tile_idle_hover())
                     .fg(text_primary())
-                    .bd(1.0, tint_alpha(accent, 140))
+                    .bd(1.0, border_subtle())
                     .bevel_rounded(rad(6.0), bev(1.3))
                     .enabled(!node.disabled);
                 let mut resp = apply_style(sb, &node.style, accent);
@@ -1367,14 +1367,7 @@ pub fn render_ext_node(
                                 tile_idle_bg()
                             })
                             .hover_bg(tile_idle_hover())
-                            .bd(
-                                1.0,
-                                if is_sel {
-                                    tint_alpha(accent, 195)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
+                            .bd(1.0, if is_sel { tint_alpha(accent, 175) } else { border_subtle() })
                             .bevel_rounded(rad(5.5), bev(1.3));
                         if stretch {
                             tab_btn = tab_btn.grow(1.0);
@@ -1405,7 +1398,7 @@ pub fn render_ext_node(
 fn build_dropdown_style(ov: Option<&ExtDropdownStyle>, accent: Color) -> DropdownStyle {
     let mut ds = DropdownStyle::new()
         .bg(Color::rgba(15, 19, 28, 248))
-        .bd(1.2, tint_alpha(accent, 175))
+        .bd(1.2, border_subtle())
         .bevel_rounded(rad(8.0), bev(1.5))
         .p(pad(6.0))
         .gap(sp(3.0))

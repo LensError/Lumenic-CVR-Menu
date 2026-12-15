@@ -33,6 +33,7 @@ internal static class Settings
     private static MelonPreferences_Entry<float> _uiClickVolume;
     private static MelonPreferences_Entry<string> _uiSoundPack;
     private static MelonPreferences_Entry<bool> _enableRecentHistory;
+    private static MelonPreferences_Entry<bool> _enableMediaMetadata;
     private static MelonPreferences_Entry<bool> _qmModTabsIconOnly;
     private static MelonPreferences_Entry<string> _qmPresetConfirmMode;
     private static MelonPreferences_Entry<float> _panelOpacity;
@@ -83,6 +84,7 @@ internal static class Settings
     public static float UiClickVolume => Mathf.Clamp(_uiClickVolume?.Value ?? 1.0f, 0.0f, 1.0f);
     public static string UiSoundPack => _uiSoundPack?.Value ?? "SoftSub";
     public static bool EnableRecentHistory => _enableRecentHistory?.Value ?? true;
+    public static bool EnableMediaMetadata => _enableMediaMetadata?.Value ?? true;
     public static bool QmModTabsIconOnly => _qmModTabsIconOnly?.Value ?? false;
     public static string QmPresetConfirmMode => NormalizePresetConfirmMode(_qmPresetConfirmMode?.Value);
     public static float PanelOpacity
@@ -240,6 +242,12 @@ internal static class Settings
             true,
             "Track Local Recent History",
             "Records and shows local Recent categories (Worlds, Avatars, Props, Users) in UserData/LumenicMenu/recent-history.json.");
+
+        _enableMediaMetadata = CreateHiddenEntry(
+            "EnableMediaMetadata",
+            true,
+            "Show Now Playing In Main Menu",
+            "Reads the current Windows media session (title, artist) for the Main Menu Home Media card by running a small helper exe extracted to UserData/LumenicMenu.");
 
         _qmModTabsIconOnly = CreateHiddenEntry(
             "QmModTabsIconOnly",
@@ -429,6 +437,7 @@ internal static class Settings
     public static void SetEnableQuickMenu(bool value) => SetBool(_enableQuickMenu, value);
     public static void SetEnableHud(bool value) => SetBool(_enableHud, value);
     public static void SetEnableRecentHistory(bool value) => SetBool(_enableRecentHistory, value);
+    public static void SetEnableMediaMetadata(bool value) => SetBool(_enableMediaMetadata, value);
     public static void SetQmModTabsIconOnly(bool value) => SetBool(_qmModTabsIconOnly, value);
     public static void SetQmPresetConfirmMode(string mode) => SetString(_qmPresetConfirmMode, NormalizePresetConfirmMode(mode));
     public static void SetPanelOpacity(float opacity)

@@ -276,12 +276,23 @@ fn render_entry_row(
                 render_entry_reset_btn(ui, &reset_id, entry, accent, actions);
 
                 let inp_id = format!("mm_uix_n_{full_key}");
-                let submitted = ui
+                let mut inp = ui
                     .input(&inp_id, buf)
                     .w(116.0)
                     .bg(tile_idle_bg())
-                    .fg(TEXT_PRIMARY)
-                    .submitted();
+                    .fg(TEXT_PRIMARY);
+                let submitted = inp.submitted();
+                if state.host.is_vr && inp.clicked() {
+                    actions.push(UiAction::OpenVirtualKeyboard {
+                        surface_id: 0,
+                        field_id: inp_id.clone(),
+                        initial_text: buf.text(),
+                        title: entry.display_name.clone(),
+                        placeholder: String::new(),
+                        max_len: 32,
+                        hidden: false,
+                    });
+                }
 
                 let apply_id = format!("mm_uix_na_{full_key}");
                 let clicked = ui
@@ -295,7 +306,7 @@ fn render_entry_row(
                     .py(6.0)
                     .bg(tint_alpha(accent, 48))
                     .hover_bg(tint_alpha(accent, 80))
-                    .bd(1.0, tint_alpha(accent, 175))
+                    .bd(1.0, border_subtle())
                     .bevel_rounded(5.5, 1.3)
                     .clicked();
 
@@ -358,12 +369,23 @@ fn render_entry_row(
 
                 ui.row(|ui| {
                     let inp_id = format!("mm_uix_t_{full_key}");
-                    let submitted = ui
+                    let mut inp = ui
                         .input(&inp_id, buf)
                         .bg(tile_idle_bg())
                         .fg(TEXT_PRIMARY)
-                        .grow(1.0)
-                        .submitted();
+                        .grow(1.0);
+                    let submitted = inp.submitted();
+                    if state.host.is_vr && inp.clicked() {
+                        actions.push(UiAction::OpenVirtualKeyboard {
+                            surface_id: 0,
+                            field_id: inp_id.clone(),
+                            initial_text: buf.text(),
+                            title: entry.display_name.clone(),
+                            placeholder: String::new(),
+                            max_len: 256,
+                            hidden: false,
+                        });
+                    }
 
                     let apply_id = format!("mm_uix_ta_{full_key}");
                     let clicked = ui
@@ -377,7 +399,7 @@ fn render_entry_row(
                         .py(6.0)
                         .bg(tint_alpha(accent, 48))
                         .hover_bg(tint_alpha(accent, 80))
-                        .bd(1.0, tint_alpha(accent, 175))
+                        .bd(1.0, border_subtle())
                         .bevel_rounded(5.5, 1.3)
                         .clicked();
 
@@ -445,14 +467,7 @@ fn render_entry_row(
                                     tile_idle_bg()
                                 })
                                 .hover_bg(tile_idle_hover())
-                                .bd(
-                                    1.0,
-                                    if active {
-                                        tint_alpha(accent, 195)
-                                    } else {
-                                        border_subtle()
-                                    },
-                                )
+                                .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                                 .bevel_rounded(5.5, 1.3)
                                 .clicked()
                             {
@@ -517,7 +532,7 @@ fn render_entry_row(
                             .py(5.5)
                             .bg(tile_idle_bg())
                             .hover_bg(tile_idle_hover())
-                            .bd(1.0, tint_alpha(accent, 140))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(5.5, 1.3)
                             .clicked()
                         {
@@ -608,7 +623,7 @@ fn render_entry_row(
                     .py(6.5)
                     .bg(tint_alpha(accent, 42))
                     .hover_bg(tint_alpha(accent, 78))
-                    .bd(1.0, tint_alpha(accent, 175))
+                    .bd(1.0, border_subtle())
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
                 {
@@ -719,14 +734,7 @@ pub fn render_uix_mod_settings(
                                 tile_idle_bg()
                             })
                             .hover_bg(tile_idle_hover())
-                            .bd(
-                                1.0,
-                                if active {
-                                    tint_alpha(accent, 195)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
+                            .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                             .bevel_rounded(5.0, 1.2)
                             .clicked()
                             && !active
@@ -929,14 +937,7 @@ pub fn render_uix_mod_settings(
                                         card_inner_bg()
                                     })
                                     .hover_bg(tile_idle_hover())
-                                    .bd(
-                                        1.0,
-                                        if active {
-                                            tint_alpha(cat_accent, 195)
-                                        } else {
-                                            border_subtle()
-                                        },
-                                    )
+                                    .bd(1.0, border_subtle())
                                     .bevel_rounded(6.0, 1.3)
                                     .clicked()
                                 {
@@ -1051,7 +1052,7 @@ pub fn render_uix_mod_settings(
                                     .py(5.5)
                                     .bg(tile_idle_bg())
                                     .hover_bg(tile_idle_hover())
-                                    .bd(1.0, tint_alpha(accent, 140))
+                                    .bd(1.0, border_subtle())
                                     .bevel_rounded(6.0, 1.2)
                                     .clicked()
                                 {
@@ -1202,7 +1203,7 @@ pub fn render_uix_mod_settings(
                                                 .py(8.0)
                                                 .bg(tile_idle_bg())
                                                 .hover_bg(tile_idle_hover())
-                                                .bd(1.0, tint_alpha(accent, 120))
+                                                .bd(1.0, border_subtle())
                                                 .bevel_rounded(6.5, 1.3)
                                                 .clicked()
                                             {

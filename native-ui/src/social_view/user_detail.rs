@@ -58,14 +58,7 @@ fn render_user_content_tab(
                         tile_idle_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if active {
-                            tint_alpha(accent, 190)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
                 {
@@ -96,7 +89,7 @@ fn render_user_content_tab(
                         .py(6.0)
                         .bg(tint_alpha(accent, 48))
                         .hover_bg(tint_alpha(accent, 82))
-                        .bd(1.0, tint_alpha(accent, 180))
+                        .bd(1.0, border_subtle())
                         .bevel_rounded(6.0, 1.3)
                         .clicked()
                     {
@@ -309,9 +302,18 @@ pub fn render_user_detail_view(
         } else if !detail.error.is_empty() {
             ui.col(|ui| {
                 ui.txt(&detail.error).sz(crate::theme::fs(12.5)).fg(AMBER).wrap();
+                if !detail.id.is_empty()
+                    && crate::widgets::retry_btn(ui, "mm_ud_retry", accent)
+                {
+                    push_click(actions);
+                    actions.push(UiAction::SocialLoadUserDetail {
+                        user_id: detail.id.clone(),
+                    });
+                }
             })
             .center()
             .grow(1.0)
+            .gap(10.0)
             .p(16.0)
             .bg(card_bg())
             .bd(1.0, border_subtle())
@@ -352,14 +354,7 @@ pub fn render_user_detail_view(
                             tile_idle_bg()
                         })
                         .hover_bg(tile_idle_hover())
-                        .bd(
-                            1.0,
-                            if active {
-                                tint_alpha(accent, 195)
-                            } else {
-                                border_subtle()
-                            },
-                        )
+                        .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                         .bevel_rounded(6.0, 1.3)
                         .clicked()
                     {
@@ -480,14 +475,7 @@ pub fn render_user_detail_view(
                                                     tint_alpha(accent, 48)
                                                 })
                                                 .hover_bg(tile_idle_hover())
-                                                .bd(
-                                                    1.0,
-                                                    if b.featured {
-                                                        border_subtle()
-                                                    } else {
-                                                        tint_alpha(accent, 180)
-                                                    },
-                                                )
+                                                .bd(1.0, if b.featured { tint_alpha(accent, 175) } else { border_subtle() })
                                                 .bevel_rounded(5.5, 1.3)
                                                 .clicked()
                                             {
@@ -663,7 +651,7 @@ pub fn render_user_detail_view(
                                                 .py(5.5)
                                                 .bg(tint_alpha(accent, 48))
                                                 .hover_bg(tile_idle_hover())
-                                                .bd(1.0, tint_alpha(accent, 180))
+                                                .bd(1.0, border_subtle())
                                                 .bevel_rounded(5.5, 1.3)
                                                 .clicked()
                                             {
@@ -815,7 +803,7 @@ pub fn render_user_detail_view(
                                         .py(4.0)
                                         .bg(tile_idle_bg())
                                         .hover_bg(tile_idle_hover())
-                                        .bd(1.0, tint_alpha(accent, 140))
+                                        .bd(1.0, border_subtle())
                                         .bevel_rounded(5.5, 1.3)
                                         .clicked()
                                     {
@@ -846,14 +834,7 @@ pub fn render_user_detail_view(
                                             tile_idle_bg()
                                         })
                                         .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
-                                            if state.main_menu.profile_editing {
-                                                accent
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
+                                        .bd(1.0, if state.main_menu.profile_editing { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(5.5, 1.3)
                                         .clicked()
                                     {
@@ -892,7 +873,7 @@ pub fn render_user_detail_view(
                                         .px(7.0)
                                         .py(2.0)
                                         .bg(tint_alpha(accent, 42))
-                                        .bd(1.0, tint_alpha(accent, 150))
+                                        .bd(1.0, border_subtle())
                                         .bevel_rounded(4.5, 1.2);
                                     }
                                 })
@@ -1037,7 +1018,7 @@ pub fn render_user_detail_view(
                                 .py(6.5)
                                 .bg(tint_alpha(accent, 55))
                                 .hover_bg(tint_alpha(accent, 88))
-                                .bd(1.0, accent)
+                                .bd(1.0, border_subtle())
                                 .bevel_rounded(6.0, 1.3)
                                 .clicked()
                                 && !detail.profile_saving
@@ -1145,7 +1126,7 @@ pub fn render_user_detail_view(
                                     .py(6.5)
                                     .bg(tint_alpha(accent, 45))
                                     .hover_bg(tint_alpha(accent, 75))
-                                    .bd(1.0, tint_alpha(accent, 175))
+                                    .bd(1.0, border_subtle())
                                     .bevel_rounded(6.0, 1.3)
                                     .clicked()
                                     && !detail.note_saving
@@ -1359,7 +1340,7 @@ pub fn render_user_detail_view(
                                                 .py(5.5)
                                                 .bg(tint_alpha(accent, 52))
                                                 .hover_bg(tint_alpha(accent, 85))
-                                                .bd(1.0, tint_alpha(accent, 195))
+                                                .bd(1.0, border_subtle())
                                                 .bevel_rounded(6.0, 1.3)
                                                 .clicked()
                                         {
@@ -1424,7 +1405,7 @@ pub fn render_user_detail_view(
                                                 .w(34.0)
                                                 .h(34.0)
                                                 .bg(tint_alpha(accent, 28))
-                                                .bd(1.0, tint_alpha(accent, 110))
+                                                .bd(1.0, border_subtle())
                                                 .bevel_rounded(5.0, 1.2);
                                             }
 
@@ -1453,7 +1434,7 @@ pub fn render_user_detail_view(
                                     .p(6.5)
                                     .bg(tile_idle_bg())
                                     .hover_bg(tile_idle_hover())
-                                    .bd(1.0, tint_alpha(accent, 120))
+                                    .bd(1.0, border_subtle())
                                     .bevel_rounded(6.5, 1.3)
                                     .clicked()
                                 {
@@ -1515,7 +1496,7 @@ pub fn render_user_detail_view(
                                     .py(8.0)
                                     .bg(tile_idle_bg())
                                     .hover_bg(tile_idle_hover())
-                                    .bd(1.0, tint_alpha(accent, 150))
+                                    .bd(1.0, border_subtle())
                                     .bevel_rounded(6.5, 1.3)
                                     .clicked()
                                 {
@@ -1580,7 +1561,7 @@ pub fn render_user_detail_view(
                                     .py(7.5)
                                     .bg(tile_idle_bg())
                                     .hover_bg(tile_idle_hover())
-                                    .bd(1.0, tint_alpha(accent, 150))
+                                    .bd(1.0, border_subtle())
                                     .bevel_rounded(6.5, 1.3)
                                     .clicked()
                                 {
@@ -1627,7 +1608,7 @@ pub fn render_user_detail_view(
                                         .py(7.5)
                                         .bg(tint_alpha(accent, 48))
                                         .hover_bg(tint_alpha(accent, 80))
-                                        .bd(1.0, tint_alpha(accent, 180))
+                                        .bd(1.0, border_subtle())
                                         .bevel_rounded(6.5, 1.3)
                                         .clicked()
                                 {
@@ -1790,14 +1771,7 @@ pub fn render_user_detail_view(
                                             tile_idle_bg()
                                         })
                                         .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
-                                            if active {
-                                                tint_alpha(accent, 185)
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
+                                        .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(5.0, 1.3)
                                         .clicked()
                                     {
@@ -1835,14 +1809,7 @@ pub fn render_user_detail_view(
                                             tile_idle_bg()
                                         })
                                         .hover_bg(tile_idle_hover())
-                                        .bd(
-                                            1.0,
-                                            if active {
-                                                tint_alpha(accent, 185)
-                                            } else {
-                                                border_subtle()
-                                            },
-                                        )
+                                        .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(5.0, 1.3)
                                         .clicked()
                                     {

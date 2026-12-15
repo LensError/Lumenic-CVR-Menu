@@ -201,7 +201,7 @@ pub fn render_group_detail_view(
                     .h(36.0)
                     .fit(ImageFit::Cover)
                     .bevel_rounded(6.0, 1.3)
-                    .bd(1.0, tint_alpha(accent, 160));
+                    .bd(1.0, border_subtle());
             } else {
                 icons::icon(ui, icons::PLAYERS, 18.0).fg(accent);
             }
@@ -227,7 +227,7 @@ pub fn render_group_detail_view(
                             .px(6.0)
                             .py(1.5)
                             .bg(tint_alpha(accent, 36))
-                            .bd(1.0, tint_alpha(accent, 140))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(4.0, 1.0);
                     }
 
@@ -359,7 +359,7 @@ pub fn render_group_detail_view(
                     .py(5.5)
                     .bg(tint_alpha(accent, 48))
                     .hover_bg(tint_alpha(accent, 80))
-                    .bd(1.0, tint_alpha(accent, 185))
+                    .bd(1.0, border_subtle())
                     .bevel_rounded(5.5, 1.3)
                     .clicked()
                 {
@@ -434,14 +434,7 @@ pub fn render_group_detail_view(
                             tile_idle_bg()
                         })
                         .hover_bg(tile_idle_hover())
-                        .bd(
-                            1.0,
-                            if active {
-                                tint_alpha(accent, 195)
-                            } else {
-                                border_subtle()
-                            },
-                        )
+                        .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                         .bevel_rounded(6.0, 1.3)
                         .clicked()
                     {
@@ -482,6 +475,15 @@ pub fn render_group_detail_view(
                             .bevel_rounded(5.5, 1.3)
                             .wrap()
                             .grow(1.0);
+                        if gd.name.is_empty()
+                            && !gd.id.is_empty()
+                            && crate::widgets::retry_btn(ui, "mm_gd_retry", accent)
+                        {
+                            push_click(actions);
+                            actions.push(UiAction::SocialLoadGroupDetail {
+                                group_id: gd.id.clone(),
+                            });
+                        }
                     }
                 })
                 .gap(8.0);
@@ -519,7 +521,7 @@ fn render_overview_tab(
                         .h(72.0)
                         .fit(ImageFit::Cover)
                         .bevel_rounded(10.0, 2.0)
-                        .bd(1.5, tint_alpha(accent, 175));
+                        .bd(1.5, border_subtle());
                 } else {
                     ui.col(|ui| {
                         icons::icon(ui, icons::PLAYERS, 30.0).fg(accent);
@@ -528,7 +530,7 @@ fn render_overview_tab(
                     .w(72.0)
                     .h(72.0)
                     .bg(tint_alpha(accent, 28))
-                    .bd(1.5, tint_alpha(accent, 150))
+                    .bd(1.5, border_subtle())
                     .bevel_rounded(10.0, 2.0);
                 }
 
@@ -547,7 +549,7 @@ fn render_overview_tab(
                                 .px(7.0)
                                 .py(2.0)
                                 .bg(tint_alpha(accent, 32))
-                                .bd(1.0, tint_alpha(accent, 140))
+                                .bd(1.0, border_subtle())
                                 .bevel_rounded(4.5, 1.0);
                         }
                     })
@@ -897,7 +899,7 @@ fn render_overview_tab(
                             .py(6.5)
                             .bg(tint_alpha(accent, 44))
                             .hover_bg(tint_alpha(accent, 78))
-                            .bd(1.0, tint_alpha(accent, 180))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(6.0, 1.3)
                             .clicked()
                         {
@@ -1169,14 +1171,7 @@ fn render_members_tab(
                         tile_idle_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if active {
-                            tint_alpha(accent, 195)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(5.5, 1.3)
                     .clicked()
                 {
@@ -1211,14 +1206,7 @@ fn render_members_tab(
                         tile_idle_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if manage_mode {
-                            tint_alpha(accent, 195)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if manage_mode { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(5.5, 1.3)
                     .clicked()
                 {
@@ -1293,7 +1281,7 @@ fn render_members_tab(
                             .py(4.5)
                             .bg(tint_alpha(accent, 34))
                             .hover_bg(tint_alpha(accent, 65))
-                            .bd(1.0, tint_alpha(accent, 145))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(5.0, 1.2)
                             .clicked()
                     {
@@ -1433,7 +1421,7 @@ fn render_members_tab(
             .py(6.5)
             .gap(6.0)
             .bg(card_inner_bg())
-            .bd(1.0, tint_alpha(accent, 95))
+            .bd(1.0, border_subtle())
             .bevel_rounded(7.0, 1.3);
         }
 
@@ -1673,7 +1661,7 @@ fn render_members_tab(
                                     .py(5.0)
                                     .bg(tile_idle_bg())
                                     .hover_bg(tile_idle_hover())
-                                    .bd(1.0, tint_alpha(accent, 130))
+                                    .bd(1.0, border_subtle())
                                     .bevel_rounded(5.0, 1.2)
                                     .opacity(if gd.mass_role_running { 0.5 } else { 1.0 })
                                     .clicked()
@@ -1780,7 +1768,7 @@ fn render_members_tab(
                             .py(6.0)
                             .bg(tint_alpha(accent, 38))
                             .hover_bg(tint_alpha(accent, 72))
-                            .bd(1.0, tint_alpha(accent, 155))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(6.0, 1.3)
                             .clicked()
                         {
@@ -1859,7 +1847,7 @@ fn render_manage_tab(
                     .py(6.5)
                     .bg(tint_alpha(accent, 52))
                     .hover_bg(tint_alpha(accent, 85))
-                    .bd(1.0, tint_alpha(accent, 190))
+                    .bd(1.0, border_subtle())
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
                     && !gd.saving
@@ -2099,14 +2087,7 @@ fn render_manage_tab(
                                 tile_idle_bg()
                             })
                             .hover_bg(tile_idle_hover())
-                            .bd(
-                                1.0,
-                                if active {
-                                    tint_alpha(accent, 195)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
+                            .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                             .bevel_rounded(5.0, 1.2)
                             .clicked()
                             && !gd.saving
@@ -2157,14 +2138,7 @@ fn render_manage_tab(
                                 tile_idle_bg()
                             })
                             .hover_bg(tile_idle_hover())
-                            .bd(
-                                1.0,
-                                if active {
-                                    tint_alpha(accent, 195)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
+                            .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                             .bevel_rounded(5.0, 1.2)
                             .clicked()
                             && !gd.saving
@@ -2215,14 +2189,7 @@ fn render_manage_tab(
                                 tile_idle_bg()
                             })
                             .hover_bg(tile_idle_hover())
-                            .bd(
-                                1.0,
-                                if active {
-                                    tint_alpha(accent, 195)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
+                            .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                             .bevel_rounded(5.0, 1.2)
                             .clicked()
                             && !gd.saving

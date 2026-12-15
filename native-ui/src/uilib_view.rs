@@ -119,7 +119,7 @@ pub fn render_uilib_page(
                             .py(5.5)
                             .bg(tint_alpha(accent, 38))
                             .hover_bg(tint_alpha(accent, 78))
-                            .bd(1.0, tint_alpha(accent, 150))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(6.0, 1.3)
                             .clicked()
                         {
@@ -181,7 +181,7 @@ pub fn render_uilib_page(
         .py(6.0)
         .gap(5.0)
         .bg(card_bg())
-        .bd(1.0, tint_alpha(accent, 95))
+        .bd(1.0, border_subtle())
         .bevel_rounded(8.6, 1.3)
         .shadow(10.0, SHADOW_CARD);
 
@@ -539,7 +539,7 @@ fn render_player_identity_card(
                                     .px(6.5)
                                     .py(2.0)
                                     .bg(tint_alpha(accent, 42))
-                                    .bd(1.0, tint_alpha(accent, 150))
+                                    .bd(1.0, border_subtle())
                                     .bevel_rounded(4.5, 1.2);
                                 }
                             }
@@ -628,7 +628,7 @@ fn render_player_identity_card(
                         .py(2.5)
                         .bg(tint_alpha(accent, 38))
                         .hover_bg(tint_alpha(accent, 78))
-                        .bd(1.0, tint_alpha(accent, 150))
+                        .bd(1.0, border_subtle())
                         .bevel_rounded(5.0, 1.2)
                         .clicked()
                 {
@@ -772,7 +772,7 @@ fn render_compact_header_button(
         .py(5.5)
         .bg(tint_alpha(accent, 38))
         .hover_bg(tint_alpha(accent, 78))
-        .bd(1.0, tint_alpha(accent, 150))
+        .bd(1.0, border_subtle())
         .bevel_rounded(6.0, 1.3)
         .opacity(if el.disabled { 0.45 } else { 1.0 })
     } else {
@@ -1049,7 +1049,7 @@ fn render_grid_tile(
                 .py(5.0)
                 .bg(tile_idle_bg())
                 .hover_bg(tile_idle_hover())
-                .bd(1.0, tint_alpha(accent, 85))
+                .bd(1.0, border_subtle())
                 .bevel_rounded(7.0, 1.3)
                 .opacity(if el.disabled { 0.45 } else { 1.0 });
 
@@ -1450,7 +1450,7 @@ fn render_full_width_element(
 }
 
 /// Renders active UILib alert toast banner.
-pub fn render_uilib_toast(ui: &mut UiContext, toast: &str, accent: Color) {
+pub fn render_uilib_toast(ui: &mut UiContext, toast: &str, _accent: Color) {
     if toast.is_empty() {
         return;
     }
@@ -1462,7 +1462,7 @@ pub fn render_uilib_toast(ui: &mut UiContext, toast: &str, accent: Color) {
                 .align(TextAlign::Center)
                 .fg(TEXT_PRIMARY)
                 .bg(Color::rgba(15, 19, 28, 245))
-                .bd(1.5, accent)
+                .bd(1.5, border_subtle())
                 .px(16.0)
                 .py(9.0)
                 .bevel_rounded(7.8, 1.3)
@@ -1635,7 +1635,7 @@ pub fn render_uilib_modal(
                                             tile_idle_bg()
                                         })
                                         .hover_bg(tint_alpha(accent, 75))
-                                        .bd(1.0, if is_sel { accent } else { border_subtle() })
+                                        .bd(1.0, if is_sel { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(7.0, 1.3)
                                         .clicked()
                                     {
@@ -1762,7 +1762,7 @@ pub fn render_uilib_modal(
                 .p(18.0)
                 .gap(12.0)
                 .bg(Color::rgba(15, 19, 28, 248))
-                .bd(1.5, accent)
+                .bd(1.5, border_subtle())
                 .bevel_rounded(12.5, 2.0)
                 .shadow(24.0, Color::rgba(0, 0, 0, 190));
                 // Make modal card padding hit-testable so clicks inside the card never hit backdrop.

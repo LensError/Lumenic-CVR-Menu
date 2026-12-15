@@ -136,14 +136,7 @@ pub fn render_friends_page(
                         tile_idle_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if active {
-                            tint_alpha(accent, 195)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(5.5, 1.3)
                     .clicked()
                 {
@@ -220,7 +213,7 @@ pub fn render_friends_page(
                             .py(3.0)
                             .bg(tint_alpha(accent, 26))
                             .hover_bg(tint_alpha(accent, 52))
-                            .bd(1.0, tint_alpha(accent, 130))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(5.0, 1.0)
                             .clicked()
                         {
@@ -324,7 +317,7 @@ pub fn render_friends_page(
                             .py(3.0)
                             .bg(tint_alpha(accent, 26))
                             .hover_bg(tint_alpha(accent, 52))
-                            .bd(1.0, tint_alpha(accent, 130))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(5.0, 1.0)
                             .clicked()
                         {
@@ -466,7 +459,7 @@ fn render_recent_user_card(
                             .px(6.5)
                             .py(2.0)
                             .bg(tint_alpha(accent, 36))
-                            .bd(1.0, tint_alpha(accent, 135))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(4.5, 1.0);
                         }
 
@@ -687,7 +680,7 @@ fn render_friend_card(
                     .py(6.0)
                     .bg(tile_idle_bg())
                     .hover_bg(tile_idle_hover())
-                    .bd(1.0, tint_alpha(accent, 130))
+                    .bd(1.0, border_subtle())
                     .bevel_rounded(5.0, 1.3)
                     .clicked()
                 {
@@ -780,14 +773,7 @@ pub fn render_messages_page(
                         tile_idle_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if active {
-                            tint_alpha(accent, 195)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
                 {

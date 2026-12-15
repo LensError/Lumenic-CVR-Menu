@@ -57,6 +57,7 @@ pub struct HostStateSnapshot {
 
     // Active Quick Menu notifications
     pub notifications: Vec<NotificationItem>,
+    pub media: MediaSnapshot,
 
     // Main Menu Home dashboard data
     pub featured_badge: String,
@@ -106,6 +107,8 @@ pub struct HostStateSnapshot {
     pub ui_click_volume: f32,
     pub ui_sound_pack: String,
     pub enable_recent_history: bool,
+    #[serde(default = "default_true")]
+    pub enable_media_metadata: bool,
     #[serde(default)]
     pub qm_mod_tabs_icon_only: bool,
     #[serde(default = "default_qm_preset_confirm_mode")]
@@ -170,6 +173,18 @@ pub struct LocaleInfoDto {
     pub english_name: String,
     pub native_validated: bool,
     pub is_custom: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct MediaSnapshot {
+    pub supported: bool,
+    pub has_session: bool,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub source: String,
+    pub playback_state: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -269,6 +284,8 @@ pub struct CoreStatePatch {
     pub ui_click_volume: f32,
     pub ui_sound_pack: String,
     pub enable_recent_history: bool,
+    #[serde(default = "default_true")]
+    pub enable_media_metadata: bool,
     #[serde(default)]
     pub qm_mod_tabs_icon_only: bool,
     #[serde(default = "default_qm_preset_confirm_mode")]
@@ -382,6 +399,7 @@ impl HostStateSnapshot {
         self.ui_click_volume = patch.ui_click_volume;
         self.ui_sound_pack = patch.ui_sound_pack;
         self.enable_recent_history = patch.enable_recent_history;
+        self.enable_media_metadata = patch.enable_media_metadata;
         self.qm_mod_tabs_icon_only = patch.qm_mod_tabs_icon_only;
         self.qm_preset_confirm_mode = patch.qm_preset_confirm_mode;
         self.panel_opacity = patch.panel_opacity;
@@ -506,6 +524,7 @@ impl Default for HostStateSnapshot {
             player_color_presets: Vec::new(),
             player_color_swatches: Vec::new(),
             notifications: Vec::new(),
+            media: MediaSnapshot::default(),
             featured_badge: String::new(),
             featured_badge_image_key: String::new(),
             featured_group: String::new(),
@@ -539,6 +558,7 @@ impl Default for HostStateSnapshot {
             ui_click_volume: 1.0,
             ui_sound_pack: String::from("SoftSub"),
             enable_recent_history: true,
+            enable_media_metadata: true,
             qm_mod_tabs_icon_only: false,
             qm_preset_confirm_mode: default_qm_preset_confirm_mode(),
             panel_opacity: 1.0,

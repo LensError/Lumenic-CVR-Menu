@@ -17,7 +17,7 @@ pub fn render_avatar_turntable_stage(
     target: &str,
     drag_id: &str,
     status_text: &str,
-    accent: Color,
+    _accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
     let [vw, vh] = ui.viewport_size();
@@ -67,7 +67,7 @@ pub fn render_avatar_turntable_stage(
         .w_frac(1.0)
         .p(8.0)
         .bg_radial(Color::rgb(26, 36, 54), Color::rgb(10, 14, 22))
-        .bd(1.0, tint_alpha(accent, 95))
+        .bd(1.0, border_subtle())
         .bevel_rounded(8.5, 1.5);
 
     if has_status {
@@ -408,14 +408,7 @@ pub fn render_avatar_settings_page(
                         tile_idle_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if edit_mode {
-                            tint_alpha(accent, 195)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if edit_mode { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(5.0, 1.2)
                     .clicked()
                 {
@@ -476,14 +469,7 @@ pub fn render_avatar_settings_page(
                         card_inner_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if default_selected {
-                            tint_alpha(accent, 190)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if default_selected { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
                     && !edit_mode
@@ -549,14 +535,7 @@ pub fn render_avatar_settings_page(
                             card_inner_bg()
                         })
                         .hover_bg(tile_idle_hover())
-                        .bd(
-                            1.0,
-                            if highlighted {
-                                tint_alpha(accent, 190)
-                            } else {
-                                border_subtle()
-                            },
-                        )
+                        .bd(1.0, if highlighted { tint_alpha(accent, 175) } else { border_subtle() })
                         .bevel_rounded(6.5, 1.3)
                         .clicked()
                     {
@@ -816,14 +795,7 @@ pub fn render_avatar_settings_page(
                         } else {
                             tile_idle_hover()
                         })
-                        .bd(
-                            1.0,
-                            if can_save {
-                                tint_alpha(accent, 170)
-                            } else {
-                                border_subtle()
-                            },
-                        )
+                        .bd(1.0, if can_save { tint_alpha(accent, 175) } else { border_subtle() })
                         .bevel_rounded(6.0, 1.3)
                         .clicked()
                         && can_save
@@ -888,7 +860,7 @@ pub fn render_avatar_settings_page(
                     .py(5.0)
                     .bg(tint_alpha(accent, 38))
                     .hover_bg(tint_alpha(accent, 68))
-                    .bd(1.0, tint_alpha(accent, 155))
+                    .bd(1.0, border_subtle())
                     .bevel_rounded(5.5, 1.3)
                     .clicked()
                 {
@@ -935,7 +907,7 @@ pub fn render_avatar_settings_page(
                                 .semibold()
                                 .fg(accent)
                                 .bg(tint_alpha(accent, 30))
-                                .bd(1.0, tint_alpha(accent, 130))
+                                .bd(1.0, border_subtle())
                                 .px(7.0)
                                 .py(2.0)
                                 .bevel_rounded(4.5, 1.2);
@@ -1002,14 +974,7 @@ pub fn render_avatar_settings_page(
                 .p(8.5)
                 .gap(5.0)
                 .bg(card_inner_bg())
-                .bd(
-                    1.0,
-                    if allowed {
-                        tint_alpha(accent, 95)
-                    } else {
-                        tint_alpha(AMBER, 120)
-                    },
-                )
+                .bd(1.0, border_subtle())
                 .bevel_rounded(7.5, 1.4);
 
                 ui.txt("Persisted globally by ChilloutVR. Worlds can still lock or clamp this range.")
@@ -1200,7 +1165,7 @@ fn render_param_card(
                 .py(7.0)
                 .bg(tint_alpha(accent, 32))
                 .hover_bg(tint_alpha(accent, 58))
-                .bd(1.0, tint_alpha(accent, 145))
+                .bd(1.0, border_subtle())
                 .bevel_rounded(6.0, 1.3)
                 .clicked()
             {

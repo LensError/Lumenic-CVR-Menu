@@ -85,6 +85,7 @@ internal static class CoreActions
         };
 
         map["SetEnableRecentHistory"] = (obj, _) => Settings.SetEnableRecentHistory(obj.Value<bool>("enabled"));
+        map["SetEnableMediaMetadata"] = (obj, _) => Settings.SetEnableMediaMetadata(obj.Value<bool>("enabled"));
         map["SetQmModTabsIconOnly"] = (obj, _) => Settings.SetQmModTabsIconOnly(obj.Value<bool>("enabled"));
         map["SetQmPresetConfirmMode"] = (obj, _) => Settings.SetQmPresetConfirmMode(obj.Value<string>("mode") ?? "sync");
         map["SetPanelOpacity"] = (obj, mod) =>

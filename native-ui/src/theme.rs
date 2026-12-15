@@ -20,7 +20,7 @@ pub const SHADOW_CARD: Color = Color::rgba(0, 0, 0, 135);
 
 pub const TEXT_PRIMARY: Color = Color::rgb(255, 255, 255);
 pub const TEXT_MUTED: Color = Color::rgb(176, 176, 176);
-pub const TEXT_DIM: Color = Color::rgb(122, 122, 122);
+pub const TEXT_DIM: Color = Color::rgb(150, 150, 150);
 
 pub const DEFAULT_ACCENT: Color = CVR_ORANGE;
 pub const EMERALD: Color = APPLE_GREEN;
@@ -88,7 +88,7 @@ impl Default for ThemeRuntime {
             padding_scale: 1.0,
             radius_scale: 1.0,
             bevel_scale: 1.0,
-            tile_min_height: 52.0,
+            tile_min_height: 50.0,
             qm_action_columns: 3,
             glow_intensity: 1.0,
             slider_fine_tune: false,
@@ -186,18 +186,12 @@ pub fn begin_frame(state: &AppState) {
             base_preset
         } else {
             let tame = clamp_luma_rgb(pr, pg, pb, 118.0);
-            let border_tint = clamp_luma_rgb(pr, pg, pb, 185.0);
             PanelPalette {
                 card_bg: mix_tinted(base_preset.card_bg, tame, 0.20),
                 card_inner_bg: mix_tinted(base_preset.card_inner_bg, tame, 0.14),
                 tile_idle_bg: mix_tinted(base_preset.tile_idle_bg, tame, 0.16),
                 tile_idle_hover: mix_tinted(base_preset.tile_idle_hover, tame, 0.22),
-                border_subtle: Color::rgba(
-                    border_tint.0.clamp(0.0, 255.0) as u8,
-                    border_tint.1.clamp(0.0, 255.0) as u8,
-                    border_tint.2.clamp(0.0, 255.0) as u8,
-                    58,
-                ),
+                border_subtle: base_preset.border_subtle,
                 ..base_preset
             }
         }
@@ -293,7 +287,7 @@ pub fn begin_frame(state: &AppState) {
             .tile_min_height
             .filter(|v| v.is_finite())
             .map(|v| v.clamp(28.0, 140.0))
-            .unwrap_or_else(|| (52.0 * (base_fs * mul_fs).clamp(0.85, 1.85)).clamp(44.0, 120.0)),
+            .unwrap_or_else(|| (50.0 * (base_fs * mul_fs).clamp(0.85, 1.85)).clamp(44.0, 120.0)),
         qm_action_columns: ext
             .qm_action_columns
             .map(|c| c.clamp(2, 6))

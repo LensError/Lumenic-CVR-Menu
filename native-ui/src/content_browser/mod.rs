@@ -114,7 +114,7 @@ pub fn render_content_browser(
                 .px(7.0)
                 .py(2.5)
                 .bg(tint_alpha(accent, 30))
-                .bd(1.0, tint_alpha(accent, 110))
+                .bd(1.0, border_subtle())
                 .bevel_rounded(4.5, 1.0);
             }
 
@@ -172,14 +172,7 @@ pub fn render_content_browser(
                         tile_idle_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if active {
-                            tint_alpha(accent, 195)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(5.5, 1.3)
                     .clicked()
                 {
@@ -278,7 +271,7 @@ pub fn render_content_browser(
                         .p(5.0)
                         .bg(tint_alpha(accent, 28))
                         .hover_bg(tint_alpha(accent, 64))
-                        .bd(1.0, tint_alpha(accent, 140))
+                        .bd(1.0, border_subtle())
                         .bevel_rounded(5.0, 1.1)
                         .clicked()
                     {
@@ -476,7 +469,7 @@ pub fn render_content_browser(
                             .py(3.0)
                             .bg(tint_alpha(accent, 26))
                             .hover_bg(tint_alpha(accent, 52))
-                            .bd(1.0, tint_alpha(accent, 130))
+                            .bd(1.0, border_subtle())
                             .bevel_rounded(5.0, 1.0)
                             .clicked()
                         {
@@ -574,7 +567,7 @@ pub fn render_content_browser(
                                 .py(6.0)
                                 .gap(6.0)
                                 .bg(tint_alpha(accent, 24))
-                                .bd(1.0, tint_alpha(accent, 95))
+                                .bd(1.0, border_subtle())
                                 .bevel_rounded(6.0, 1.3);
                             } else if !list.error.is_empty() && list.has_more {
                                 ui.txt(&list.error).sz(crate::theme::fs(10.5)).fg(AMBER);
@@ -616,7 +609,7 @@ pub fn render_content_browser(
                                     .py(6.0)
                                     .bg(tint_alpha(accent, 34))
                                     .hover_bg(tint_alpha(accent, 65))
-                                    .bd(1.0, tint_alpha(accent, 145))
+                                    .bd(1.0, border_subtle())
                                     .bevel_rounded(6.0, 1.3)
                                     .clicked()
                                 {
@@ -787,14 +780,7 @@ pub fn render_discover_page(
                         tile_idle_bg()
                     })
                     .hover_bg(tile_idle_hover())
-                    .bd(
-                        1.0,
-                        if active {
-                            tint_alpha(accent, 195)
-                        } else {
-                            border_subtle()
-                        },
-                    )
+                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
                 {
@@ -817,7 +803,7 @@ pub fn render_discover_page(
                 .py(5.5)
                 .bg(tint_alpha(accent, 42))
                 .hover_bg(tint_alpha(accent, 75))
-                .bd(1.0, tint_alpha(accent, 170))
+                .bd(1.0, border_subtle())
                 .bevel_rounded(6.0, 1.3)
                 .clicked()
             {
@@ -863,22 +849,7 @@ pub fn render_discover_page(
                         .sz(crate::theme::fs(12.5))
                         .semibold()
                         .fg(TEXT_MUTED);
-                    if ui
-                        .btn_with("mm_disc_retry", |ui| {
-                            let r = crate::i18n::t("common.retry");
-                            ui.txt(r.as_ref())
-                                .sz(crate::theme::fs(11.0))
-                                .bold()
-                                .fg(TEXT_PRIMARY);
-                        })
-                        .px(14.0)
-                        .py(6.0)
-                        .bg(tint_alpha(accent, 48))
-                        .hover_bg(tint_alpha(accent, 78))
-                        .bd(1.0, tint_alpha(accent, 180))
-                        .bevel_rounded(6.0, 1.3)
-                        .clicked()
-                    {
+                    if crate::widgets::retry_btn(ui, "mm_disc_retry", accent) {
                         push_click(actions);
                         actions.push(UiAction::ContentLoadDiscover);
                     }
@@ -1038,7 +1009,7 @@ pub fn render_global_search_view(
                 .py(6.0)
                 .bg(tint_alpha(accent, 48))
                 .hover_bg(tint_alpha(accent, 82))
-                .bd(1.0, tint_alpha(accent, 170))
+                .bd(1.0, border_subtle())
                 .bevel_rounded(6.0, 1.3)
                 .clicked();
 
@@ -1088,14 +1059,7 @@ pub fn render_global_search_view(
                             tile_idle_bg()
                         })
                         .hover_bg(tile_idle_hover())
-                        .bd(
-                            1.0,
-                            if active {
-                                tint_alpha(accent, 195)
-                            } else {
-                                border_subtle()
-                            },
-                        )
+                        .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                         .bevel_rounded(5.5, 1.3)
                         .clicked()
                     {
@@ -1225,14 +1189,7 @@ fn render_category_btn(
             card_inner_bg()
         })
         .hover_bg(tile_idle_hover())
-        .bd(
-            1.0,
-            if active {
-                tint_alpha(accent, 195)
-            } else {
-                border_subtle()
-            },
-        )
+        .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
         .bevel_rounded(6.0, 1.3)
         .clicked()
     {
@@ -1625,7 +1582,7 @@ pub(crate) fn render_category_manage_modal(
                         .p(16.0)
                         .gap(12.0)
                         .bg(Color::rgba(24, 24, 24, 250))
-                        .bd(1.5, accent)
+                        .bd(1.5, border_subtle())
                         .bevel_rounded(12.0, 2.0)
                         .shadow(22.0, Color::rgba(0, 0, 0, 200));
                     let _ = card.hovered();
