@@ -606,6 +606,9 @@ internal sealed class ExtensionHost
             }
             if (_qmModal?.ModId == modId) _qmModal = null;
             if (_mmModal?.ModId == modId) _mmModal = null;
+            string callbackPrefix = modId + ":";
+            foreach (string key in _callbacks.Keys.Where(k => k.StartsWith(callbackPrefix, StringComparison.Ordinal)).ToList())
+                _callbacks.Remove(key);
         }
         _pendingHudBadgePrefixClears.Enqueue($"{modId}:");
         _dirty = true;
@@ -618,14 +621,11 @@ internal sealed class ExtensionHost
     }
 
     /// <summary>
-    /// Called on Unity's main thread from LumenicMenuMod.OnLateUpdate to drain pending
-    /// texture/font uploads and push extension JSON only when dirty.
+    /// Drains queues that do not need the native bridge (toasts, HUD badges/notifications, main-thread actions).
+    /// Also called while both menus are disabled, when Tick does not run.
     /// </summary>
-    public bool Tick(NativeBridge bridge, ImageLoaderService images, bool mainVisible, bool quickVisible)
+    public void DrainBridgeIndependentQueues()
     {
-        if (bridge == null || !bridge.IsHealthy)
-            return false;
-
         while (_pendingToasts.TryDequeue(out var toast))
         {
             LumenicMenuMod.Instance?.UiLib?.HandleShowAlertToast(toast.Text, Math.Max(1, (int)Math.Round(toast.Duration)));
@@ -667,6 +667,18 @@ internal sealed class ExtensionHost
             try { action(); }
             catch (Exception ex) { MelonLogger.Error($"[LumenicApi] Main-thread action failed: {ex}"); }
         }
+    }
+
+    /// <summary>
+    /// Called on Unity's main thread from LumenicMenuMod.OnLateUpdate to drain pending
+    /// texture/font uploads and push extension JSON only when dirty.
+    /// </summary>
+    public bool Tick(NativeBridge bridge, ImageLoaderService images, bool mainVisible, bool quickVisible)
+    {
+        if (bridge == null || !bridge.IsHealthy)
+            return false;
+
+        DrainBridgeIndependentQueues();
 
         while (_pendingFonts.TryDequeue(out var f))
         {

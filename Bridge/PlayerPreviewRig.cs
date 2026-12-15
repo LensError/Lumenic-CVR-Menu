@@ -290,13 +290,23 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
         _light.cullingMask = PreviewLayerMask;
     }
 
+    private string _lastResolveKey;
+    private float _nextResolveAt;
+
     public void SyncTarget(string targetKey, bool active)
     {
         if (!active || string.IsNullOrEmpty(targetKey) || IsLocalTarget(targetKey))
         {
+            _lastResolveKey = null;
             SetRendering(false);
             return;
         }
+
+        float now = Time.unscaledTime;
+        if (string.Equals(targetKey, _lastResolveKey, StringComparison.Ordinal) && now < _nextResolveAt)
+            return;
+        _lastResolveKey = targetKey;
+        _nextResolveAt = now + 0.25f;
 
         PlayerBase player = null;
         if (targetKey.StartsWith("player:", StringComparison.Ordinal))

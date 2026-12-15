@@ -57,8 +57,12 @@ internal static class Settings
 
     public static event Action OnSettingsChanged;
 
-    public static bool EnableMainMenu => _enableMainMenu?.Value ?? true;
-    public static bool EnableQuickMenu => _enableQuickMenu?.Value ?? true;
+    // Native failures disable the menus for this session only; the saved preference is left alone.
+    private static bool _sessionFallbackMain;
+    private static bool _sessionFallbackQuick;
+
+    public static bool EnableMainMenu => !_sessionFallbackMain && (_enableMainMenu?.Value ?? true);
+    public static bool EnableQuickMenu => !_sessionFallbackQuick && (_enableQuickMenu?.Value ?? true);
     public static bool EnableHud => _enableHud?.Value ?? true;
     public static int MaxRefreshHz => Mathf.Clamp(_maxRefreshHz?.Value ?? 60, 15, 144);
     public static float UiScale => 1.0f;
@@ -425,8 +429,30 @@ internal static class Settings
     public static void SetUiClickVolume(float volume) => SetFloat(_uiClickVolume, volume, 0.0f, 1.0f, 0.005f);
     public static void SetMaxRefreshHz(int hz) => SetInt(_maxRefreshHz, hz, 15, 144);
     public static void SetFontScale(float scale) => SetFloat(_fontScale, scale, 0.5f, 2.5f);
-    public static void SetEnableMainMenu(bool value) => SetBool(_enableMainMenu, value);
-    public static void SetEnableQuickMenu(bool value) => SetBool(_enableQuickMenu, value);
+    public static void SetEnableMainMenu(bool value)
+    {
+        bool wasFallback = _sessionFallbackMain;
+        if (value) _sessionFallbackMain = false;
+        SetBool(_enableMainMenu, value);
+        if (wasFallback && !_sessionFallbackMain && _enableMainMenu?.Value == true)
+            NotifyChanged();
+    }
+
+    public static void SetEnableQuickMenu(bool value)
+    {
+        bool wasFallback = _sessionFallbackQuick;
+        if (value) _sessionFallbackQuick = false;
+        SetBool(_enableQuickMenu, value);
+        if (wasFallback && !_sessionFallbackQuick && _enableQuickMenu?.Value == true)
+            NotifyChanged();
+    }
+
+    public static void SetSessionFallback()
+    {
+        _sessionFallbackMain = true;
+        _sessionFallbackQuick = true;
+        NotifyChanged();
+    }
     public static void SetEnableHud(bool value) => SetBool(_enableHud, value);
     public static void SetEnableRecentHistory(bool value) => SetBool(_enableRecentHistory, value);
     public static void SetQmModTabsIconOnly(bool value) => SetBool(_qmModTabsIconOnly, value);

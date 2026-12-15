@@ -38,10 +38,10 @@ internal static class GameEvents
     private static FieldInfo _previewIsDraggingField;
     private static FieldInfo _previewIsPageOpenField;
     private static MethodInfo _previewOnRenderingChangedMethod;
-    private static FieldInfo _crLastViewField;
-    private static FieldInfo _crLastUiCoordsField;
-    private static FieldInfo _crInteractField;
-    private static FieldInfo _crInteractUpField;
+    private static AccessTools.FieldRef<ControllerRay, CohtmlControlledView> _crLastView;
+    private static AccessTools.FieldRef<ControllerRay, Vector2> _crLastUiCoords;
+    private static AccessTools.FieldRef<ControllerRay, bool> _crInteract;
+    private static AccessTools.FieldRef<ControllerRay, bool> _crInteractUp;
     private static PropertyInfo _customEngineFuncNameProp;
 
     public static void ApplyPatches(HarmonyLib.Harmony harmony)
@@ -51,10 +51,10 @@ internal static class GameEvents
         _previewIsDraggingField = AccessTools.Field(typeof(MenuPreviewRig), "IsDragging");
         _previewIsPageOpenField = AccessTools.Field(typeof(MenuPreviewRig), "_isPageOpen");
         _previewOnRenderingChangedMethod = AccessTools.Method(typeof(MenuPreviewRig), "OnRenderingChanged", new[] { typeof(bool) });
-        _crLastViewField = AccessTools.Field(typeof(ControllerRay), "_lastView");
-        _crLastUiCoordsField = AccessTools.Field(typeof(ControllerRay), "_lastUiCoords");
-        _crInteractField = AccessTools.Field(typeof(ControllerRay), "_interact");
-        _crInteractUpField = AccessTools.Field(typeof(ControllerRay), "_interactUp");
+        _crLastView = TryFieldRef<ControllerRay, CohtmlControlledView>("_lastView");
+        _crLastUiCoords = TryFieldRef<ControllerRay, Vector2>("_lastUiCoords");
+        _crInteract = TryFieldRef<ControllerRay, bool>("_interact");
+        _crInteractUp = TryFieldRef<ControllerRay, bool>("_interactUp");
         _customEngineFuncNameProp = AccessTools.Property(typeof(CustomEngineOnFunction), "FunctionName");
 
         PatchSafe(
@@ -244,6 +244,19 @@ internal static class GameEvents
         PatchSafe(harmony, AccessTools.Method(typeof(PortalHudIndicator), nameof(PortalHudIndicator.Deactivate)), postfix: nameof(Postfix_PortalHudIndicator_Deactivate));
     }
 
+    private static AccessTools.FieldRef<TObj, TField> TryFieldRef<TObj, TField>(string name)
+    {
+        try
+        {
+            return AccessTools.FieldRefAccess<TObj, TField>(name);
+        }
+        catch (Exception ex)
+        {
+            MelonLogger.Warning($"[LumenicMenu] Field {typeof(TObj).Name}.{name} unavailable: {ex.Message}");
+            return null;
+        }
+    }
+
     public static void SubscribeGameEvents()
     {
         if (_eventsSubscribed)
@@ -280,11 +293,31 @@ internal static class GameEvents
         _eventsSubscribed = false;
     }
 
+    /// <summary>
+    /// False when a patch that stops Cohtml from writing the menu textures failed to apply; Lumenic must then
+    /// leave the view to vanilla because both renderers would otherwise write the same texture.
+    /// </summary>
+    public static bool CriticalPatchesApplied { get; private set; } = true;
+
+    private static bool IsCriticalPatch(string prefix) =>
+        prefix == nameof(Prefix_CohtmlControlledView_ShouldAdvance)
+        || prefix == nameof(Prefix_CohtmlViewInputHandler_DoViewInput);
+
+    private static void FailCriticalPatch(string prefix, string reason)
+    {
+        if (!IsCriticalPatch(prefix) || !CriticalPatchesApplied)
+            return;
+
+        CriticalPatchesApplied = false;
+        MelonLogger.Error($"[LumenicMenu] Critical patch {prefix} failed ({reason}); falling back to vanilla menus.");
+    }
+
     private static void PatchSafe(HarmonyLib.Harmony harmony, MethodBase target, string prefix = null, string postfix = null)
     {
         if (target == null)
         {
             MelonLogger.Warning($"[LumenicMenu] Harmony target missing for {prefix ?? postfix}; skipping.");
+            FailCriticalPatch(prefix, "target missing");
             return;
         }
 
@@ -295,6 +328,7 @@ internal static class GameEvents
             if (prefixMethod == null)
             {
                 MelonLogger.Error($"[LumenicMenu] Patch method {prefix} not found.");
+                FailCriticalPatch(prefix, "method not found");
                 return;
             }
             prefixHarmony = new HarmonyMethod(prefixMethod);
@@ -319,7 +353,21 @@ internal static class GameEvents
         catch (Exception ex)
         {
             MelonLogger.Error($"[LumenicMenu] Failed to patch {target.DeclaringType?.Name}.{target.Name}: {ex.Message}");
+            FailCriticalPatch(prefix, ex.Message);
         }
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<string, DateTime> HookErrorLastLogged =
+        new System.Collections.Generic.Dictionary<string, DateTime>();
+
+    private static void LogHookError(string message, Exception ex)
+    {
+        DateTime now = DateTime.UtcNow;
+        if (HookErrorLastLogged.TryGetValue(message, out DateTime last) && (now - last).TotalSeconds < 30)
+            return;
+
+        HookErrorLastLogged[message] = now;
+        MelonLogger.Error($"[LumenicMenu] {message}: {ex.Message}");
     }
 
     private static void OnMainMenuOpen()
@@ -391,7 +439,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] ShouldAdvance/ShouldRender patch error: {ex.Message}");
+            LogHookError("ShouldAdvance/ShouldRender patch error", ex);
         }
         return true;
     }
@@ -425,7 +473,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] DoViewInput patch error: {ex.Message}");
+            LogHookError("DoViewInput patch error", ex);
             return true;
         }
     }
@@ -446,7 +494,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] ReleaseViewInput patch error: {ex.Message}");
+            LogHookError("ReleaseViewInput patch error", ex);
             return true;
         }
     }
@@ -461,14 +509,14 @@ internal static class GameEvents
 
         try
         {
-            if (_crInteractField == null || _crLastViewField == null || _crLastUiCoordsField == null || _crInteractUpField == null)
+            if (_crInteract == null || _crLastView == null || _crLastUiCoords == null || _crInteractUp == null)
                 return;
 
-            bool isHolding = (bool)_crInteractField.GetValue(__instance);
-            if (!isHolding)
+            if (!_crInteract(__instance))
                 return;
 
-            if (!(_crLastViewField.GetValue(__instance) is CohtmlControlledView lastView) || !lastView.AllowInput || !lastView.Enabled)
+            CohtmlControlledView lastView = _crLastView(__instance);
+            if (lastView == null || !lastView.AllowInput || !lastView.Enabled)
                 return;
 
             var mod = LumenicMenuMod.Instance;
@@ -487,10 +535,9 @@ internal static class GameEvents
                 return;
 
             mod.HandlePointerInput(surfaceId, viewCoords.x, viewCoords.y, false, false, 0f);
-            _crLastUiCoordsField.SetValue(__instance, viewCoords);
+            _crLastUiCoords(__instance) = viewCoords;
 
-            bool isUp = (bool)_crInteractUpField.GetValue(__instance);
-            if (!isUp)
+            if (!_crInteractUp(__instance))
             {
                 if (__instance.lineRenderer != null)
                 {
@@ -503,7 +550,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] HandleMenuUIInteraction postfix error: {ex.Message}");
+            LogHookError("HandleMenuUIInteraction postfix error", ex);
         }
     }
 
@@ -546,7 +593,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] OnTriggerEnter poke patch error: {ex.Message}");
+            LogHookError("OnTriggerEnter poke patch error", ex);
             return true;
         }
     }
@@ -581,7 +628,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] OnKeyEvent patch error: {ex.Message}");
+            LogHookError("OnKeyEvent patch error", ex);
             return true;
         }
     }
@@ -612,7 +659,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] OnCharEvent patch error: {ex.Message}");
+            LogHookError("OnCharEvent patch error", ex);
             return true;
         }
     }
@@ -658,7 +705,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] UiLib {label} hook error: {ex.Message}");
+            LogHookError($"UiLib {label} hook error", ex);
         }
         return true;
     }
@@ -704,7 +751,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] UiLib CustomEngineOnFunction hook error: {ex.Message}");
+            LogHookError("UiLib CustomEngineOnFunction hook error", ex);
         }
     }
 
@@ -721,7 +768,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] MiniMe position postfix error: {ex.Message}");
+            LogHookError("MiniMe position postfix error", ex);
         }
     }
 
@@ -756,7 +803,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Error($"[LumenicMenu] MenuPreviewRig.UpdateRendering patch error: {ex.Message}");
+            LogHookError("MenuPreviewRig.UpdateRendering patch error", ex);
             return true;
         }
     }
@@ -811,7 +858,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] ShowPage nav sync error: {ex.Message}");
+            LogHookError("ShowPage nav sync error", ex);
         }
     }
 
@@ -826,7 +873,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] {label} nav sync error: {ex.Message}");
+            LogHookError($"{label} nav sync error", ex);
         }
     }
 
@@ -863,7 +910,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] ShowGroupModeratedInstanceAlert hook error: {ex.Message}");
+            LogHookError("ShowGroupModeratedInstanceAlert hook error", ex);
         }
         return true;
     }
@@ -884,7 +931,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] CancelGroupModerationAlert hook error: {ex.Message}");
+            LogHookError("CancelGroupModerationAlert hook error", ex);
         }
         return true;
     }
@@ -899,7 +946,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] TriggerAlert hook error: {ex.Message}");
+            LogHookError("TriggerAlert hook error", ex);
         }
     }
 
@@ -913,7 +960,7 @@ internal static class GameEvents
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] TriggerConfirm hook error: {ex.Message}");
+            LogHookError("TriggerConfirm hook error", ex);
         }
     }
 

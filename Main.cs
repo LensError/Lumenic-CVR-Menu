@@ -65,7 +65,10 @@ public sealed class LumenicMenuMod : MelonMod
     private string _lastTelDate = string.Empty;
     private float _smoothedFps = 90f;
     private int _dirtyDomains = (int)StateDomain.All;
+    private int _retryDomains;
+    private float _retryDomainsAt;
     private bool _loggedTelemetryError;
+    private char _pendingHighSurrogate;
     private float _backspaceHoldSecs;
     private float _backspaceRepeatAccum;
     private float _deleteHoldSecs;
@@ -108,6 +111,8 @@ public sealed class LumenicMenuMod : MelonMod
 
         QuickMenuUI.PrepareSharedIcon();
         GameEvents.ApplyPatches(HarmonyInstance);
+        if (!GameEvents.CriticalPatchesApplied)
+            Settings.SetSessionFallback();
         GameEvents.SubscribeGameEvents();
         _liveEvents.Subscribe();
 
@@ -139,10 +144,14 @@ public sealed class LumenicMenuMod : MelonMod
 
         Hud?.Tick();
 
+        Uix?.FlushPendingSaves(Time.unscaledTime);
+        Settings.FlushPendingSave(Time.unscaledTime);
+
         bool anyEnabled = Settings.EnableMainMenu || Settings.EnableQuickMenu;
         if (!anyEnabled)
         {
             SetKeyboardInputLock(false);
+            Api.LumenicApi.Host.DrainBridgeIndependentQueues();
             return;
         }
 
@@ -155,7 +164,10 @@ public sealed class LumenicMenuMod : MelonMod
             bool mmReady = Settings.EnableMainMenu && vm != null && vm.IsReady && vm.cohtmlView != null && vm.cohtmlView.FinishedLoading;
             bool qmReady = Settings.EnableQuickMenu && qm != null && qm.IsReady && qm.cohtmlView != null && qm.cohtmlView.FinishedLoading;
             if (!mmReady && !qmReady)
+            {
+                Api.LumenicApi.Host.DrainBridgeIndependentQueues();
                 return;
+            }
 
             TryInitializeNativeHost();
             if (!_bridge.IsHealthy)
@@ -343,8 +355,6 @@ public sealed class LumenicMenuMod : MelonMod
         }
 
         Content?.FlushMainThreadActions();
-        Uix?.FlushPendingSaves(Time.unscaledTime);
-        Settings.FlushPendingSave(Time.unscaledTime);
     }
 
     public override void OnApplicationQuit()
@@ -418,6 +428,7 @@ public sealed class LumenicMenuMod : MelonMod
             : Settings.EnableQuickMenu;
 
         return enabled
+            && GameEvents.CriticalPatchesApplied
             && _bridge != null
             && _bridge.IsHealthy
             && view != null
@@ -594,8 +605,27 @@ public sealed class LumenicMenuMod : MelonMod
         if (surf == null || _bridge == null || !_bridge.IsHealthy)
             return;
 
+        if (char.IsHighSurrogate(character))
+        {
+            _pendingHighSurrogate = character;
+            return;
+        }
+
+        string text;
+        if (char.IsLowSurrogate(character))
+        {
+            if (_pendingHighSurrogate == '\0')
+                return;
+            text = new string(new[] { _pendingHighSurrogate, character });
+        }
+        else
+        {
+            text = character.ToString();
+        }
+        _pendingHighSurrogate = '\0';
+
         surf.HasDiscreteInput = true;
-        _bridge.TextInput(surfaceId, character.ToString());
+        _bridge.TextInput(surfaceId, text);
     }
 
     internal void OnMenuOpened(uint surfaceId)
@@ -833,12 +863,18 @@ public sealed class LumenicMenuMod : MelonMod
         if (!_bridge.IsHealthy || _stateBuilder == null)
             return;
 
+        if (_retryDomains != 0 && Time.unscaledTime >= _retryDomainsAt)
+        {
+            MarkStateDirty((StateDomain)_retryDomains);
+            _retryDomains = 0;
+        }
+
         StateDomain dirty = (StateDomain)Interlocked.Exchange(ref _dirtyDomains, (int)StateDomain.None);
         if (dirty == StateDomain.None)
             return;
 
         GetCurrentSurfaceDimensions(out uint mmW, out uint mmH, out uint qmW, out uint qmH);
-        _stateBuilder.PushDirtyDomains(
+        StateDomain failed = _stateBuilder.PushDirtyDomains(
             dirty,
             this,
             _images,
@@ -849,6 +885,12 @@ public sealed class LumenicMenuMod : MelonMod
             mmH,
             qmW,
             qmH);
+
+        if (failed != StateDomain.None)
+        {
+            _retryDomains |= (int)failed;
+            _retryDomainsAt = Time.unscaledTime + 2f;
+        }
     }
 
     private void FallbackToVanilla(string reason)
@@ -857,8 +899,7 @@ public sealed class LumenicMenuMod : MelonMod
         SetKeyboardInputLock(false);
         _mainSurface?.ClearLiveOverlay();
         _quickSurface?.ClearLiveOverlay();
-        Settings.SetEnableMainMenu(false);
-        Settings.SetEnableQuickMenu(false);
+        Settings.SetSessionFallback();
         AvatarSettingsBridge.RefreshPreviewRendering();
         MenuSurfaceHost.RestoreVanillaFrame(ViewManager.Instance?.cohtmlView);
         MenuSurfaceHost.RestoreVanillaFrame(CVR_MenuManager.Instance?.cohtmlView);
@@ -888,36 +929,40 @@ public sealed class LumenicMenuMod : MelonMod
 
     private void CleanupAll()
     {
-        Settings.FlushPendingSave(0f, force: true);
-        Uix?.FlushPendingSaves(0f, force: true);
-        Uix?.Dispose();
+        Step(() => Settings.FlushPendingSave(0f, force: true));
+        Step(() => Uix?.FlushPendingSaves(0f, force: true));
+        Step(() => Uix?.Dispose());
         Uix = null;
-        RecentHistory?.FlushSave();
-        PinnedContent?.FlushSave();
-        Settings.OnSettingsChanged -= OnSettingsChanged;
-        _liveEvents?.Unsubscribe();
-        GameEvents.UnsubscribeGameEvents();
-        try { HarmonyInstance.UnpatchSelf(); } catch { }
-        SetKeyboardInputLock(false);
+        Step(() => RecentHistory?.FlushSave());
+        Step(() => PinnedContent?.FlushSave());
+        Step(() => Settings.OnSettingsChanged -= OnSettingsChanged);
+        Step(() => _liveEvents?.Unsubscribe());
+        Step(GameEvents.UnsubscribeGameEvents);
+        Step(() => HarmonyInstance.UnpatchSelf());
+        Step(() => SetKeyboardInputLock(false));
 
-        _mainSurface?.DetachAndDispose(_bridge);
+        Step(() => _mainSurface?.DetachAndDispose(_bridge));
         _mainSurface = null;
-        _quickSurface?.DetachAndDispose(_bridge);
+        Step(() => _quickSurface?.DetachAndDispose(_bridge));
         _quickSurface = null;
 
-        AvatarStageManager.RestoreMiniMeScale();
+        Step(AvatarStageManager.RestoreMiniMeScale);
+        Step(PlayerPreviewRig.DisposeInstance);
+        Step(UiSoundPlayer.Dispose);
 
-        PlayerPreviewRig.DisposeInstance();
-
-        UiSoundPlayer.Dispose();
-
-        _images?.Dispose();
+        Step(() => _images?.Dispose());
         _images = null;
 
-        _bridge?.Dispose();
+        Step(() => _bridge?.Dispose());
         _bridge = null;
 
-        Hud?.Dispose();
+        Step(() => Hud?.Dispose());
         Hud = null;
+    }
+
+    private static void Step(Action action)
+    {
+        try { action(); }
+        catch (Exception ex) { MelonLogger.Warning($"[LumenicMenu] Cleanup step failed: {ex.Message}"); }
     }
 }

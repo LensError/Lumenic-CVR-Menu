@@ -312,28 +312,28 @@ public static class LumenicApi
         }
     }
 
-    internal static void NotifyReady()
-    {
-        try { OnReady?.Invoke(); }
-        catch (Exception ex) { MelonLoader.MelonLogger.Error($"[LumenicApi] OnReady subscriber failed: {ex}"); }
-    }
+    internal static void NotifyReady() => Raise(OnReady, "OnReady", h => ((Action)h)());
 
-    internal static void NotifyQuickMenuToggled(bool open)
-    {
-        try { OnQuickMenuToggled?.Invoke(open); }
-        catch (Exception ex) { MelonLoader.MelonLogger.Error($"[LumenicApi] OnQuickMenuToggled subscriber failed: {ex}"); }
-    }
+    internal static void NotifyQuickMenuToggled(bool open) => Raise(OnQuickMenuToggled, "OnQuickMenuToggled", h => ((Action<bool>)h)(open));
 
-    internal static void NotifyMainMenuToggled(bool open)
-    {
-        try { OnMainMenuToggled?.Invoke(open); }
-        catch (Exception ex) { MelonLoader.MelonLogger.Error($"[LumenicApi] OnMainMenuToggled subscriber failed: {ex}"); }
-    }
+    internal static void NotifyMainMenuToggled(bool open) => Raise(OnMainMenuToggled, "OnMainMenuToggled", h => ((Action<bool>)h)(open));
 
     internal static void NotifyLanguageChanged(string code)
     {
-        try { OnLanguageChanged?.Invoke(string.IsNullOrWhiteSpace(code) ? "en" : code.Trim()); }
-        catch (Exception ex) { MelonLoader.MelonLogger.Error($"[LumenicApi] OnLanguageChanged subscriber failed: {ex}"); }
+        string normalized = string.IsNullOrWhiteSpace(code) ? "en" : code.Trim();
+        Raise(OnLanguageChanged, "OnLanguageChanged", h => ((Action<string>)h)(normalized));
+    }
+
+    private static void Raise(Delegate handlers, string name, Action<Delegate> invoke)
+    {
+        if (handlers == null)
+            return;
+
+        foreach (Delegate handler in handlers.GetInvocationList())
+        {
+            try { invoke(handler); }
+            catch (Exception ex) { MelonLoader.MelonLogger.Error($"[LumenicApi] {name} subscriber failed: {ex}"); }
+        }
     }
 
     public static ExtTabHandle RegisterQuickMenuTab(string modId, ExtTabOptions options, Action<UiBuilder> build)

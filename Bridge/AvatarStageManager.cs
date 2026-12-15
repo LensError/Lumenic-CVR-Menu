@@ -15,6 +15,8 @@ internal static class AvatarStageManager
     private static readonly FieldInfo MiniMeCloneHolderField =
         AccessTools.Field(typeof(MiniMe), "_cloneHolderObject");
 
+    private static Vector3 _originalScale = Vector3.one;
+
     /// <summary>
     /// Called from the Harmony postfix on MiniMe.UpdateQuickMenuPosition.
     /// Zero-scales MiniMe while Lumenic Quick Menu is active without mutating activeSelf.
@@ -28,6 +30,9 @@ internal static class AvatarStageManager
         if (cloneHolder == null || !cloneHolder.activeSelf)
             return;
 
+        Vector3 current = cloneHolder.transform.localScale;
+        if (current != Vector3.zero)
+            _originalScale = current;
         cloneHolder.transform.localScale = Vector3.zero;
     }
 
@@ -38,7 +43,7 @@ internal static class AvatarStageManager
             if (MiniMeCloneHolderField?.GetValue(null) is GameObject cloneHolder && cloneHolder != null)
             {
                 if (cloneHolder.transform.localScale == Vector3.zero)
-                    cloneHolder.transform.localScale = Vector3.one;
+                    cloneHolder.transform.localScale = _originalScale;
             }
         }
         catch

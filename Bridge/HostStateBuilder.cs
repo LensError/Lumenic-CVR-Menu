@@ -38,7 +38,7 @@ internal enum StateDomain
     Settings = 1 << 5,
     AvatarSettings = 1 << 6,
     Uix = 1 << 7,
-    All = Core | StaticCatalog | UiLib | Content | Social | Settings | AvatarSettings | Uix
+    All = Core | UiLib | Content | Social | Settings | AvatarSettings | Uix
 }
 
 /// <summary>
@@ -216,6 +216,13 @@ internal sealed class HostStateBuilder
         public bool perf_logging;
     }
 
+    private static readonly JsonSerializerSettings SnapshotJsonSettings = new JsonSerializerSettings
+    {
+        FloatFormatHandling = FloatFormatHandling.DefaultValue
+    };
+
+    private static string SerializeSnapshot(object value) => JsonConvert.SerializeObject(value, SnapshotJsonSettings);
+
     private string _lastCoreJson = string.Empty;
     private string _lastUiLibJson = string.Empty;
     private string _lastContentJson = string.Empty;
@@ -235,6 +242,7 @@ internal sealed class HostStateBuilder
         _lastAvatarSettingsJson = string.Empty;
         _lastUixJson = string.Empty;
         _staticCatalogPushed = false;
+        _staticCatalog = null;
     }
 
     public void ReadTelemetry(
@@ -255,7 +263,7 @@ internal sealed class HostStateBuilder
         voicePing = GetVoicePing();
     }
 
-    public void PushDirtyDomains(
+    public StateDomain PushDirtyDomains(
         StateDomain dirty,
         LumenicMenuMod mod,
         ImageLoaderService images,
@@ -268,120 +276,184 @@ internal sealed class HostStateBuilder
         uint qmH)
     {
         if (bridge == null || !bridge.IsHealthy)
-            return;
+            return StateDomain.None;
 
+        StateDomain failed = StateDomain.None;
         bool mainVisible = ViewManager.Instance != null && ViewManager.Instance.IsViewShown;
         bool quickVisible = CVR_MenuManager.Instance != null && CVR_MenuManager.Instance.IsViewShown;
 
-        if (!_staticCatalogPushed || (dirty & StateDomain.StaticCatalog) != 0)
+        try
         {
-            EnsurePlayerColorCatalog();
-            string catalogJson = JsonConvert.SerializeObject(new StaticCatalogDto
+            if (!_staticCatalogPushed || (dirty & StateDomain.StaticCatalog) != 0)
             {
-                player_color_presets = _cachedColorPresets,
-                player_color_swatches = _cachedColorSwatches,
-                whats_new_notes = ModUpdateService.BundledChangelog,
-                available_locales = LocaleLoader.DiscoverAvailableLocales()
-            });
-            if (bridge.PushDomainJson(NativeBridge.DomainStaticCatalog, catalogJson))
-            {
-                _staticCatalogPushed = true;
-            }
-            else
-            {
-                MelonLogger.Warning($"[LumenicMenu] PushDomainJson(StaticCatalog) failed: {bridge.GetLastError()}");
+                if ((dirty & StateDomain.StaticCatalog) != 0)
+                    _staticCatalog = null;
+                string catalogJson = SerializeSnapshot(GetStaticCatalog());
+                if (bridge.PushDomainJson(NativeBridge.DomainStaticCatalog, catalogJson))
+                {
+                    _staticCatalogPushed = true;
+                }
+                else
+                {
+                    MelonLogger.Warning($"[LumenicMenu] PushDomainJson(StaticCatalog) failed: {bridge.GetLastError()}");
+                }
             }
         }
+        catch (Exception ex) { failed |= StateDomain.StaticCatalog; LogDomainFailure("StaticCatalog", ex); }
 
-        if ((dirty & StateDomain.Core) != 0 || string.IsNullOrEmpty(_lastCoreJson))
+        try
         {
-            string coreJson = BuildCoreJson(mod, images, mainSurface, quickSurface, mainVisible, mmW, mmH, qmW, qmH);
-            PushIfChanged(bridge, NativeBridge.DomainCore, "Core", coreJson, ref _lastCoreJson);
-        }
-
-        if (quickVisible && ((dirty & StateDomain.UiLib) != 0 || string.IsNullOrEmpty(_lastUiLibJson)))
-        {
-            object uiLibSnap = mod.UiLib?.BuildSnapshot(images);
-            if (uiLibSnap != null)
+            if ((dirty & StateDomain.Core) != 0 || string.IsNullOrEmpty(_lastCoreJson))
             {
-                string uiLibJson = JsonConvert.SerializeObject(uiLibSnap);
-                PushIfChanged(bridge, NativeBridge.DomainUiLib, "UiLib", uiLibJson, ref _lastUiLibJson);
+                string coreJson = BuildCoreJson(mod, images, mainSurface, quickSurface, mainVisible, mmW, mmH, qmW, qmH);
+                PushIfChanged(bridge, NativeBridge.DomainCore, "Core", coreJson, ref _lastCoreJson);
             }
         }
+        catch (Exception ex) { failed |= StateDomain.Core; LogDomainFailure("Core", ex); }
 
-        if (quickVisible && !mainVisible)
+        try
         {
-            mod.Social?.EnsureLocalProfileLoaded();
-        }
-
-        bool contentQmDirty = mod.Content != null && mod.Content.ConsumeQmDirty();
-        if (contentQmDirty || (mainVisible && ((dirty & StateDomain.Content) != 0 || string.IsNullOrEmpty(_lastContentJson))))
-        {
-            object contentSnap = mod.Content?.BuildSnapshot(
-                mainVisible ? images : null,
-                quickVisible ? images : null);
-            if (contentSnap != null)
+            if (quickVisible && ((dirty & StateDomain.UiLib) != 0 || string.IsNullOrEmpty(_lastUiLibJson)))
             {
-                string contentJson = JsonConvert.SerializeObject(contentSnap);
-                PushIfChanged(bridge, NativeBridge.DomainContent, "Content", contentJson, ref _lastContentJson);
+                object uiLibSnap = mod.UiLib?.BuildSnapshot(images);
+                if (uiLibSnap != null)
+                {
+                    string uiLibJson = SerializeSnapshot(uiLibSnap);
+                    PushIfChanged(bridge, NativeBridge.DomainUiLib, "UiLib", uiLibJson, ref _lastUiLibJson);
+                }
             }
         }
+        catch (Exception ex) { failed |= StateDomain.UiLib; LogDomainFailure("UiLib", ex); }
 
-        bool socialQmDirty = mod.Social != null && mod.Social.ConsumeQmDirty();
-        if (socialQmDirty || (mainVisible && ((dirty & StateDomain.Social) != 0 || string.IsNullOrEmpty(_lastSocialJson))))
+        try
         {
-            if (mainVisible)
+            if (quickVisible && !mainVisible)
             {
-                mod.Social?.EnsureHomeFeedsLoaded();
+                mod.Social?.EnsureLocalProfileLoaded();
             }
-            var socialDom = new SocialDomainDto
-            {
-                online_friends = mod.Social?.BuildOnlineFriendsLeaflet() ?? new List<object>(),
-                active_worlds = mod.Social?.BuildActiveWorldsLeaflet() ?? new List<object>(),
-                activity_feed = mod.Social?.BuildActivityFeed() ?? new List<object>(),
-                social = mod.Social?.BuildSocialSnapshot(mainVisible ? images : null)
-            };
-            string socialJson = JsonConvert.SerializeObject(socialDom);
-            PushIfChanged(bridge, NativeBridge.DomainSocial, "Social", socialJson, ref _lastSocialJson);
         }
+        catch (Exception ex) { failed |= StateDomain.Social; LogDomainFailure("Social", ex); }
 
-        if (mainVisible && ((dirty & StateDomain.Settings) != 0 || string.IsNullOrEmpty(_lastSettingsJson)))
+        try
         {
-            string settingsJson = JsonConvert.SerializeObject(new
+            bool contentQmDirty = mod.Content != null && mod.Content.ConsumeQmDirty();
+            if (contentQmDirty || (mainVisible && ((dirty & StateDomain.Content) != 0 || string.IsNullOrEmpty(_lastContentJson))))
             {
-                items = SettingsBridge.BuildItems(),
-                legal_docs = mod.LegalDocs?.BuildSnapshot()
-            });
-            PushIfChanged(bridge, NativeBridge.DomainSettings, "Settings", settingsJson, ref _lastSettingsJson);
+                object contentSnap = mod.Content?.BuildSnapshot(
+                    mainVisible ? images : null,
+                    quickVisible ? images : null);
+                if (contentSnap != null)
+                {
+                    string contentJson = SerializeSnapshot(contentSnap);
+                    PushIfChanged(bridge, NativeBridge.DomainContent, "Content", contentJson, ref _lastContentJson);
+                }
+            }
         }
+        catch (Exception ex) { failed |= StateDomain.Content; LogDomainFailure("Content", ex); }
 
-        if ((mainVisible || quickVisible) && ((dirty & StateDomain.AvatarSettings) != 0 || string.IsNullOrEmpty(_lastAvatarSettingsJson)))
+        try
         {
-            string avatarJson = JsonConvert.SerializeObject(AvatarSettingsBridge.BuildSnapshot());
-            PushIfChanged(bridge, NativeBridge.DomainAvatarSettings, "AvatarSettings", avatarJson, ref _lastAvatarSettingsJson);
-        }
-
-        if (mainVisible && ((dirty & StateDomain.Uix) != 0 || string.IsNullOrEmpty(_lastUixJson)))
-        {
-            bool mowodsAvailable = mod.Mowods != null && mod.Mowods.IsAvailable;
-            bool uixAvailable = mod.Uix != null && mod.Uix.IsAvailable;
-            bool bothAvailable = mowodsAvailable && uixAvailable;
-            string source = bothAvailable
-                ? (mod.PreferredModSettingsSource == "uix" ? "uix" : "mowods")
-                : (mowodsAvailable ? "mowods" : (uixAvailable ? "uix" : string.Empty));
-            object categories = source == "mowods"
-                ? mod.Mowods.BuildCategoriesSnapshot()
-                : (source == "uix" ? mod.Uix.BuildCategoriesSnapshot() : Array.Empty<object>());
-            var uixDom = new UixDomainDto
+            bool socialQmDirty = mod.Social != null && mod.Social.ConsumeQmDirty();
+            if (socialQmDirty || (mainVisible && ((dirty & StateDomain.Social) != 0 || string.IsNullOrEmpty(_lastSocialJson))))
             {
-                uix_available = mowodsAvailable || uixAvailable,
-                mod_settings_source = source,
-                mod_settings_both_available = bothAvailable,
-                uix_categories = categories
-            };
-            string uixJson = JsonConvert.SerializeObject(uixDom);
-            PushIfChanged(bridge, NativeBridge.DomainUix, "Uix", uixJson, ref _lastUixJson);
+                if (mainVisible)
+                {
+                    mod.Social?.EnsureHomeFeedsLoaded();
+                }
+                var socialDom = new SocialDomainDto
+                {
+                    online_friends = mod.Social?.BuildOnlineFriendsLeaflet() ?? new List<object>(),
+                    active_worlds = mod.Social?.BuildActiveWorldsLeaflet() ?? new List<object>(),
+                    activity_feed = mod.Social?.BuildActivityFeed() ?? new List<object>(),
+                    social = mod.Social?.BuildSocialSnapshot(mainVisible ? images : null)
+                };
+                string socialJson = SerializeSnapshot(socialDom);
+                PushIfChanged(bridge, NativeBridge.DomainSocial, "Social", socialJson, ref _lastSocialJson);
+            }
         }
+        catch (Exception ex) { failed |= StateDomain.Social; LogDomainFailure("Social", ex); }
+
+        try
+        {
+            if (mainVisible && ((dirty & StateDomain.Settings) != 0 || string.IsNullOrEmpty(_lastSettingsJson)))
+            {
+                string settingsJson = SerializeSnapshot(new
+                {
+                    items = SettingsBridge.BuildItems(),
+                    legal_docs = mod.LegalDocs?.BuildSnapshot()
+                });
+                PushIfChanged(bridge, NativeBridge.DomainSettings, "Settings", settingsJson, ref _lastSettingsJson);
+            }
+        }
+        catch (Exception ex) { failed |= StateDomain.Settings; LogDomainFailure("Settings", ex); }
+
+        try
+        {
+            if ((mainVisible || quickVisible) && ((dirty & StateDomain.AvatarSettings) != 0 || string.IsNullOrEmpty(_lastAvatarSettingsJson)))
+            {
+                string avatarJson = SerializeSnapshot(AvatarSettingsBridge.BuildSnapshot());
+                PushIfChanged(bridge, NativeBridge.DomainAvatarSettings, "AvatarSettings", avatarJson, ref _lastAvatarSettingsJson);
+            }
+        }
+        catch (Exception ex) { failed |= StateDomain.AvatarSettings; LogDomainFailure("AvatarSettings", ex); }
+
+        try
+        {
+            if (mainVisible && ((dirty & StateDomain.Uix) != 0 || string.IsNullOrEmpty(_lastUixJson)))
+            {
+                bool mowodsAvailable = mod.Mowods != null && mod.Mowods.IsAvailable;
+                bool uixAvailable = mod.Uix != null && mod.Uix.IsAvailable;
+                bool bothAvailable = mowodsAvailable && uixAvailable;
+                string source = bothAvailable
+                    ? (mod.PreferredModSettingsSource == "uix" ? "uix" : "mowods")
+                    : (mowodsAvailable ? "mowods" : (uixAvailable ? "uix" : string.Empty));
+                object categories = source == "mowods"
+                    ? mod.Mowods.BuildCategoriesSnapshot()
+                    : (source == "uix" ? mod.Uix.BuildCategoriesSnapshot() : Array.Empty<object>());
+                var uixDom = new UixDomainDto
+                {
+                    uix_available = mowodsAvailable || uixAvailable,
+                    mod_settings_source = source,
+                    mod_settings_both_available = bothAvailable,
+                    uix_categories = categories
+                };
+                string uixJson = SerializeSnapshot(uixDom);
+                PushIfChanged(bridge, NativeBridge.DomainUix, "Uix", uixJson, ref _lastUixJson);
+            }
+        }
+        catch (Exception ex) { failed |= StateDomain.Uix; LogDomainFailure("Uix", ex); }
+
+        return failed;
+    }
+
+    private static float _lastDomainFailureLogTime = -100f;
+
+    private static void LogDomainFailure(string domain, Exception ex)
+    {
+        float now = Time.unscaledTime;
+        if (now - _lastDomainFailureLogTime < 10f)
+            return;
+
+        _lastDomainFailureLogTime = now;
+        MelonLogger.Error($"[LumenicMenu] State domain '{domain}' failed (retrying): {ex}");
+    }
+
+    private StaticCatalogDto _staticCatalog;
+
+    private StaticCatalogDto GetStaticCatalog()
+    {
+        if (_staticCatalog != null)
+            return _staticCatalog;
+
+        EnsurePlayerColorCatalog();
+        _staticCatalog = new StaticCatalogDto
+        {
+            player_color_presets = _cachedColorPresets,
+            player_color_swatches = _cachedColorSwatches,
+            whats_new_notes = ModUpdateService.BundledChangelog,
+            available_locales = LocaleLoader.DiscoverAvailableLocales()
+        };
+        return _staticCatalog;
     }
 
     private static void PushIfChanged(NativeBridge bridge, uint domainId, string label, string json, ref string lastJson)
@@ -659,7 +731,7 @@ internal sealed class HostStateBuilder
             perf_logging = Settings.PerfLogging
         };
 
-        return JsonConvert.SerializeObject(dto);
+        return SerializeSnapshot(dto);
     }
 
     private static string[] ParseOrderCsv(string csv)

@@ -112,11 +112,11 @@ internal static class QuickMenuUI
         _suppressCallbacks = true;
         try
         {
-            if (_mainMenuToggle != null)
+            if (_mainMenuToggle != null && _mainMenuToggle.ToggleValue != Settings.EnableMainMenu)
                 _mainMenuToggle.ToggleValue = Settings.EnableMainMenu;
-            if (_quickMenuToggle != null)
+            if (_quickMenuToggle != null && _quickMenuToggle.ToggleValue != Settings.EnableQuickMenu)
                 _quickMenuToggle.ToggleValue = Settings.EnableQuickMenu;
-            if (_hudToggle != null)
+            if (_hudToggle != null && _hudToggle.ToggleValue != Settings.EnableHud)
                 _hudToggle.ToggleValue = Settings.EnableHud;
         }
         catch
