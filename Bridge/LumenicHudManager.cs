@@ -212,17 +212,10 @@ internal sealed class LumenicHudManager : IDisposable
     private bool _hasVotes;
     private bool _hasAlerts;
     private bool _hasInfo;
-    private bool _testFriends;
-    private bool _testInvites;
-    private bool _testVotes;
-    private bool _testAlerts;
-    private bool _testInfo;
 
     // ChatBox / Portal state
     private string _chatOrPortalText = string.Empty;
     private bool _chatOrPortalActive;
-    private bool _isTestPortalActive;
-    private float _portalPulsePhase;
     private float _previewAllUntil;
 
     public void TriggerLayoutPreview(float seconds = 3.5f)
@@ -662,7 +655,6 @@ internal sealed class LumenicHudManager : IDisposable
         _chatOrPortalActive = active;
         if (active)
         {
-            _portalPulsePhase = 0f;
             TouchActivity();
         }
     }
@@ -675,58 +667,6 @@ internal sealed class LumenicHudManager : IDisposable
         _cachedPortal = source;
         if (PortalTextField?.GetValue(source) is TMP_Text tmp && tmp.enabled)
             tmp.enabled = false;
-    }
-
-    // --- QuickMenu Test Helpers ---
-
-    public void TriggerTestBadge(string kind)
-    {
-        switch (kind)
-        {
-            case "friends": _testFriends = !_testFriends; break;
-            case "invites": _testInvites = !_testInvites; break;
-            case "votes": _testVotes = !_testVotes; break;
-            case "alerts": _testAlerts = !_testAlerts; break;
-            case "info": _testInfo = !_testInfo; break;
-        }
-        TouchActivity();
-    }
-
-    public void ToggleTestPortal()
-    {
-        _isTestPortalActive = !_isTestPortalActive;
-        if (_isTestPortalActive)
-        {
-            SetChatOrPortalText("<b><color=#38BDF8>Portal Ready</color></b>  <size=85%><color=#99A7C3>Look at portal to enter</color></size>");
-            SetChatOrPortalActive(true);
-        }
-        else
-        {
-            SetChatOrPortalActive(false);
-        }
-    }
-
-    public void TriggerTestChatBox()
-    {
-        SetChatOrPortalText("<b><color=#38BDF8>LensError</color></b>\n<size=90%>Hello from the unified Lumenic HUD!</size>");
-        SetChatOrPortalActive(true);
-        _isTestPortalActive = false;
-    }
-
-    public void ClearAllTests()
-    {
-        _testFriends = false;
-        _testInvites = false;
-        _testVotes = false;
-        _testAlerts = false;
-        _testInfo = false;
-        _isTestPortalActive = false;
-        _chatOrPortalActive = false;
-        _chatOrPortalText = string.Empty;
-        ClearToasts();
-        _joinFeed.Clear();
-        _feedDirty = true;
-        SetPropPreview(false, string.Empty, string.Empty);
     }
 
     private void TouchActivity()
@@ -1526,11 +1466,11 @@ internal sealed class LumenicHudManager : IDisposable
 
     private void UpdateNotificationBadges(bool previewAll)
     {
-        bool f = _hasFriends || _testFriends || previewAll;
-        bool inv = _hasInvites || _testInvites || previewAll;
-        bool v = _hasVotes || _testVotes || previewAll;
-        bool a = _hasAlerts || _testAlerts || previewAll;
-        bool info = _hasInfo || _testInfo || previewAll;
+        bool f = _hasFriends || previewAll;
+        bool inv = _hasInvites || previewAll;
+        bool v = _hasVotes || previewAll;
+        bool a = _hasAlerts || previewAll;
+        bool info = _hasInfo || previewAll;
 
         if (_badgeFriends != null && _badgeFriends.activeSelf != f) _badgeFriends.SetActive(f);
         if (_badgeInvites != null && _badgeInvites.activeSelf != inv) _badgeInvites.SetActive(inv);
@@ -1705,15 +1645,7 @@ internal sealed class LumenicHudManager : IDisposable
             LayoutRebuilder.ForceRebuildLayoutImmediate(_bottomCenterCard.GetComponent<RectTransform>());
         }
 
-        if (_isTestPortalActive)
-        {
-            _portalPulsePhase += Time.unscaledDeltaTime;
-            _bottomCenterGroup.alpha = Mathf.Lerp(0.72f, 1.0f, Mathf.PingPong(_portalPulsePhase / 1.1f, 1f));
-        }
-        else
-        {
-            _bottomCenterGroup.alpha = 1f;
-        }
+        _bottomCenterGroup.alpha = 1f;
     }
 
     // --- UGUI Builders ---
