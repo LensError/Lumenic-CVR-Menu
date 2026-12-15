@@ -14,6 +14,7 @@ using ABI_RC.Core.PropManagement;
 using ABI_RC.Core.Savior;
 using ABI_RC.Core.UI;
 using ABI_RC.Core.UI.UIRework.Managers;
+using ABI_RC.Systems.Audio;
 using ABI_RC.Systems.Camera;
 using ABI_RC.Systems.IK;
 using ABI_RC.Systems.InputManagement;
@@ -160,8 +161,7 @@ internal static class CoreActions
             mod.MarkStateDirty(StateDomain.Core);
         };
 
-        // [CVR-COMPAT: audio-management-ns]
-        map["ToggleMute"] = (_, mod) => { GameCompat.ToggleMicrophone(); mod.MarkStateDirty(StateDomain.Core); };
+        map["ToggleMute"] = (_, mod) => { AudioManagement.ToggleMicrophone(); mod.MarkStateDirty(StateDomain.Core); };
         map["ToggleFlight"] = (_, mod) =>
         {
             var cc = PlayerSetup.Instance?.CharacterController;
@@ -352,16 +352,20 @@ internal static class CoreActions
         map["SetAudioVolume"] = (obj, mod) =>
         {
             string key = obj.Value<string>("key");
-            if (key == "AudioMaster" || key == "AudioPlayerVoice" || key == "AudioVideoPlayer")
+            string levelKey = key switch
             {
-                var settings = MetaPort.Instance?.settings;
-                // [CVR-COMPAT: audio-level-settings]
-                int maxVol = GameCompat.GetMaxAudioVolumePercent(settings);
-                string resolvedKey = GameCompat.ResolveAudioSettingKey(settings, key);
-                int clamped = Mathf.Clamp(obj.Value<int>("value"), 0, maxVol);
-                settings?.SetSetting(resolvedKey, clamped.ToString());
-                mod.MarkStateDirty(StateDomain.Core | StateDomain.Settings);
-            }
+                "AudioMaster" => AudioManagement.MasterVolumeSetting,
+                "AudioPlayerVoice" => AudioManagement.PlayerVoiceVolumeSetting,
+                "AudioVideoPlayer" => AudioManagement.VideoPlayerVolumeSetting,
+                _ => null
+            };
+            if (levelKey == null)
+                return;
+
+            int maxVol = Mathf.RoundToInt(AudioManagement.MaxVolumeLevel * 100f);
+            int clamped = Mathf.Clamp(obj.Value<int>("value"), 0, maxVol);
+            MetaPort.Instance?.settings?.SetSetting(levelKey, clamped.ToString());
+            mod.MarkStateDirty(StateDomain.Core | StateDomain.Settings);
         };
 
         map["NotificationButtonClick"] = (obj, mod) =>

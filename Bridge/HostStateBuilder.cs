@@ -14,6 +14,7 @@ using LumenicMenu.Api;
 using ABI_RC.Core.Savior;
 using ABI_RC.Core.UI;
 using ABI_RC.Core.UI.UIMessage;
+using ABI_RC.Systems.Audio;
 using ABI_RC.Systems.Camera;
 using ABI_RC.Systems.Communications;
 using ABI_RC.Systems.IK;
@@ -494,17 +495,10 @@ internal sealed class HostStateBuilder
         bool fbtAvail = body != null && (body.IsCalibrated || body.FullBodyAvailable);
         bool fbtEnabled = body != null && body.FullBodyEnabled;
 
-        // [CVR-COMPAT: audio-level-settings]
-        int audioVolumeMax = GameCompat.GetMaxAudioVolumePercent(settings);
-        int audioMaster = settings != null
-            ? settings.GetSettingsInt(GameCompat.ResolveAudioSettingKey(settings, "AudioMaster"), 100)
-            : 100;
-        int audioVoice = settings != null
-            ? settings.GetSettingsInt(GameCompat.ResolveAudioSettingKey(settings, "AudioPlayerVoice"), 100)
-            : 100;
-        int audioVideo = settings != null
-            ? settings.GetSettingsInt(GameCompat.ResolveAudioSettingKey(settings, "AudioVideoPlayer"), 100)
-            : 100;
+        int audioVolumeMax = Mathf.RoundToInt(AudioManagement.MaxVolumeLevel * 100f);
+        int audioMaster = settings?.GetSettingsInt(AudioManagement.MasterVolumeSetting, 100) ?? 100;
+        int audioVoice = settings?.GetSettingsInt(AudioManagement.PlayerVoiceVolumeSetting, 100) ?? 100;
+        int audioVideo = settings?.GetSettingsInt(AudioManagement.VideoPlayerVolumeSetting, 100) ?? 100;
 
         Color32 p1 = PlayerColorsManager.CurrentColors.PrimaryColor;
         Color32 p2 = PlayerColorsManager.CurrentColors.SecondaryColor;

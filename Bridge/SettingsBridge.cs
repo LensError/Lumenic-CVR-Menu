@@ -322,18 +322,7 @@ internal static class SettingsBridge
 
     private static readonly Dictionary<string, SliderSpec> IntSliders = new Dictionary<string, SliderSpec>(StringComparer.Ordinal)
     {
-        ["AudioMaster"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        ["AudioPlayerVoice"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        ["AudioWorldSFX"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
         ["AudioWorldBGM"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        ["AudioAvatar"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        ["AudioProp"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        ["AudioUi"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        ["AudioVideoPlayer"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        ["AudioChatBox"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        ["AudioTTSVolume"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        ["AudioLocalTTSVolume"] = new SliderSpec { Min = 0, Max = 100, Unit = "%" },
-        // [CVR-COMPAT: audio-level-settings]
         ["AudioMasterLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
         ["AudioPlayerVoiceLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
         ["AudioWorldSFXLevel"] = new SliderSpec { Min = 0, Max = 150, Unit = "%" },
@@ -387,13 +376,25 @@ internal static class SettingsBridge
         ["ExperimentalMaxConcurrentDownloads"] = new SliderSpec { Min = 1, Max = 10, Unit = "" }
     };
 
+    private static readonly HashSet<string> LegacyAudioVolumeKeys = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "AudioMaster",
+        "AudioPlayerVoice",
+        "AudioWorldSFX",
+        "AudioAvatar",
+        "AudioUi",
+        "AudioProp",
+        "AudioVideoPlayer",
+        "AudioChatBox",
+        "AudioTTSVolume",
+        "AudioLocalTTSVolume"
+    };
+
     private struct FloatSliderSpec { public float Min; public float Max; public string Unit; }
 
     private static readonly Dictionary<string, FloatSliderSpec> FloatSliders = new Dictionary<string, FloatSliderSpec>(StringComparer.Ordinal)
     {
         ["GraphicsUIOpacity"] = new FloatSliderSpec { Min = 50f, Max = 100f, Unit = "%" },
-        // [CVR-COMPAT: hud-vignette-typo]
-        ["HUDCustomizationVRVingetteStrength"] = new FloatSliderSpec { Min = 0f, Max = 100f, Unit = "%" },
         ["HUDCustomizationVRVignetteStrength"] = new FloatSliderSpec { Min = 0f, Max = 100f, Unit = "%" },
         ["HUDCustomizationShardTimeoutMinutes"] = new FloatSliderSpec { Min = 1f, Max = 60f, Unit = "min" },
         ["GravityRotationInterval"] = new FloatSliderSpec { Min = 0.1f, Max = 5f, Unit = "s" },
@@ -448,9 +449,6 @@ internal static class SettingsBridge
             return items;
         }
 
-        // [CVR-COMPAT: audio-level-settings]
-        bool hasAudioLevels = dict.ContainsKey("AudioMasterLevel");
-
         var ordered = dict
             .OrderBy(k => OgMeta.TryGetValue(k.Key, out var m) ? m.Order : int.MaxValue)
             .ThenBy(k => k.Key, StringComparer.OrdinalIgnoreCase);
@@ -462,8 +460,7 @@ internal static class SettingsBridge
             if (string.IsNullOrEmpty(key) || valObj == null)
                 continue;
 
-            // [CVR-COMPAT: audio-level-settings]
-            if (GameCompat.IsSupersededLegacyAudioKey(key, hasAudioLevels))
+            if (LegacyAudioVolumeKeys.Contains(key))
                 continue;
 
             OgMeta.TryGetValue(key, out OgSettingMeta og);

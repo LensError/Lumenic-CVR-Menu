@@ -1,5 +1,6 @@
 using System;
 using ABI_RC.Core.Savior;
+using ABI_RC.Systems.Audio;
 using UnityEngine;
 
 namespace LumenicMenu.Bridge;
@@ -176,11 +177,8 @@ internal static class UiSoundPlayer
             if (settings == null)
                 return 0.75f;
 
-            // [CVR-COMPAT: audio-level-settings]
-            string masterKey = GameCompat.ResolveAudioSettingKey(settings, "AudioMaster");
-            string uiKey = GameCompat.ResolveAudioSettingKey(settings, "AudioUi");
-            float master = Mathf.Clamp(settings.GetSettingsInt(masterKey, 100) / 100f, 0f, 1.5f);
-            float uiVol = Mathf.Clamp(settings.GetSettingsInt(uiKey, 100) / 100f, 0f, 1.5f);
+            float master = Mathf.Clamp(settings.GetSettingsInt(AudioManagement.MasterVolumeSetting, 100) / 100f, 0f, AudioManagement.MaxVolumeLevel);
+            float uiVol = Mathf.Clamp(settings.GetSettingsInt(AudioManagement.UiVolumeSetting, 100) / 100f, 0f, AudioManagement.MaxVolumeLevel);
             return Mathf.Clamp01(master * uiVol * 0.85f * Settings.UiClickVolume);
         }
         catch
