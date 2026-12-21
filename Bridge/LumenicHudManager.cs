@@ -212,17 +212,10 @@ internal sealed class LumenicHudManager : IDisposable
     private bool _hasVotes;
     private bool _hasAlerts;
     private bool _hasInfo;
-    private bool _testFriends;
-    private bool _testInvites;
-    private bool _testVotes;
-    private bool _testAlerts;
-    private bool _testInfo;
 
     // ChatBox / Portal state
     private string _chatOrPortalText = string.Empty;
     private bool _chatOrPortalActive;
-    private bool _isTestPortalActive;
-    private float _portalPulsePhase;
     private float _previewAllUntil;
 
     public void TriggerLayoutPreview(float seconds = 3.5f)
@@ -232,19 +225,25 @@ internal sealed class LumenicHudManager : IDisposable
         _lastActivityTime = now;
     }
 
+    private static CohtmlHud _vanillaHudOwner;
+    private static CohtmlControlledView _vanillaHudView;
+    private static float _nextVanillaHudViewResolve;
+
     public static bool IsVanillaHudView(CohtmlControlledView view)
     {
         if (!CohtmlHud.IsReady || view == null || CohtmlHud.Instance == null || CohtmlHudViewField == null)
             return false;
 
-        try
+        CohtmlHud hud = CohtmlHud.Instance;
+        if (!ReferenceEquals(_vanillaHudOwner, hud) || (_vanillaHudView == null && Time.unscaledTime >= _nextVanillaHudViewResolve))
         {
-            return ReferenceEquals(view, CohtmlHudViewField.GetValue(CohtmlHud.Instance));
+            _vanillaHudOwner = hud;
+            _nextVanillaHudViewResolve = Time.unscaledTime + 1f;
+            try { _vanillaHudView = CohtmlHudViewField.GetValue(hud) as CohtmlControlledView; }
+            catch { _vanillaHudView = null; }
         }
-        catch
-        {
-            return false;
-        }
+
+        return _vanillaHudView != null && ReferenceEquals(view, _vanillaHudView);
     }
 
     public void Tick()
@@ -258,6 +257,9 @@ internal sealed class LumenicHudManager : IDisposable
 
         if (!enabled)
             return;
+
+        if (_built && _rootGo == null)
+            ResetForRebuild();
 
         if (!_built)
         {
@@ -297,19 +299,46 @@ internal sealed class LumenicHudManager : IDisposable
         }
     }
 
+    private CohtmlHud _hudRendererOwner;
+    private Renderer _cachedHudRenderer;
+    private TMP_Text _cachedPortalText;
+    private float _nextPortalSearch;
+
     private void SuppressVanillaRenderers()
     {
         if (CohtmlHud.IsReady && CohtmlHud.Instance != null)
         {
-            if (CohtmlHudRendererField?.GetValue(CohtmlHud.Instance) is Renderer r && !r.forceRenderingOff)
-                r.forceRenderingOff = true;
+            if (!ReferenceEquals(_hudRendererOwner, CohtmlHud.Instance) || _cachedHudRenderer == null)
+            {
+                _hudRendererOwner = CohtmlHud.Instance;
+                _cachedHudRenderer = CohtmlHudRendererField?.GetValue(CohtmlHud.Instance) as Renderer;
+            }
+
+            if (_cachedHudRenderer != null && !_cachedHudRenderer.forceRenderingOff)
+                _cachedHudRenderer.forceRenderingOff = true;
         }
 
-        if (_cachedPortal == null)
-            _cachedPortal = UnityEngine.Object.FindAnyObjectByType<PortalHudIndicator>();
+        TMP_Text portalText = ResolvePortalText();
+        if (portalText != null && portalText.enabled)
+            portalText.enabled = false;
+    }
 
-        if (_cachedPortal != null && PortalTextField?.GetValue(_cachedPortal) is TMP_Text tmp && tmp.enabled)
-            tmp.enabled = false;
+    private TMP_Text ResolvePortalText()
+    {
+        if (_cachedPortalText != null)
+            return _cachedPortalText;
+
+        if (_cachedPortal == null)
+        {
+            if (Time.unscaledTime < _nextPortalSearch)
+                return null;
+            _nextPortalSearch = Time.unscaledTime + 2f;
+            _cachedPortal = UnityEngine.Object.FindAnyObjectByType<PortalHudIndicator>();
+        }
+
+        if (_cachedPortal != null)
+            _cachedPortalText = PortalTextField?.GetValue(_cachedPortal) as TMP_Text;
+        return _cachedPortalText;
     }
 
     private void RestoreVanillaRenderers()
@@ -321,11 +350,9 @@ internal sealed class LumenicHudManager : IDisposable
                 MenuSurfaceHost.RestoreVanillaFrame(view);
         }
 
-        if (_cachedPortal == null)
-            _cachedPortal = UnityEngine.Object.FindAnyObjectByType<PortalHudIndicator>();
-
-        if (_cachedPortal != null && PortalTextField?.GetValue(_cachedPortal) is TMP_Text tmp)
-            tmp.enabled = true;
+        TMP_Text portalText = ResolvePortalText();
+        if (portalText != null)
+            portalText.enabled = true;
     }
 
     public void SyncFromVanillaSettings()
@@ -628,7 +655,6 @@ internal sealed class LumenicHudManager : IDisposable
         _chatOrPortalActive = active;
         if (active)
         {
-            _portalPulsePhase = 0f;
             TouchActivity();
         }
     }
@@ -641,58 +667,6 @@ internal sealed class LumenicHudManager : IDisposable
         _cachedPortal = source;
         if (PortalTextField?.GetValue(source) is TMP_Text tmp && tmp.enabled)
             tmp.enabled = false;
-    }
-
-    // --- QuickMenu Test Helpers ---
-
-    public void TriggerTestBadge(string kind)
-    {
-        switch (kind)
-        {
-            case "friends": _testFriends = !_testFriends; break;
-            case "invites": _testInvites = !_testInvites; break;
-            case "votes": _testVotes = !_testVotes; break;
-            case "alerts": _testAlerts = !_testAlerts; break;
-            case "info": _testInfo = !_testInfo; break;
-        }
-        TouchActivity();
-    }
-
-    public void ToggleTestPortal()
-    {
-        _isTestPortalActive = !_isTestPortalActive;
-        if (_isTestPortalActive)
-        {
-            SetChatOrPortalText("<b><color=#38BDF8>Portal Ready</color></b>  <size=85%><color=#99A7C3>Look at portal to enter</color></size>");
-            SetChatOrPortalActive(true);
-        }
-        else
-        {
-            SetChatOrPortalActive(false);
-        }
-    }
-
-    public void TriggerTestChatBox()
-    {
-        SetChatOrPortalText("<b><color=#38BDF8>LensError</color></b>\n<size=90%>Hello from the unified Lumenic HUD!</size>");
-        SetChatOrPortalActive(true);
-        _isTestPortalActive = false;
-    }
-
-    public void ClearAllTests()
-    {
-        _testFriends = false;
-        _testInvites = false;
-        _testVotes = false;
-        _testAlerts = false;
-        _testInfo = false;
-        _isTestPortalActive = false;
-        _chatOrPortalActive = false;
-        _chatOrPortalText = string.Empty;
-        ClearToasts();
-        _joinFeed.Clear();
-        _feedDirty = true;
-        SetPropPreview(false, string.Empty, string.Empty);
     }
 
     private void TouchActivity()
@@ -1019,6 +993,10 @@ internal sealed class LumenicHudManager : IDisposable
 
     // --- Per-Frame Updates ---
 
+    private bool _rootTransformWritten;
+    private Vector3 _lastRootPos;
+    private Vector3 _lastRootScale;
+
     private void UpdateCanvasTransformAndVisibility(bool previewAll)
     {
         if (_rootGo == null || _rootGroup == null)
@@ -1033,6 +1011,7 @@ internal sealed class LumenicHudManager : IDisposable
         {
             _rootGo.transform.SetParent(hudParent, false);
             _canvas.worldCamera = uiCam;
+            _rootTransformWritten = false;
         }
 
         // Metres in world space; divide by the parent's scale so avatar scaling never resizes the HUD.
@@ -1059,9 +1038,18 @@ internal sealed class LumenicHudManager : IDisposable
         }
 
         float offsetY = isVr ? 0.01f * frustumH : 0f;
-        _rootGo.transform.localPosition = new Vector3(0f, offsetY, dist) / parentScale;
-        _rootGo.transform.localRotation = Quaternion.identity;
-        _rootGo.transform.localScale = new Vector3(scale, scale, scale);
+        // Vector3.== is approximate (1e-5), which would swallow real changes at HUD scale (~1e-3); compare exactly.
+        Vector3 rootPos = new Vector3(0f, offsetY, dist) / parentScale;
+        Vector3 rootScale = new Vector3(scale, scale, scale);
+        if (!_rootTransformWritten || !rootPos.Equals(_lastRootPos) || !rootScale.Equals(_lastRootScale))
+        {
+            _rootTransformWritten = true;
+            _lastRootPos = rootPos;
+            _lastRootScale = rootScale;
+            _rootGo.transform.localPosition = rootPos;
+            _rootGo.transform.localRotation = Quaternion.identity;
+            _rootGo.transform.localScale = rootScale;
+        }
 
         float pxToMeters = frustumH * baseFill / ReferenceHeight;
         ApplyVrFacing(_toastStackRt, isVr, pxToMeters, offsetY, dist);
@@ -1478,11 +1466,11 @@ internal sealed class LumenicHudManager : IDisposable
 
     private void UpdateNotificationBadges(bool previewAll)
     {
-        bool f = _hasFriends || _testFriends || previewAll;
-        bool inv = _hasInvites || _testInvites || previewAll;
-        bool v = _hasVotes || _testVotes || previewAll;
-        bool a = _hasAlerts || _testAlerts || previewAll;
-        bool info = _hasInfo || _testInfo || previewAll;
+        bool f = _hasFriends || previewAll;
+        bool inv = _hasInvites || previewAll;
+        bool v = _hasVotes || previewAll;
+        bool a = _hasAlerts || previewAll;
+        bool info = _hasInfo || previewAll;
 
         if (_badgeFriends != null && _badgeFriends.activeSelf != f) _badgeFriends.SetActive(f);
         if (_badgeInvites != null && _badgeInvites.activeSelf != inv) _badgeInvites.SetActive(inv);
@@ -1657,15 +1645,7 @@ internal sealed class LumenicHudManager : IDisposable
             LayoutRebuilder.ForceRebuildLayoutImmediate(_bottomCenterCard.GetComponent<RectTransform>());
         }
 
-        if (_isTestPortalActive)
-        {
-            _portalPulsePhase += Time.unscaledDeltaTime;
-            _bottomCenterGroup.alpha = Mathf.Lerp(0.72f, 1.0f, Mathf.PingPong(_portalPulsePhase / 1.1f, 1f));
-        }
-        else
-        {
-            _bottomCenterGroup.alpha = 1f;
-        }
+        _bottomCenterGroup.alpha = 1f;
     }
 
     // --- UGUI Builders ---
@@ -2019,6 +1999,12 @@ internal sealed class LumenicHudManager : IDisposable
             UnityEngine.Object.Destroy(_rootGo);
             _rootGo = null;
         }
+        DestroyOwnedSprites();
+        _built = false;
+    }
+
+    private void DestroyOwnedSprites()
+    {
         if (_roundedSprite != null)
         {
             if (_roundedSprite.texture != null)
@@ -2043,6 +2029,24 @@ internal sealed class LumenicHudManager : IDisposable
             }
         }
         _icons.Clear();
+    }
+
+    private void ResetForRebuild()
+    {
+        DestroyOwnedSprites();
+        _themedCards.Clear();
+        _accentImages.Clear();
+        _toastCards.Clear();
+        _feedRows.Clear();
+        foreach (ExtBadgeEntry entry in _extBadges.Values)
+        {
+            entry.Chip = null;
+            entry.IconImage = null;
+        }
+        _extBadgesLayoutDirty = true;
+        _toastsDirty = true;
+        _feedDirty = true;
+        _rootTransformWritten = false;
         _built = false;
     }
 }

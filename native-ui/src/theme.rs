@@ -107,6 +107,9 @@ thread_local! {
 /// Parses `#RRGGBB` or `#RRGGBBAA` hex color strings.
 pub fn parse_hex_color(s: &str) -> Option<Color> {
     let clean = s.trim().trim_start_matches('#');
+    if !clean.is_ascii() {
+        return None;
+    }
     if clean.len() == 6 {
         let r = u8::from_str_radix(&clean[0..2], 16).ok()?;
         let g = u8::from_str_radix(&clean[2..4], 16).ok()?;
@@ -668,4 +671,17 @@ pub fn modal_scrim(ui: &mut UiContext, fx_id: &str, hit_id: &str) -> bool {
         .borderless()
         .r(0.0)
         .clicked()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_hex_color;
+
+    #[test]
+    fn parse_hex_color_rejects_multibyte_without_panicking() {
+        assert!(parse_hex_color("#a\u{e9}bcd").is_none());
+        assert!(parse_hex_color("\u{e9}\u{e9}\u{e9}").is_none());
+        assert!(parse_hex_color("#ff8800").is_some());
+        assert!(parse_hex_color("#ff880080").is_some());
+    }
 }

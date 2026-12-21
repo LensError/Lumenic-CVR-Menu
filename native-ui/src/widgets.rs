@@ -474,6 +474,16 @@ pub fn hex_avatar(
 }
 
 /// Maps an instance privacy label to its accent pill color.
+/// ASCII case-insensitive substring test; `needle_lower` must already be ASCII-lowercased.
+pub fn contains_ascii_ci(haystack: &str, needle_lower: &str) -> bool {
+    let n = needle_lower.as_bytes();
+    n.is_empty()
+        || haystack
+            .as_bytes()
+            .windows(n.len())
+            .any(|w| w.eq_ignore_ascii_case(n))
+}
+
 pub fn privacy_badge_color(privacy: &str, accent: Color) -> Color {
     let lower = privacy.to_ascii_lowercase();
     if lower.contains("public") {

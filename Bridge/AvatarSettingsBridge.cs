@@ -101,7 +101,6 @@ internal static class AvatarSettingsBridge
             currentProfile = ps.CurrentAvatarSettings?.CurrentProfileName ?? CVRAdvancedAvatarSettings.CurrentProfile ?? string.Empty;
 
             CVRAdvancedSettingsUi[] defs = ps.getCurrentAvatarSettings();
-            // [CVR-COMPAT: animator-manager-decouple]
             AvatarAnimatorManager am = ps.AnimatorManager;
 
             if (defs != null)
@@ -534,7 +533,6 @@ internal static class AvatarSettingsBridge
         LoadProfile("default");
     }
 
-    // [CVR-COMPAT: animator-manager-decouple]
     private static float ReadEffectiveParam(
         Dictionary<string, float> stagedParams,
         AvatarAnimatorManager liveAnimator,
@@ -547,15 +545,6 @@ internal static class AvatarSettingsBridge
         return liveAnimator != null ? ReadParam(liveAnimator, name, fallback) : fallback;
     }
 
-    // [CVR-COMPAT: animator-manager-decouple]
     private static float ReadParam(AvatarAnimatorManager am, string name, float fallback)
-    {
-        if (GameCompat.TryGetParameter(am, name, out float fVal))
-            return fVal;
-        if (GameCompat.TryGetParameter(am, name, out int iVal))
-            return iVal;
-        if (GameCompat.TryGetParameter(am, name, out bool bVal))
-            return bVal ? 1f : 0f;
-        return fallback;
-    }
+        => am.GetParameter(name, out float value) ? value : fallback;
 }

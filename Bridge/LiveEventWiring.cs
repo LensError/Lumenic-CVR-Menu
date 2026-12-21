@@ -6,6 +6,7 @@ using ABI_RC.Core.PropManagement;
 using ABI_RC.Core.Savior;
 using ABI_RC.Core.UI.UIRework.Managers;
 using ABI_RC.Systems.AvatarScaling;
+using ABI_RC.Systems.ContentLoading;
 using ABI_RC.Systems.GameEventSystem;
 using ABI_RC.Systems.PlayerColors;
 using GameCommon.Packets.Garrison.GameServer;
@@ -21,11 +22,6 @@ internal sealed class LiveEventWiring
 {
     private readonly LumenicMenuMod _mod;
     private bool _subscribed;
-    // [CVR-COMPAT: world-events-intent]
-    private object _worldLoadEvent;
-    private Delegate _worldLoadDelegate;
-    private object _worldReadyEvent;
-    private Delegate _worldReadyDelegate;
 
     public LiveEventWiring(LumenicMenuMod mod)
     {
@@ -39,9 +35,8 @@ internal sealed class LiveEventWiring
 
         CVRGameEventSystem.Microphone.OnMute.AddListener(OnExternalStateEvent);
         CVRGameEventSystem.Microphone.OnUnmute.AddListener(OnExternalStateEvent);
-        // [CVR-COMPAT: world-events-intent]
-        GameCompat.SubscribeWorldEvent("OnWorldLoad", "OnLoad", OnWorldLoadForHistory, out _worldLoadEvent, out _worldLoadDelegate);
-        GameCompat.SubscribeWorldEvent("OnWorldReady", "OnReady", OnWorldReadyForHistory, out _worldReadyEvent, out _worldReadyDelegate);
+        CVRGameEventSystem.World.OnWorldLoad.AddListener(OnWorldLoadForHistory);
+        CVRGameEventSystem.World.OnWorldReady.AddListener(OnWorldReadyForHistory);
         CVRGameEventSystem.Instance.OnConnected.AddListener(OnExternalWorldEvent);
         CVRGameEventSystem.Instance.OnDisconnected.AddListener(OnExternalWorldEvent);
         CVRGameEventSystem.Player.OnJoinEntity.AddListener(OnPlayerJoinedForHistory);
@@ -64,9 +59,8 @@ internal sealed class LiveEventWiring
 
         CVRGameEventSystem.Microphone.OnMute.RemoveListener(OnExternalStateEvent);
         CVRGameEventSystem.Microphone.OnUnmute.RemoveListener(OnExternalStateEvent);
-        // [CVR-COMPAT: world-events-intent]
-        GameCompat.UnsubscribeWorldEvent(ref _worldLoadEvent, ref _worldLoadDelegate);
-        GameCompat.UnsubscribeWorldEvent(ref _worldReadyEvent, ref _worldReadyDelegate);
+        CVRGameEventSystem.World.OnWorldLoad.RemoveListener(OnWorldLoadForHistory);
+        CVRGameEventSystem.World.OnWorldReady.RemoveListener(OnWorldReadyForHistory);
         CVRGameEventSystem.Instance.OnConnected.RemoveListener(OnExternalWorldEvent);
         CVRGameEventSystem.Instance.OnDisconnected.RemoveListener(OnExternalWorldEvent);
         CVRGameEventSystem.Player.OnJoinEntity.RemoveListener(OnPlayerJoinedForHistory);
@@ -87,15 +81,22 @@ internal sealed class LiveEventWiring
     private void OnExternalPlayerEvent(CVRPlayerEntity _) => _mod.MarkStateDirty(StateDomain.Core | StateDomain.Social);
     private void OnExternalAvatarEvent(CVRAvatar _) => _mod.MarkStateDirty(StateDomain.Core | StateDomain.AvatarSettings);
 
-    private void OnWorldLoadForHistory(string worldId)
+    private static bool IsHistoryWorld(WorldLoader.WorldLoadIntent intent)
+        => intent != WorldLoader.WorldLoadIntent.LoginRoom && intent != WorldLoader.WorldLoadIntent.ErrorWorld;
+
+    private void OnWorldLoadForHistory(string worldId, WorldLoader.WorldLoadIntent intent)
     {
+        if (!IsHistoryWorld(intent))
+            return;
         _mod.RecentHistory?.RecordWorldVisited(worldId);
         _mod.Content?.RefreshLocalRecentIfActive("worlds");
         _mod.MarkStateDirty(StateDomain.Core | StateDomain.Content);
     }
 
-    private void OnWorldReadyForHistory(string worldId)
+    private void OnWorldReadyForHistory(string worldId, WorldLoader.WorldLoadIntent intent)
     {
+        if (!IsHistoryWorld(intent))
+            return;
         _mod.RecentHistory?.RecordWorldVisited(worldId, MetaPort.Instance?.CurrentWorldName);
         _mod.RecentHistory?.RefreshCurrentInstanceUsers();
         _mod.Content?.RefreshLocalRecentIfActive("worlds");

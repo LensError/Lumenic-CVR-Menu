@@ -119,35 +119,23 @@ pub fn set_locale_override_json(code: &str, json: Option<&str>) -> Result<(), St
 /// 3. Built-in `en` map
 /// 4. Raw key string
 pub fn t(key: &str) -> Cow<'static, str> {
-    let external = LOCALE_RT.with(|rt| {
+    LOCALE_RT.with(|rt| {
         let r = rt.borrow();
         if !r.override_map.is_empty() && r.override_code == r.active_code {
             if let Some(v) = r.override_map.get(key) {
-                return Some((String::new(), Some(v.clone())));
+                return Cow::Owned(v.clone());
             }
         }
-        Some((r.active_code.clone(), None))
-    });
-
-    let active_code = match external {
-        Some((_, Some(ov))) => return Cow::Owned(ov),
-        Some((code, None)) => code,
-        None => String::from("en"),
-    };
-
-    if active_code != "en" {
-        if let Some(map) = builtin_map(&active_code) {
-            if let Some(v) = map.get(key) {
+        if r.active_code != "en" {
+            if let Some(v) = builtin_map(&r.active_code).and_then(|m| m.get(key)) {
                 return Cow::Borrowed(v.as_str());
             }
         }
-    }
-
-    if let Some(v) = en_map().get(key) {
-        return Cow::Borrowed(v.as_str());
-    }
-
-    Cow::Owned(key.to_owned())
+        match en_map().get(key) {
+            Some(v) => Cow::Borrowed(v.as_str()),
+            None => Cow::Owned(key.to_owned()),
+        }
+    })
 }
 
 /// Looks up a localized string and substitutes `{name}` placeholders.

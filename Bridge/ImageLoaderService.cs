@@ -222,7 +222,8 @@ internal sealed class ImageLoaderService : IDisposable
             || trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
             string urlKey = "url:" + trimmed;
-            RequestRemoteUrl(surfaceId, urlKey, trimmed, token: 0);
+            if (!IsUploaded(surfaceId, urlKey))
+                RequestRemoteUrl(surfaceId, urlKey, trimmed, token: 0);
             return urlKey;
         }
 
@@ -230,18 +231,33 @@ internal sealed class ImageLoaderService : IDisposable
         {
             string rel = trimmed.Substring(CouiUiResourcesPrefix.Length);
             string couiKey = "coui:" + rel;
-            ScheduleLocalTask(surfaceId, couiKey, () => LoadCouiResourceAsync(surfaceId, rel, couiKey));
+            if (!IsUploaded(surfaceId, couiKey))
+                ScheduleLocalTask(surfaceId, couiKey, () => LoadCouiResourceAsync(surfaceId, rel, couiKey));
             return couiKey;
         }
 
-        string cleanMod = string.IsNullOrWhiteSpace(modName) ? string.Empty : UIUtils.GetCleanString(modName);
-        string localKey = string.IsNullOrEmpty(cleanMod)
-            ? $"uilib:{trimmed}"
-            : $"uilib:{cleanMod}/{trimmed}";
+        var cacheId = (modName ?? string.Empty, trimmed);
+        if (!_uiLibIconKeys.TryGetValue(cacheId, out var resolved))
+        {
+            string cleanName = string.IsNullOrWhiteSpace(cacheId.Item1) ? string.Empty : UIUtils.GetCleanString(cacheId.Item1);
+            string key = string.IsNullOrEmpty(cleanName)
+                ? $"uilib:{trimmed}"
+                : $"uilib:{cleanName}/{trimmed}";
+            resolved = (key, cleanName);
+            _uiLibIconKeys[cacheId] = resolved;
+        }
 
+        if (IsUploaded(surfaceId, resolved.Key))
+            return resolved.Key;
+
+        string localKey = resolved.Key;
+        string cleanMod = resolved.CleanMod;
         ScheduleLocalTask(surfaceId, localKey, () => LoadLocalUiLibIconAsync(surfaceId, cleanMod, trimmed, localKey));
         return localKey;
     }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), (string Key, string CleanMod)> _uiLibIconKeys =
+        new System.Collections.Concurrent.ConcurrentDictionary<(string, string), (string Key, string CleanMod)>();
 
     private void ScheduleLocalTask(uint surfaceId, string key, Action loader)
     {

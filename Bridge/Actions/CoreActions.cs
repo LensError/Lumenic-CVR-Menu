@@ -14,6 +14,7 @@ using ABI_RC.Core.PropManagement;
 using ABI_RC.Core.Savior;
 using ABI_RC.Core.UI;
 using ABI_RC.Core.UI.UIRework.Managers;
+using ABI_RC.Systems.Audio;
 using ABI_RC.Systems.Camera;
 using ABI_RC.Systems.IK;
 using ABI_RC.Systems.InputManagement;
@@ -176,8 +177,7 @@ internal static class CoreActions
             mod.MarkStateDirty(StateDomain.Core);
         };
 
-        // [CVR-COMPAT: audio-management-ns]
-        map["ToggleMute"] = (_, mod) => { GameCompat.ToggleMicrophone(); mod.MarkStateDirty(StateDomain.Core); };
+        map["ToggleMute"] = (_, mod) => { AudioManagement.ToggleMicrophone(); mod.MarkStateDirty(StateDomain.Core); };
         map["ToggleFlight"] = (_, mod) =>
         {
             var cc = PlayerSetup.Instance?.CharacterController;

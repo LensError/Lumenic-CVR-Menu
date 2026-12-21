@@ -458,7 +458,7 @@ pub fn render_content_browser(
                     .items
                     .iter()
                     .filter(|it| {
-                        local_q.is_empty() || it.name.to_ascii_lowercase().contains(&local_q)
+                        crate::widgets::contains_ascii_ci(&it.name, &local_q)
                     })
                     .collect();
 
@@ -745,20 +745,24 @@ pub fn render_discover_page(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    if let Some(inst) = state.host.content.instance_detail.clone() {
+    if let Some(inst) = state.host.content.instance_detail.take() {
         render_instance_detail_view(ui, state, &inst, accent, actions);
+        state.host.content.instance_detail = Some(inst);
         return;
     }
-    if let Some(detail) = state.host.content.detail.clone() {
+    if let Some(detail) = state.host.content.detail.take() {
         render_detail_view(ui, state, &detail, accent, actions);
+        state.host.content.detail = Some(detail);
         return;
     }
-    if let Some(gd) = state.host.social.group_detail.clone() {
+    if let Some(gd) = state.host.social.group_detail.take() {
         crate::social_view::render_group_detail_view(ui, state, &gd, accent, actions);
+        state.host.social.group_detail = Some(gd);
         return;
     }
-    if let Some(user_detail) = state.host.social.user_detail.clone() {
+    if let Some(user_detail) = state.host.social.user_detail.take() {
         crate::social_view::render_user_detail_view(ui, state, &user_detail, accent, actions);
+        state.host.social.user_detail = Some(user_detail);
         return;
     }
 
@@ -852,19 +856,19 @@ pub fn render_discover_page(
         ui.col(|ui| {
             let (items, detail_kind, fallback_icon, show_players) = match state.main_menu.discover_tab {
                 0 => (
-                    state.host.content.discover_worlds.clone(),
+                    std::mem::take(&mut state.host.content.discover_worlds),
                     "world",
                     icons::WORLD,
                     true,
                 ),
                 1 => (
-                    state.host.content.discover_avatars.clone(),
+                    std::mem::take(&mut state.host.content.discover_avatars),
                     "avatar",
                     icons::AVATAR,
                     false,
                 ),
                 _ => (
-                    state.host.content.discover_props.clone(),
+                    std::mem::take(&mut state.host.content.discover_props),
                     "prop",
                     icons::CUBE,
                     false,
@@ -1000,6 +1004,12 @@ pub fn render_discover_page(
                 .gap(8.0)
                 .no_scrollbar();
             }
+
+            match state.main_menu.discover_tab {
+                0 => state.host.content.discover_worlds = items,
+                1 => state.host.content.discover_avatars = items,
+                _ => state.host.content.discover_props = items,
+            }
         })
         .grow(1.0)
         .p(11.0)
@@ -1020,20 +1030,24 @@ pub fn render_global_search_view(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    if let Some(inst) = state.host.content.instance_detail.clone() {
+    if let Some(inst) = state.host.content.instance_detail.take() {
         render_instance_detail_view(ui, state, &inst, accent, actions);
+        state.host.content.instance_detail = Some(inst);
         return;
     }
-    if let Some(detail) = state.host.content.detail.clone() {
+    if let Some(detail) = state.host.content.detail.take() {
         render_detail_view(ui, state, &detail, accent, actions);
+        state.host.content.detail = Some(detail);
         return;
     }
-    if let Some(gd) = state.host.social.group_detail.clone() {
+    if let Some(gd) = state.host.social.group_detail.take() {
         crate::social_view::render_group_detail_view(ui, state, &gd, accent, actions);
+        state.host.social.group_detail = Some(gd);
         return;
     }
-    if let Some(user_detail) = state.host.social.user_detail.clone() {
+    if let Some(user_detail) = state.host.social.user_detail.take() {
         crate::social_view::render_user_detail_view(ui, state, &user_detail, accent, actions);
+        state.host.social.user_detail = Some(user_detail);
         return;
     }
 

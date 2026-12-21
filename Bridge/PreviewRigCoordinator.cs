@@ -84,12 +84,20 @@ internal sealed class PreviewRigCoordinator
         return null;
     }
 
+    private string _lastPanoTarget;
+    private string _lastPanoUrl;
+
     private string GetActiveWorldPanoUrl(LumenicMenuMod mod, MenuSurfaceHost mainSurface, MenuSurfaceHost quickSurface)
     {
         if (TryGetActiveOverlayTarget(mod, mainSurface, quickSurface, NativeBridge.SurfaceMain, out string mmTarget)
             && IsWorldPanoTarget(mmTarget))
         {
-            return mmTarget.Substring("worldpano:".Length);
+            if (!ReferenceEquals(mmTarget, _lastPanoTarget))
+            {
+                _lastPanoTarget = mmTarget;
+                _lastPanoUrl = mmTarget.Substring("worldpano:".Length);
+            }
+            return _lastPanoUrl;
         }
         return null;
     }

@@ -1,11 +1,10 @@
 using System;
-using System.Collections;
-using System.Reflection;
 using ABI.CCK.Components;
 using ABI_RC.Core.Networking;
 using ABI_RC.Core.Player;
 using ABI_RC.Core.Savior;
 using ABI_RC.Core.Util.AnimatorManager;
+using ABI_RC.Systems.ContentLoading;
 using ABI_RC.Systems.UI.UILib;
 using MelonLoader;
 using UnityEngine;
@@ -30,25 +29,7 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
 
     private static readonly Vector3 IsolatedRigPosition = new Vector3(250f, -5000f, 0f);
 
-    // [CVR-COMPAT: preview-avatar-loader]
-    // Stable: ABI_RC.Core.IO.CVRObjectLoader.Instance.InstantiateAvatarPreview | Nightly: ABI_RC.Systems.ContentLoading.AvatarLoader.SpawnPreview / DestroyPreview
-    private static readonly Type NightlyAvatarLoaderType =
-        typeof(PlayerSetup).Assembly.GetType("ABI_RC.Systems.ContentLoading.AvatarLoader");
-    private static readonly MethodInfo NightlySpawnPreviewMethod =
-        NightlyAvatarLoaderType?.GetMethod("SpawnPreview", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(CVRAvatar), typeof(Transform) }, null);
-    private static readonly MethodInfo NightlyDestroyPreviewMethod =
-        NightlyAvatarLoaderType?.GetMethod("DestroyPreview", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(CVRAvatar) }, null);
-
-    private static readonly Type StableObjectLoaderType =
-        typeof(PlayerSetup).Assembly.GetType("ABI_RC.Core.IO.CVRObjectLoader");
-    private static readonly MemberInfo StableObjectLoaderInstanceMember =
-        (MemberInfo)StableObjectLoaderType?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)
-        ?? StableObjectLoaderType?.GetField("Instance", BindingFlags.Public | BindingFlags.Static);
-    private static readonly MethodInfo StableInstantiateAvatarPreviewMethod =
-        StableObjectLoaderType?.GetMethod("InstantiateAvatarPreview", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(CVRAvatar), typeof(Transform), typeof(Action<CVRAvatar>) }, null);
-
-    // [CVR-COMPAT: playerbase-placeholder-avatar]
-    private static bool IsAvatarBlockedCompat(PlayerBase player) => GameCompat.IsAvatarBlocked(player);
+    private static bool IsAvatarBlocked(PlayerBase player) => player.IsAvatarBlockedAlt || player.IsPlaceholderAvatar;
 
     private static PlayerPreviewRig _instance;
 
@@ -148,7 +129,7 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
             status = "Player Not in World";
             return;
         }
-        if (IsAvatarBlockedCompat(player))
+        if (IsAvatarBlocked(player))
         {
             status = "Avatar Blocked";
             return;
@@ -203,7 +184,7 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
                 && local.IsAvatarLoaded
                 && !local.IsAvatarLoading
                 && local.AvatarDescriptor != null
-                && !IsAvatarBlockedCompat(local)
+                && !IsAvatarBlocked(local)
                 && string.Equals(MetaPort.Instance?.currentAvatarGuid, avatarId, StringComparison.OrdinalIgnoreCase))
             {
                 wearer = local;
@@ -219,7 +200,7 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
                     PuppetMaster pm = ent?.PuppetMaster;
                     if (pm == null || !pm.IsAvatarLoaded || pm.IsAvatarLoading || pm.AvatarDescriptor == null)
                         continue;
-                    if (IsAvatarBlockedCompat(pm) || pm.IsAvatarHidden)
+                    if (IsAvatarBlocked(pm) || pm.IsAvatarHidden)
                         continue;
 
                     string wornId = ent.ContentMetadata.AssetId ?? pm.AvatarMetadata.AssetId;
@@ -290,13 +271,23 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
         _light.cullingMask = PreviewLayerMask;
     }
 
+    private string _lastResolveKey;
+    private float _nextResolveAt;
+
     public void SyncTarget(string targetKey, bool active)
     {
         if (!active || string.IsNullOrEmpty(targetKey) || IsLocalTarget(targetKey))
         {
+            _lastResolveKey = null;
             SetRendering(false);
             return;
         }
+
+        float now = Time.unscaledTime;
+        if (string.Equals(targetKey, _lastResolveKey, StringComparison.Ordinal) && now < _nextResolveAt)
+            return;
+        _lastResolveKey = targetKey;
+        _nextResolveAt = now + 0.25f;
 
         PlayerBase player = null;
         if (targetKey.StartsWith("player:", StringComparison.Ordinal))
@@ -357,143 +348,38 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
         }
     }
 
-    // [CVR-COMPAT: preview-avatar-loader]
-    private void SpawnPreviewAvatar(CVRAvatar sourceAvatar, AvatarAnimatorManager sourceAnimator)
+    private async void SpawnPreviewAvatar(CVRAvatar sourceAvatar, AvatarAnimatorManager sourceAnimator)
     {
         if (_isLoading || sourceAvatar == null)
             return;
 
-        // Nightly: AvatarLoader.SpawnPreview(CVRAvatar, Transform) -> UnityEngine.Awaitable<CVRAvatar>
-        if (NightlySpawnPreviewMethod != null)
-        {
-            _isLoading = true;
-            try
-            {
-                object awaitable = NightlySpawnPreviewMethod.Invoke(null, new object[] { sourceAvatar, _avatarHolder });
-                if (awaitable != null)
-                {
-                    StartCoroutine(AwaitNightlyPreviewCoroutine(awaitable, sourceAvatar, sourceAnimator));
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                MelonLogger.Warning($"[LumenicMenu] AvatarLoader.SpawnPreview failed: {ex.InnerException?.Message ?? ex.Message}");
-            }
-            _isLoading = false;
-            return;
-        }
-
-        // Stable: CVRObjectLoader.Instance.InstantiateAvatarPreview(CVRAvatar, Transform, Action<CVRAvatar>) -> IEnumerator
-        object loaderInstance = StableObjectLoaderInstanceMember is PropertyInfo pi
-            ? pi.GetValue(null)
-            : StableObjectLoaderInstanceMember is FieldInfo fi
-                ? fi.GetValue(null)
-                : null;
-        if (loaderInstance == null || StableInstantiateAvatarPreviewMethod == null)
-            return;
-
         _isLoading = true;
+        CVRAvatar previewAvatar;
         try
         {
-            Action<CVRAvatar> callback = previewAvatar => OnPreviewInstantiated(sourceAvatar, sourceAnimator, previewAvatar);
-            if (StableInstantiateAvatarPreviewMethod.Invoke(loaderInstance, new object[] { sourceAvatar, _avatarHolder, callback }) is IEnumerator routine)
-            {
-                StartCoroutine(routine);
-                return;
-            }
+            previewAvatar = await AvatarLoader.SpawnPreview(sourceAvatar, _avatarHolder);
         }
         catch (Exception ex)
         {
-            MelonLogger.Warning($"[LumenicMenu] CVRObjectLoader.InstantiateAvatarPreview failed: {ex.InnerException?.Message ?? ex.Message}");
-        }
-        _isLoading = false;
-    }
-
-    private IEnumerator AwaitNightlyPreviewCoroutine(object awaitable, CVRAvatar sourceAvatar, AvatarAnimatorManager sourceAnimator)
-    {
-        CVRAvatar previewAvatar = null;
-        object awaiter = null;
-        PropertyInfo isCompletedProp = null;
-        MethodInfo getResultMethod = null;
-
-        try
-        {
-            MethodInfo getAwaiter = awaitable.GetType().GetMethod("GetAwaiter", BindingFlags.Public | BindingFlags.Instance);
-            awaiter = getAwaiter?.Invoke(awaitable, null);
-            if (awaiter != null)
-            {
-                Type awaiterType = awaiter.GetType();
-                isCompletedProp = awaiterType.GetProperty("IsCompleted", BindingFlags.Public | BindingFlags.Instance);
-                getResultMethod = awaiterType.GetMethod("GetResult", BindingFlags.Public | BindingFlags.Instance);
-            }
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] Failed to start nightly preview awaiter: {ex.InnerException?.Message ?? ex.Message}");
+            MelonLogger.Warning($"[LumenicMenu] AvatarLoader.SpawnPreview failed: {ex.Message}");
             _isLoading = false;
-            yield break;
-        }
-
-        if (awaiter == null || isCompletedProp == null || getResultMethod == null)
-        {
-            _isLoading = false;
-            yield break;
-        }
-
-        while (true)
-        {
-            bool completed;
-            try
-            {
-                completed = isCompletedProp.GetValue(awaiter) is bool b && b;
-            }
-            catch
-            {
-                _isLoading = false;
-                yield break;
-            }
-
-            if (completed)
-                break;
-
-            yield return null;
-        }
-
-        try
-        {
-            previewAvatar = getResultMethod.Invoke(awaiter, null) as CVRAvatar;
-        }
-        catch (Exception ex)
-        {
-            MelonLogger.Warning($"[LumenicMenu] Nightly preview spawn failed: {ex.InnerException?.Message ?? ex.Message}");
-            _isLoading = false;
-            yield break;
+            return;
         }
 
         OnPreviewInstantiated(sourceAvatar, sourceAnimator, previewAvatar);
     }
 
-    private static void DestroyPreviewObjectCompat(CVRAvatar previewAvatar)
+    private static void CopyAnimatorParameters(AvatarAnimatorManager source, AvatarAnimatorManager target)
     {
-        if (previewAvatar == null)
+        if (source == null)
             return;
 
-        if (NightlyDestroyPreviewMethod != null)
+        foreach (string key in source.Parameters.Keys)
         {
-            try
-            {
-                NightlyDestroyPreviewMethod.Invoke(null, new object[] { previewAvatar });
-                return;
-            }
-            catch
-            {
-                // Fall back to Unity Destroy below.
-            }
+            // The float accessors convert to the parameter's own type on read and write.
+            if (source.GetParameter(key, out float value))
+                target.SetParameter(key, value);
         }
-
-        if (previewAvatar.gameObject != null)
-            Destroy(previewAvatar.gameObject);
     }
 
     private void OnPreviewInstantiated(CVRAvatar sourceAvatar, AvatarAnimatorManager sourceAnimator, CVRAvatar previewAvatar)
@@ -504,7 +390,7 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
 
         if (!_rendering || !ReferenceEquals(sourceAvatar, _sourceAvatar))
         {
-            DestroyPreviewObjectCompat(previewAvatar);
+            AvatarLoader.DestroyPreview(previewAvatar);
             if (_rendering && _sourceAvatar != null)
             {
                 SpawnPreviewAvatar(_sourceAvatar, sourceAnimator);
@@ -532,8 +418,7 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
                 _animatorManager.Grounded = true;
                 _animatorManager.IsAnimatorEnabled = true;
 
-                // [CVR-COMPAT: animator-manager-decouple]
-                GameCompat.CopyAnimatorParameters(sourceAnimator, _animatorManager);
+                CopyAnimatorParameters(sourceAnimator, _animatorManager);
             }
         }
         catch (Exception ex)
@@ -629,11 +514,10 @@ internal sealed class PlayerPreviewRig : MonoBehaviour
     {
         if (_camera != null) _camera.enabled = false;
         if (_light != null) _light.enabled = false;
-        // [CVR-COMPAT: animator-manager-decouple]
-        GameCompat.ResetAnimatorManager(_animatorManager);
+        _animatorManager.ResetManager();
         if (_previewAvatar != null)
         {
-            DestroyPreviewObjectCompat(_previewAvatar);
+            AvatarLoader.DestroyPreview(_previewAvatar);
             _previewAvatar = null;
         }
         _previewRenderers = null;
