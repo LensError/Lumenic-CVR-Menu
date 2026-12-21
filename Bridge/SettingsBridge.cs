@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using ABI_RC.Core.InteractionSystem;
 using ABI_RC.Core.Savior;
+using ABI_RC.Systems.FaceTracking;
 using ABI_RC.Systems.UI;
 using HarmonyLib;
 using MelonLoader;
@@ -24,6 +25,10 @@ internal static class SettingsBridge
 {
     private static readonly FieldInfo SettingsDictField =
         AccessTools.Field(typeof(CVRSettings), "_settings");
+    private static readonly FieldInfo EyeTrackingModulesField =
+        AccessTools.Field(typeof(FaceTrackingManager), "_eyeTrackingModules");
+    private static readonly FieldInfo MouthTrackingModulesField =
+        AccessTools.Field(typeof(FaceTrackingManager), "_mouthTrackingModules");
 
     private sealed class OgSettingMeta
     {
@@ -108,8 +113,68 @@ internal static class SettingsBridge
         }
     }
 
+    public static void InvalidateFaceTrackingChoices()
+    {
+        DynamicDropdowns.Remove(FaceTrackingManager.EyeModuleSettingName);
+        DynamicDropdowns.Remove(FaceTrackingManager.MouthModuleSettingName);
+        InvalidateCache();
+        LumenicMenuMod.Instance?.MarkStateDirty(StateDomain.Settings);
+    }
+
+    private static (string Val, string Label)[] GetFaceTrackingChoices<T>(
+        FieldInfo field,
+        Func<T, (string ShortName, string Name)> selector)
+        where T : class
+    {
+        try
+        {
+            var mgr = FaceTrackingManager.Instance;
+            if (mgr == null || field == null)
+                return null;
+
+            if (field.GetValue(mgr) is not List<T> modules || modules.Count == 0)
+                return null;
+
+            var list = new List<(string, string)>(modules.Count + 1)
+            {
+                (FaceTrackingManager.NoModuleValue, FaceTrackingManager.NoModuleValue)
+            };
+            foreach (var module in modules)
+            {
+                if (module == null)
+                    continue;
+                var (shortName, name) = selector(module);
+                if (string.IsNullOrWhiteSpace(shortName))
+                    continue;
+                list.Add((shortName, string.IsNullOrWhiteSpace(name) ? shortName : name));
+            }
+            return list.Count > 1 ? list.ToArray() : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static (string Val, string Label)[] GetDynamicChoices(string key)
     {
+        if (key == FaceTrackingManager.EyeModuleSettingName)
+        {
+            var eyeChoices = GetFaceTrackingChoices<IEyeTrackingModule>(
+                EyeTrackingModulesField,
+                m => (m.GetModuleShortName(), m.GetModuleName()));
+            if (eyeChoices != null)
+                return eyeChoices;
+        }
+        else if (key == FaceTrackingManager.MouthModuleSettingName)
+        {
+            var mouthChoices = GetFaceTrackingChoices<IMouthTrackingModule>(
+                MouthTrackingModulesField,
+                m => (m.GetModuleShortName(), m.GetModuleName()));
+            if (mouthChoices != null)
+                return mouthChoices;
+        }
+
         if (DynamicDropdowns.TryGetValue(key, out var cached) && cached != null && cached.Length > 0)
             return cached;
 

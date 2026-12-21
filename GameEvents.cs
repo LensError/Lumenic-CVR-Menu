@@ -215,6 +215,8 @@ internal static class GameEvents
         PatchSafe(harmony, AccessTools.Method(typeof(ViewManager), nameof(ViewManager.SendTTSVoiceList), new[] { typeof(System.Collections.Generic.List<UiKeyValue>) }), postfix: nameof(Postfix_ViewManager_SendTTSVoiceList));
         PatchSafe(harmony, AccessTools.Method(typeof(ViewManager), nameof(ViewManager.SendEyeTrackingModuleList), new[] { typeof(System.Collections.Generic.List<UiKeyValue>) }), postfix: nameof(Postfix_ViewManager_SendEyeTrackingModuleList));
         PatchSafe(harmony, AccessTools.Method(typeof(ViewManager), nameof(ViewManager.SendMouthTrackingModuleList), new[] { typeof(System.Collections.Generic.List<UiKeyValue>) }), postfix: nameof(Postfix_ViewManager_SendMouthTrackingModuleList));
+        PatchSafe(harmony, AccessTools.Method(typeof(ABI_RC.Systems.FaceTracking.FaceTrackingManager), nameof(ABI_RC.Systems.FaceTracking.FaceTrackingManager.RegisterEyeModule), new[] { typeof(ABI_RC.Systems.FaceTracking.IEyeTrackingModule) }), postfix: nameof(Postfix_FaceTrackingManager_RegisterModule));
+        PatchSafe(harmony, AccessTools.Method(typeof(ABI_RC.Systems.FaceTracking.FaceTrackingManager), nameof(ABI_RC.Systems.FaceTracking.FaceTrackingManager.RegisterMouthModule), new[] { typeof(ABI_RC.Systems.FaceTracking.IMouthTrackingModule) }), postfix: nameof(Postfix_FaceTrackingManager_RegisterModule));
 
         // Unified Lumenic UGUI HUD hooks (CohtmlHud + PortalHudIndicator / ChatBoxHud)
         PatchSafe(harmony, AccessTools.Method(typeof(CohtmlHud), nameof(CohtmlHud.ViewDropText), new[] { typeof(string), typeof(string), typeof(string), typeof(bool) }), postfix: nameof(Postfix_CohtmlHud_ViewDropText4));
@@ -978,6 +980,9 @@ internal static class GameEvents
 
     private static void Postfix_ViewManager_SendMouthTrackingModuleList(System.Collections.Generic.List<UiKeyValue> modules)
         => Bridge.SettingsBridge.UpdateDynamicDropdown("ImplementationFaceTrackingMouthModule", modules);
+
+    private static void Postfix_FaceTrackingManager_RegisterModule()
+        => Bridge.SettingsBridge.InvalidateFaceTrackingChoices();
 
     // --- Unified Lumenic UGUI HUD Postfixes ---
 
