@@ -48,21 +48,27 @@ pub fn commit_virtual_keyboard(
             state.main_menu.uix_search_input = TextEditState::with_text(text);
         }
         other if other.starts_with("mm_uix_n_") || other.starts_with("mm_uix_t_") => {
-            let full_key = &other["mm_uix_n_".len()..];
-            if let Some((category, entry)) = full_key.split_once("::") {
-                if let Some((buf, _)) = state.main_menu.uix_text_inputs.get_mut(full_key) {
-                    buf.set_text(text);
-                }
-                if other.starts_with("mm_uix_n_") {
-                    if let Ok(value) = text.trim().parse::<f64>() {
-                        actions.push(UiAction::UixSetNumber {
-                            category: category.to_owned(),
-                            entry: entry.to_owned(),
-                            value,
-                            save: true,
-                        });
+            if let Some(full_key) = other.strip_prefix("mm_uix_n_") {
+                if let Some((category, entry)) = full_key.split_once("::") {
+                    if let Some((buf, _)) = state.main_menu.uix_text_inputs.get_mut(full_key) {
+                        buf.set_text(text);
                     }
-                } else {
+                    if let Ok(value) = text.trim().parse::<f64>() {
+                        if value.is_finite() {
+                            actions.push(UiAction::UixSetNumber {
+                                category: category.to_owned(),
+                                entry: entry.to_owned(),
+                                value,
+                                save: true,
+                            });
+                        }
+                    }
+                }
+            } else if let Some(full_key) = other.strip_prefix("mm_uix_t_") {
+                if let Some((category, entry)) = full_key.split_once("::") {
+                    if let Some((buf, _)) = state.main_menu.uix_text_inputs.get_mut(full_key) {
+                        buf.set_text(text);
+                    }
                     actions.push(UiAction::UixSetString {
                         category: category.to_owned(),
                         entry: entry.to_owned(),

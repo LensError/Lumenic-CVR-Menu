@@ -10,6 +10,21 @@ internal static class LumenicMediaBridge
     private const string ManagerTypeName =
         "Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows, ContentType=WindowsRuntime";
 
+    private static Type _managerType;
+    private static MethodInfo _requestAsync;
+    private static MethodInfo _getCurrentSession;
+    private static Type _sessionType;
+    private static MethodInfo _tryGetMediaPropertiesAsync;
+    private static MethodInfo _getPlaybackInfo;
+    private static PropertyInfo _sourceAppProperty;
+    private static PropertyInfo _titleProperty;
+    private static PropertyInfo _artistProperty;
+    private static PropertyInfo _albumProperty;
+    private static PropertyInfo _playbackStatusProperty;
+    private static bool _reflectionInitialized;
+    private static bool _reflectionSupported;
+    private static object _manager;
+
     private static void Main()
     {
         // The parent holds our stdin open; EOF means it exited or closed the pipe.
@@ -41,6 +56,7 @@ internal static class LumenicMediaBridge
             }
             catch
             {
+                _manager = null;
                 WriteSnapshot(CreateLine(false, false, null, null, null, null, null));
             }
             Console.Out.Flush();
@@ -48,53 +64,109 @@ internal static class LumenicMediaBridge
         }
     }
 
-    private static SnapshotLine ReadSnapshot()
+    private static bool EnsureReflection()
     {
-        Type managerType = Type.GetType(ManagerTypeName);
-        if (managerType == null)
+        if (_reflectionInitialized)
         {
-            return CreateLine(false, false, null, null, null, null, null);
+            return _reflectionSupported;
+        }
+        _reflectionInitialized = true;
+
+        _managerType = Type.GetType(ManagerTypeName);
+        if (_managerType == null)
+        {
+            return false;
         }
 
-        MethodInfo request = managerType
+        _requestAsync = _managerType
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .FirstOrDefault(method => method.Name == "RequestAsync" && method.GetParameters().Length == 0);
-        if (request == null)
+        _getCurrentSession = _managerType.GetMethod("GetCurrentSession");
+        if (_requestAsync == null || _getCurrentSession == null)
+        {
+            return false;
+        }
+
+        _sessionType = _getCurrentSession.ReturnType;
+        _tryGetMediaPropertiesAsync = _sessionType
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .FirstOrDefault(method => method.Name == "TryGetMediaPropertiesAsync" && method.GetParameters().Length == 0);
+        if (_tryGetMediaPropertiesAsync != null)
+        {
+            MethodInfo getResults = _tryGetMediaPropertiesAsync.ReturnType.GetMethod("GetResults");
+            Type propertiesType = getResults == null ? null : getResults.ReturnType;
+            if (propertiesType != null)
+            {
+                _titleProperty = propertiesType.GetProperty("Title");
+                _artistProperty = propertiesType.GetProperty("Artist");
+                _albumProperty = propertiesType.GetProperty("AlbumTitle");
+            }
+        }
+
+        _sourceAppProperty = _sessionType.GetProperty("SourceAppUserModelId");
+        _getPlaybackInfo = _sessionType.GetMethod("GetPlaybackInfo");
+        if (_getPlaybackInfo != null)
+        {
+            _playbackStatusProperty = _getPlaybackInfo.ReturnType.GetProperty("PlaybackStatus");
+        }
+
+        _reflectionSupported = true;
+        return true;
+    }
+
+    private static SnapshotLine ReadSnapshot()
+    {
+        if (!EnsureReflection())
         {
             return CreateLine(false, false, null, null, null, null, null);
         }
 
-        object manager = Await(request.Invoke(null, null), request.ReturnType);
-        if (manager == null)
+        if (_manager == null)
         {
-            return CreateLine(false, false, null, null, null, null, null);
+            _manager = Await(_requestAsync.Invoke(null, null), _requestAsync.ReturnType);
+            if (_manager == null)
+            {
+                return CreateLine(false, false, null, null, null, null, null);
+            }
         }
 
-        MethodInfo getSession = managerType.GetMethod("GetCurrentSession");
-        object session = getSession.Invoke(manager, null);
+        object session;
+        try
+        {
+            session = _getCurrentSession.Invoke(_manager, null);
+        }
+        catch
+        {
+            _manager = null;
+            return CreateLine(true, false, null, null, null, null, null);
+        }
+
         if (session == null)
         {
             return CreateLine(true, false, null, null, null, null, null);
         }
 
-        Type sessionType = getSession.ReturnType;
-        MethodInfo getProperties = sessionType
-            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .FirstOrDefault(method => method.Name == "TryGetMediaPropertiesAsync" && method.GetParameters().Length == 0);
-        object properties = getProperties == null
-            ? null
-            : Await(getProperties.Invoke(session, null), getProperties.ReturnType);
-        Type propertiesType = getProperties == null
-            ? null
-            : getProperties.ReturnType.GetMethod("GetResults").ReturnType;
+        object properties = null;
+        if (_tryGetMediaPropertiesAsync != null)
+        {
+            try
+            {
+                properties = Await(
+                    _tryGetMediaPropertiesAsync.Invoke(session, null),
+                    _tryGetMediaPropertiesAsync.ReturnType);
+            }
+            catch
+            {
+                properties = null;
+            }
+        }
 
-        string title = ReadString(properties, propertiesType, "Title");
-        string artist = ReadString(properties, propertiesType, "Artist");
-        string album = ReadString(properties, propertiesType, "AlbumTitle");
-        PropertyInfo sourceProperty = sessionType.GetProperty("SourceAppUserModelId");
-        string source = ResolveSource(
-            sourceProperty == null ? null : sourceProperty.GetValue(session, null) as string);
-        string playback = ReadPlaybackState(session, sessionType);
+        string title = ReadString(properties, _titleProperty);
+        string artist = ReadString(properties, _artistProperty);
+        string album = ReadString(properties, _albumProperty);
+        string rawSource = _sourceAppProperty == null ? null : _sourceAppProperty.GetValue(session, null) as string;
+        string source = ResolveSource(rawSource);
+        string playback = ReadPlaybackState(session);
         return CreateLine(true, true, title, artist, album, source, playback);
     }
 
@@ -133,27 +205,42 @@ internal static class LumenicMediaBridge
         return null;
     }
 
-    private static string ReadString(object value, Type valueType, string property)
+    private static string ReadString(object value, PropertyInfo info)
     {
-        if (valueType == null)
+        if (value == null || info == null)
         {
             return string.Empty;
         }
-        PropertyInfo info = valueType.GetProperty(property);
-        return info == null ? string.Empty : info.GetValue(value, null) as string ?? string.Empty;
+        try
+        {
+            return info.GetValue(value, null) as string ?? string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
     }
 
-    private static string ReadPlaybackState(object session, Type sessionType)
+    private static string ReadPlaybackState(object session)
     {
-        MethodInfo getInfo = sessionType.GetMethod("GetPlaybackInfo");
-        if (getInfo == null)
+        if (_getPlaybackInfo == null || _playbackStatusProperty == null)
         {
             return string.Empty;
         }
-        object info = getInfo.Invoke(session, null);
-        PropertyInfo stateProperty = getInfo.ReturnType.GetProperty("PlaybackStatus");
-        object status = stateProperty == null ? null : stateProperty.GetValue(info, null);
-        return status == null ? string.Empty : status.ToString();
+        try
+        {
+            object info = _getPlaybackInfo.Invoke(session, null);
+            if (info == null)
+            {
+                return string.Empty;
+            }
+            object status = _playbackStatusProperty.GetValue(info, null);
+            return status == null ? string.Empty : status.ToString();
+        }
+        catch
+        {
+            return string.Empty;
+        }
     }
 
     private static string ResolveSource(string sourceAppId)
@@ -171,11 +258,23 @@ internal static class LumenicMediaBridge
         if (id.Contains("zen")) return "Zen";
         if (id.Contains("vlc")) return "VLC";
 
-        string stem = System.IO.Path.GetFileNameWithoutExtension(sourceAppId);
+        string stem = ExtractSafeStem(sourceAppId);
         bool appId = stem.Length >= 16 && stem.All(character => Uri.IsHexDigit(character));
         return string.IsNullOrWhiteSpace(stem) || stem.Length > 32 || appId
             ? "Media app"
             : stem;
+    }
+
+    private static string ExtractSafeStem(string raw)
+    {
+        int slash = raw.LastIndexOfAny(new[] { '\\', '/', '!' });
+        string tail = slash >= 0 ? raw.Substring(slash + 1) : raw;
+        int dot = tail.LastIndexOf('.');
+        if (dot > 0)
+        {
+            tail = tail.Substring(0, dot);
+        }
+        return tail.Trim();
     }
 
     private static SnapshotLine CreateLine(

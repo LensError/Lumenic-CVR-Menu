@@ -106,6 +106,7 @@ internal sealed class MediaBridgeService : IDisposable
     {
         _generation++;
         _active = false;
+        _snapshot = new MediaBridgeSnapshot();
         Process process = _process;
         _process = null;
         KillQuietly(process);

@@ -937,7 +937,14 @@ pub fn render_uix_mod_settings(
                                         card_inner_bg()
                                     })
                                     .hover_bg(tile_idle_hover())
-                                    .bd(1.0, border_subtle())
+                                    .bd(
+                                        1.0,
+                                        if active {
+                                            tint_alpha(cat_accent, 195)
+                                        } else {
+                                            border_subtle()
+                                        },
+                                    )
                                     .bevel_rounded(6.0, 1.3)
                                     .clicked()
                                 {

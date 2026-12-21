@@ -1016,13 +1016,7 @@ fn render_quick_addon_tabs(
                     let icon_only = state.host.qm_mod_tabs_icon_only;
                     let mut tab_btn = ui.btn_with(&tab_btn_id, |ui| {
                         let row = ui.row(|ui| {
-                            if tab.kind == "toolbox" {
-                                icons::icon(ui, icons::TOOLBOX, 16.0).fg(if is_active {
-                                    accent
-                                } else {
-                                    TEXT_MUTED
-                                });
-                            } else if !tab.icon_key.is_empty() {
+                            if !tab.icon_key.is_empty() {
                                 if let Some(tex) = state.quick_textures.get(&tab.icon_key) {
                                     ui.img(tex)
                                         .w(20.0)

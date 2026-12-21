@@ -240,14 +240,38 @@ fn profile_leaflet(
                         .gap(5.0);
                         let no_badge = crate::i18n::t("mm.no_featured_badge");
                         let no_group = crate::i18n::t("mm.no_featured_group");
-                        ui.txt(if state.host.featured_badge.is_empty() {
-                            no_badge.as_ref()
-                        } else {
-                            &state.host.featured_badge
+                        ui.row(|ui| {
+                            if !state.host.featured_badge_image_key.is_empty() {
+                                if let Some(btex) =
+                                    state.main_textures.get(&state.host.featured_badge_image_key)
+                                {
+                                    ui.img(btex)
+                                        .w(14.0)
+                                        .h(14.0)
+                                        .fit(ImageFit::Contain)
+                                        .r(2.0);
+                                } else {
+                                    icons::icon(ui, icons::STAR, 11.0).fg(accent);
+                                }
+                            } else {
+                                icons::icon(ui, icons::STAR, 11.0).fg(if state.host.featured_badge.is_empty() {
+                                    TEXT_DIM
+                                } else {
+                                    accent
+                                });
+                            }
+                            ui.txt(if state.host.featured_badge.is_empty() {
+                                no_badge.as_ref()
+                            } else {
+                                &state.host.featured_badge
+                            })
+                            .sz(small_fs(9.5))
+                            .fg(TEXT_MUTED)
+                            .ellipsis()
+                            .grow(1.0);
                         })
-                        .sz(small_fs(9.5))
-                        .fg(TEXT_MUTED)
-                        .ellipsis();
+                        .align_center()
+                        .gap(4.0);
                         ui.txt(if state.host.featured_group.is_empty() {
                             no_group.as_ref()
                         } else {
@@ -349,10 +373,12 @@ fn session_leaflet(
                 Some(hint.as_ref()),
             );
             if g.long_pressed {
+                push_click(actions);
                 actions.push(UiAction::ContentJoinInstance {
                     instance_id: String::from("__current__"),
                 });
             } else if g.clicked {
+                push_click(actions);
                 super::push_nav_history(state);
                 state.main_menu.active_tab = String::from("worlds");
                 super::close_all_detail_overlays(actions);
@@ -375,6 +401,7 @@ fn session_leaflet(
                 None,
             );
             if g.clicked {
+                push_click(actions);
                 actions.push(UiAction::RecalibrateAvatar);
             }
         })
@@ -434,6 +461,7 @@ fn session_leaflet(
                 None,
             );
             if g.clicked {
+                push_click(actions);
                 actions.push(UiAction::RemoveMyProps);
             }
 
@@ -455,6 +483,7 @@ fn session_leaflet(
                 None,
             );
             if g.clicked {
+                push_click(actions);
                 actions.push(UiAction::TogglePropDeleteMode);
             }
         })
@@ -471,6 +500,7 @@ fn session_leaflet(
 fn media_leaflet(
     ui: &mut UiContext,
     media: &crate::state::MediaSnapshot,
+    enable_media_metadata: bool,
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
@@ -482,28 +512,35 @@ fn media_leaflet(
             media_art_fallback(ui, media, accent);
 
             ui.col(|ui| {
-                let (headline, detail): (std::borrow::Cow<str>, std::borrow::Cow<str>) =
-                    if !media.supported {
+                let (headline, detail): (std::borrow::Cow<str>, Option<std::borrow::Cow<str>>) =
+                    if !enable_media_metadata {
+                        (crate::i18n::t("mm.media_controls_only"), None)
+                    } else if !media.supported {
                         (
                             crate::i18n::t("mm.media_controls_only"),
-                            crate::i18n::t("mm.media_unavailable"),
+                            Some(crate::i18n::t("mm.media_unavailable")),
                         )
                     } else if !media.has_session {
                         (
                             crate::i18n::t("mm.nothing_playing"),
-                            crate::i18n::t("mm.nothing_playing_hint"),
+                            Some(crate::i18n::t("mm.nothing_playing_hint")),
                         )
                     } else {
-                        (
-                            std::borrow::Cow::Borrowed(media.title.as_str()),
-                            if !media.artist.is_empty() {
-                                std::borrow::Cow::Borrowed(media.artist.as_str())
-                            } else if !media.album.is_empty() {
-                                std::borrow::Cow::Borrowed(media.album.as_str())
-                            } else {
-                                crate::i18n::t("mm.unknown_artist")
-                            },
-                        )
+                        let head = if !media.title.is_empty() {
+                            std::borrow::Cow::Borrowed(media.title.as_str())
+                        } else if !media.source.is_empty() {
+                            std::borrow::Cow::Borrowed(media.source.as_str())
+                        } else {
+                            crate::i18n::t("mm.media_playing")
+                        };
+                        let sub = if !media.artist.is_empty() {
+                            std::borrow::Cow::Borrowed(media.artist.as_str())
+                        } else if !media.album.is_empty() {
+                            std::borrow::Cow::Borrowed(media.album.as_str())
+                        } else {
+                            crate::i18n::t("mm.unknown_artist")
+                        };
+                        (head, Some(sub))
                     };
                 ui.txt(headline.as_ref())
                     .sz(crate::theme::fs(11.5))
@@ -511,11 +548,13 @@ fn media_leaflet(
                     .fg(TEXT_PRIMARY)
                     .ellipsis()
                     .w_frac(1.0);
-                ui.txt(detail.as_ref())
-                    .sz(small_fs(9.5))
-                    .fg(TEXT_MUTED)
-                    .ellipsis()
-                    .w_frac(1.0);
+                if let Some(detail) = detail {
+                    ui.txt(detail.as_ref())
+                        .sz(small_fs(9.5))
+                        .fg(TEXT_MUTED)
+                        .ellipsis()
+                        .w_frac(1.0);
+                }
                 if media.supported && media.has_session {
                     ui.row(|ui| {
                         if !media.source.is_empty() {
@@ -587,7 +626,7 @@ fn media_art_fallback(
         icons::icon(
             ui,
             if media.supported && media.has_session {
-                "music_note"
+                icons::MUSIC_NOTE
             } else {
                 icons::VOLUME
             },
@@ -837,6 +876,39 @@ fn quick_tools_leaflet(
         let title = crate::i18n::t("mm.quick_tools");
         ui.row(|ui| {
             leaflet_header(ui, icons::BOLT, title.as_ref(), None, accent);
+            if reorder {
+                let hint = if state.main_menu.mm_tools_reorder_selected.is_some() {
+                    crate::i18n::t("common.tap_target")
+                } else {
+                    crate::i18n::t("common.tap_to_swap")
+                };
+                ui.txt(hint.as_ref()).sz(small_fs(9.0)).fg(accent);
+                if ui
+                    .btn_with("mm_tools_reset_order", |ui| {
+                        let rst = crate::i18n::t("common.reset");
+                        ui.txt(rst.as_ref())
+                            .sz(small_fs(9.0))
+                            .semibold()
+                            .fg(TEXT_MUTED);
+                    })
+                    .min_h(36.0)
+                    .px(7.0)
+                    .py(3.0)
+                    .bg(tile_idle_bg())
+                    .hover_bg(tile_idle_hover())
+                    .bd(1.0, border_subtle())
+                    .bevel_rounded(4.5, 1.0)
+                    .clicked()
+                {
+                    push_click(actions);
+                    state.main_menu.mm_tools_reorder_selected = None;
+                    state.host.mm_quick_tools_order.clear();
+                    actions.push(UiAction::SetTileOrder {
+                        target: String::from("mm_quick_tools"),
+                        order: Vec::new(),
+                    });
+                }
+            }
             let action = crate::i18n::t(if reorder {
                 "common.done"
             } else {
@@ -873,10 +945,19 @@ fn quick_tools_leaflet(
         .gap(6.0);
 
         let mut swap: Option<(usize, usize)> = None;
-        for row in 0..4 {
+        let visible_indices: Vec<usize> = (0..order.len())
+            .filter(|&i| {
+                reorder
+                    || !state
+                        .extensions
+                        .hidden_tiles
+                        .iter()
+                        .any(|h| h == &order[i])
+            })
+            .collect();
+        for chunk in visible_indices.chunks(3) {
             ui.row(|ui| {
-                for col in 0..3 {
-                    let idx = row * 3 + col;
+                for &idx in chunk {
                     let key = order[idx].as_str();
                     let (icon, key_label, active, enabled, color) = match key {
                         "vr" => (
@@ -932,7 +1013,21 @@ fn quick_tools_leaflet(
                             true,
                             accent,
                         ),
-                        "home" => (icons::HOME, "mm.tool.go_home", false, true, accent),
+                        "home" => {
+                            let holding =
+                                !reorder && state.main_gestures.is_charging("mm_leaf_tool_home");
+                            (
+                                icons::HOME,
+                                if holding {
+                                    "mm.tool.going_home"
+                                } else {
+                                    "mm.tool.go_home"
+                                },
+                                holding,
+                                true,
+                                if holding { AMBER } else { accent },
+                            )
+                        }
                         "fbt" => (
                             icons::FBT,
                             "mm.tool.full_body",
@@ -964,6 +1059,7 @@ fn quick_tools_leaflet(
                         AMBER,
                     );
                     if held && !reorder && key == "home" {
+                        push_click(actions);
                         actions.push(UiAction::GoHome);
                     } else if clicked {
                         if reorder {
@@ -982,23 +1078,52 @@ fn quick_tools_leaflet(
                             }
                         } else {
                             match key {
-                                "vr" => actions.push(UiAction::SwitchVrMode),
-                                "seated" => actions.push(UiAction::ToggleSeatedOrRecalibrate),
-                                "flight" => actions.push(UiAction::ToggleFlight),
-                                "respawn" => actions.push(UiAction::Respawn),
-                                "camera" => actions.push(UiAction::ToggleCamera),
+                                "vr" => {
+                                    push_click(actions);
+                                    actions.push(UiAction::SwitchVrMode);
+                                }
+                                "seated" => {
+                                    push_click(actions);
+                                    actions.push(UiAction::ToggleSeatedOrRecalibrate);
+                                }
+                                "flight" => {
+                                    push_click(actions);
+                                    actions.push(UiAction::ToggleFlight);
+                                }
+                                "respawn" => {
+                                    push_click(actions);
+                                    actions.push(UiAction::Respawn);
+                                }
+                                "camera" => {
+                                    push_click(actions);
+                                    actions.push(UiAction::ToggleCamera);
+                                }
                                 "advav" => {
+                                    push_click(actions);
                                     super::push_nav_history(state);
                                     state.main_menu.active_tab = String::from("avatarSettings");
                                     super::close_all_detail_overlays(actions);
                                 }
-                                "chat" => actions.push(UiAction::OpenTextChat),
-                                "cursor" => actions.push(UiAction::ToggleCursorLock),
-                                "mirror" => actions.push(UiAction::ToggleMirror {
-                                    surface: String::from("main"),
-                                }),
-                                "fbt" => actions.push(UiAction::ToggleFullBody),
+                                "chat" => {
+                                    push_click(actions);
+                                    actions.push(UiAction::OpenTextChat);
+                                }
+                                "cursor" => {
+                                    push_click(actions);
+                                    actions.push(UiAction::ToggleCursorLock);
+                                }
+                                "mirror" => {
+                                    push_click(actions);
+                                    actions.push(UiAction::ToggleMirror {
+                                        surface: String::from("main"),
+                                    });
+                                }
+                                "fbt" => {
+                                    push_click(actions);
+                                    actions.push(UiAction::ToggleFullBody);
+                                }
                                 "mods" => {
+                                    push_click(actions);
                                     super::push_nav_history(state);
                                     state.main_menu.active_tab = String::from("modSettings");
                                     super::close_all_detail_overlays(actions);
@@ -1124,6 +1249,7 @@ fn notifications_leaflet(
                                         .bevel_rounded(5.0, 1.0)
                                         .clicked()
                                     {
+                                        push_click(actions);
                                         actions.push(UiAction::NotificationButtonClick {
                                             button_id: button.id.clone(),
                                         });
@@ -1230,7 +1356,13 @@ pub(super) fn render_home_dashboard(
             ui.col(|ui| {
                 profile_leaflet(ui, state, accent, actions);
                 session_leaflet(ui, state, accent, actions);
-                media_leaflet(ui, &state.host.media, accent, actions);
+                media_leaflet(
+                    ui,
+                    &state.host.media,
+                    state.host.enable_media_metadata,
+                    accent,
+                    actions,
+                );
             })
             .w(282.0)
             .h_frac(1.0)

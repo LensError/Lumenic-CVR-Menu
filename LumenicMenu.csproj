@@ -122,15 +122,20 @@
     <EmbeddedResource Include="native-ui\target\release\lumenic_cvr_ui.dll">
       <LogicalName>lumenic_cvr_ui.dll</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="$(IntermediateOutputPath)LumenicMediaBridge.exe">
+    <EmbeddedResource Include="$(IntermediateOutputPath)LumenicMediaBridge.exe" Condition="'$(OS)' == 'Windows_NT'">
       <LogicalName>LumenicMediaBridge.exe</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 
-  <Target Name="BuildMediaBridge" BeforeTargets="PrepareResources" Condition="'$(OS)' == 'Windows_NT'">
+  <Target Name="BuildMediaBridge"
+          BeforeTargets="PrepareResources"
+          Condition="'$(OS)' == 'Windows_NT'"
+          Inputs="$(MSBuildProjectDirectory)\MediaBridge\LumenicMediaBridge.cs"
+          Outputs="$(IntermediateOutputPath)LumenicMediaBridge.exe">
     <PropertyGroup>
       <MediaBridgeExe>$(IntermediateOutputPath)LumenicMediaBridge.exe</MediaBridgeExe>
     </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)" />
     <Exec Command="&quot;%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /target:exe /optimize+ /out:&quot;$(MediaBridgeExe)&quot; &quot;$(MSBuildProjectDirectory)\MediaBridge\LumenicMediaBridge.cs&quot;" />
   </Target>
 

@@ -58,6 +58,7 @@ pub const LOGOUT: &str = "logout";
 pub const PLAY_PAUSE: &str = "play_pause";
 pub const PREV: &str = "skip_previous";
 pub const NEXT: &str = "skip_next";
+pub const MUSIC_NOTE: &str = "music_note";
 pub const CURSOR: &str = "arrow_selector_tool";
 pub const TRASH: &str = "delete";
 pub const VR_HEADSET: &str = "vrpano";

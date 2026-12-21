@@ -376,7 +376,14 @@ fn render_language_stage(
                             tile_idle_bg()
                         })
                         .hover_bg(tile_idle_hover())
-                        .bd(if is_active { 1.5 } else { 1.0 }, border_subtle())
+                        .bd(
+                            if is_active { 1.5 } else { 1.0 },
+                            if is_active {
+                                tint_alpha(accent, 195)
+                            } else {
+                                border_subtle()
+                            },
+                        )
                         .bevel_rounded(7.5, 1.3)
                         .clicked()
                         && !is_active
@@ -1408,7 +1415,7 @@ fn render_spotlight_tour(
                 .w(tr.w + 4.0)
                 .h(tr.h + 4.0)
                 .bg(Color::TRANSPARENT)
-                .bd(3.0, border_subtle())
+                .bd(3.0, tint_alpha(accent, 95))
                 .r(10.0)
                 .passthrough();
             ui.col(|_| {})
@@ -1416,7 +1423,7 @@ fn render_spotlight_tour(
                 .w(tr.w)
                 .h(tr.h)
                 .bg(Color::TRANSPARENT)
-                .bd(2.0, border_subtle())
+                .bd(2.0, accent)
                 .r(8.5)
                 .passthrough();
 
