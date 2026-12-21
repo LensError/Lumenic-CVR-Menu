@@ -3,8 +3,12 @@ pub mod content_browser;
 pub mod ext;
 pub mod ext_view;
 pub mod i18n;
+#[cfg(test)]
+mod layout_audit;
 pub mod icons;
 pub mod main_menu;
+#[cfg(any(test, feature = "preview"))]
+pub mod mock_data;
 pub mod onboarding;
 pub mod quick_audio;
 pub mod quick_menu;
@@ -980,6 +984,7 @@ pub unsafe extern "C" fn lumenic_cvr_clear_focus(handle: *mut HostHandle, surfac
             }
         } else {
             hnd.state.main_menu.quit_confirm = false;
+            hnd.state.main_menu.leave_confirm = false;
             hnd.state.main_menu.go_home_confirm = false;
             if hnd.state.main_menu.uix_sliders.len() > 256 {
                 hnd.state.main_menu.uix_sliders.clear();
@@ -2334,11 +2339,15 @@ mod tests {
                         .ui()
                         .semantics()
                         .iter()
-                        .filter(|n| n.role == lumenic::Role::Button)
-                        .filter(|n| (n.bounds.w - n.bounds.h).abs() < 1.0 && n.bounds.w > 30.0)
-                        .min_by(|a, b| a.bounds.y.total_cmp(&b.bounds.y))
+                        .find(|n| n.role == lumenic::Role::Button && n.label == "qm_vol_master_mute")
                         .map(|n| n.bounds)
-                        .expect("expected a square channel icon button on the Audio page");
+                        .expect("expected the master channel mute button on the Audio page");
+                    assert!(
+                        b.w >= crate::widgets::MIN_HIT && b.h >= crate::widgets::MIN_HIT,
+                        "channel mute button below the hit target: {}x{}",
+                        b.w,
+                        b.h
+                    );
                     (b.x + b.w * 0.5, b.y + b.h * 0.5)
                 };
                 (&mut *handle).actions.clear();
@@ -2443,7 +2452,7 @@ mod tests {
         unsafe {
             let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
 
-            lumenic_cvr_pointer_move(handle, SURFACE_QUICK, 600.0, 500.0);
+            lumenic_cvr_pointer_move(handle, SURFACE_QUICK, 600.0, 700.0);
             (&mut *handle).state.quick.hovered_tooltip = String::from("Short hint");
             let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
             (&mut *handle).state.quick.hovered_tooltip = String::from("Short hint");
@@ -2465,7 +2474,7 @@ mod tests {
                 "tooltip should stay right of the cursor with sufficient space, got x={right_x}"
             );
 
-            lumenic_cvr_pointer_move(handle, SURFACE_QUICK, 760.0, 500.0);
+            lumenic_cvr_pointer_move(handle, SURFACE_QUICK, 760.0, 700.0);
             (&mut *handle).state.quick.hovered_tooltip = String::from("Short hint");
             let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
             let edge_rect = {
@@ -2588,61 +2597,20 @@ mod tests {
                     .collect();
             }
 
-            // Audit Quick Menu (800x800) & Main Menu (1280x720) for Button-vs-Label overflow at font_scale=1.5
-            let check_surface = |name: &str, surf: &lumenic::OffscreenSurface, vw: f32| {
-                let nodes = surf.ui().semantics();
-                let mut issues = Vec::new();
-                let buttons: Vec<_> = nodes
-                    .iter()
-                    .filter(|n| n.role == lumenic::Role::Button)
-                    .collect();
-                for n in nodes {
-                    let b = n.bounds;
-                    if n.role == lumenic::Role::Label
-                        && !n.label.is_empty()
-                        && !n.label.starts_with("Notification ")
-                        && !(name == "MM[settings]" && b.y >= 615.0)
-                    {
-                        let mut best_btn: Option<&&lumenic::SemanticNode> = None;
-                        for btn in &buttons {
-                            let bb = btn.bounds;
-                            let cx = b.x + b.w * 0.5;
-                            let cy = b.y + b.h * 0.5;
-                            if cx >= bb.x - 4.0 && cx <= bb.x + bb.w + 4.0 && cy >= bb.y - 4.0 && cy <= bb.y + bb.h + 4.0 {
-                                if best_btn.is_none_or(|prev| bb.w * bb.h < prev.bounds.w * prev.bounds.h) {
-                                    best_btn = Some(btn);
-                                }
-                            }
-                        }
-                        if let Some(btn) = best_btn {
-                            let bb = btn.bounds;
-                            let ov_x = (b.x < bb.x - 1.5) || (b.x + b.w > bb.x + bb.w + 1.5);
-                            let ov_y = (b.y < bb.y - 1.5) || (b.y + b.h > bb.y + bb.h + 1.5);
-                            if ov_x || ov_y {
-                                issues.push(format!(
-                                    "{name} BTN-CLIP '{}' lbl=[{:.0},{:.0},{:.0}x{:.0}] btn=[{:.0},{:.0},{:.0}x{:.0}]",
-                                    n.label, b.x, b.y, b.w, b.h, bb.x, bb.y, bb.w, bb.h
-                                ));
-                            }
-                        }
-                    }
-                    if b.x < -1.0 || b.x + b.w > vw + 1.0 {
-                        issues.push(format!(
-                            "{name} X-OVF {:?} '{}' [{:.0},{:.0},{:.0}x{:.0}]",
-                            n.role, n.label, b.x, b.y, b.w, b.h
-                        ));
-                    }
-                }
-                assert!(
-                    issues.is_empty(),
-                    "{name} has max font_scale (1.5) layout issues:\n{}",
-                    issues.join("\n")
+            // Audit Quick Menu (860x960) & Main Menu (1280x800) using scroll-aware bounds at font_scale=1.5
+            let check_surface = |name: &str, surf: &lumenic::OffscreenSurface, vw: f32, vh: f32| {
+                let snap = crate::layout_audit::Snap::capture(
+                    surf.ui(),
+                    (vw as u32, vh as u32),
                 );
+                let mut report = crate::layout_audit::Report::default();
+                report.check(name, "en@1.5", &snap);
+                report.finish(name);
             };
 
             let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
             let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
-            check_surface("QM", (&*handle).host.surface((&*handle).quick_surface).unwrap(), 860.0);
+            check_surface("QM", (&*handle).host.surface((&*handle).quick_surface).unwrap(), 860.0, 960.0);
 
             for tab in ["home", "friends", "worlds", "avatars", "props", "settings"] {
                 (&mut *handle).state.main_menu.active_tab = String::from(tab);
@@ -2652,6 +2620,7 @@ mod tests {
                     &format!("MM[{tab}]"),
                     (&*handle).host.surface((&*handle).main_surface).unwrap(),
                     1280.0,
+                    800.0,
                 );
             }
 
@@ -2706,6 +2675,7 @@ mod tests {
                     &format!("MM[user-content-{filter}]"),
                     (&*handle).host.surface((&*handle).main_surface).unwrap(),
                     1280.0,
+                    800.0,
                 );
             }
 
@@ -2751,8 +2721,8 @@ mod tests {
                     .map(|n| n.bounds)
                     .expect("expected Master Volume slider");
                 assert!(
-                    rect.h <= 22.0,
-                    "compact slider track height should be ~14px without built-in header, got {}",
+                    rect.h <= crate::widgets::SLIDER_TRACK_H + 10.0,
+                    "compact slider track height should have no built-in header, got {}",
                     rect.h
                 );
                 rect

@@ -4,6 +4,7 @@ pub(crate) use detail::{
     render_content_category_picker_modal, render_content_share_modal, render_instance_detail_view,
     render_instance_member_strip,
 };
+use crate::widgets::TapExt;
 use detail::render_detail_view;
 
 use lumenic::{Color, ImageFit, TextAlign, UiContext};
@@ -16,6 +17,9 @@ use crate::theme::{
     push_click, tint_alpha, AMBER, border_subtle, card_bg, card_inner_bg, EMERALD, RED,
     SHADOW_CARD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
+
+const ARROW_UP: &str = "arrow_upward";
+const ARROW_DOWN: &str = "arrow_downward";
 
 fn kind_meta(tab_id: &str) -> (&'static str, &'static str, &'static str) {
     match tab_id {
@@ -92,7 +96,7 @@ pub fn render_content_browser(
 
     ui.col(|ui| {
         // =====================================================================
-        // TOP BAR: TITLE + FILTER + SORT + REFRESH
+        // TOP BAR: TITLE + SORT + REFRESH (search lives in the main header)
         // =====================================================================
         ui.row(|ui| {
             icons::icon(ui, icon_path, 17.0).fg(accent);
@@ -107,7 +111,7 @@ pub fn render_content_browser(
                 };
                 ui.row(|ui| {
                     ui.txt(&count_txt)
-                        .sz(crate::theme::fs(10.0))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .fg(accent);
                 })
@@ -118,95 +122,67 @@ pub fn render_content_browser(
                 .bevel_rounded(4.5, 1.0);
             }
 
-            // Local quick filter for current page
+            ui.col(|_| {}).grow(1.0);
+
+            let sort_lbl = crate::i18n::t("mmchrome.sort_by");
+            ui.txt(sort_lbl.as_ref())
+                .sz(crate::theme::fs(11.0))
+                .semibold()
+                .fg(TEXT_MUTED);
+
+            // One sort key selector; direction is the separate arrow button
             ui.row(|ui| {
-                icons::icon(ui, icons::SEARCH, 13.0).fg(TEXT_MUTED);
-                let filter_ph = crate::i18n::t("cb.filter_placeholder");
-                let mut f_inp = ui
-                    .input("mm_cb_filter", &mut state.main_menu.browser_local_filter)
-                    .placeholder(filter_ph.as_ref())
-                    .bg(card_inner_bg())
-                    .fg(TEXT_PRIMARY)
-                    .grow(1.0);
-                if state.host.is_vr && f_inp.clicked() {
-                    actions.push(UiAction::OpenVirtualKeyboard {
-                        surface_id: 0,
-                        field_id: String::from("mm_cb_filter"),
-                        initial_text: state.main_menu.browser_local_filter.text(),
-                        title: filter_ph.clone().into_owned(),
-                        placeholder: filter_ph.into_owned(),
-                        max_len: 96,
-                        hidden: false,
-                    });
+                for (ord, lbl_key) in [
+                    (0i32, "mmchrome.sort_default"),
+                    (3i32, "mmchrome.sort_updated"),
+                    (2i32, "mmchrome.sort_name"),
+                ] {
+                    let lbl = crate::i18n::t(lbl_key);
+                    let id = format!("mm_cb_sort_{tab_id}_{ord}");
+                    let (_, clicked) =
+                        crate::main_menu::seg_btn(ui, &id, lbl.as_ref(), list.sort_order == ord, accent);
+                    if clicked && list.sort_order != ord {
+                        push_click(actions);
+                        actions.push(UiAction::ContentLoadList {
+                            kind: String::from(tab_id),
+                            category_key: list.category_key.clone(),
+                            is_system: list.is_system,
+                            page: 0,
+                            sort_order: ord,
+                            ascending: list.ascending,
+                        });
+                    }
                 }
-                crate::widgets::search_clear_btn(
-                    ui,
-                    "mm_cb_filter_clear",
-                    &mut state.main_menu.browser_local_filter,
-                    actions,
-                );
             })
             .align_center()
-            .gap(6.0)
-            .grow(1.0)
-            .px(8.0);
+            .h(crate::theme::text_box(34.0))
+            .p(1.0)
+            .gap(2.0)
+            .bg(tile_idle_bg())
+            .bd(1.0, border_subtle())
+            .bevel_rounded(9.0, 2.0);
 
-            // Sort chips: Default | Updated | Name
-            for (ord, lbl) in [(0i32, "Default"), (3i32, "Updated"), (2i32, "Name")] {
-                let active = list.sort_order == ord;
-                let id = format!("mm_cb_sort_{tab_id}_{ord}");
-                if ui
-                    .btn_with(&id, |ui| {
-                        ui.txt(lbl)
-                            .sz(crate::theme::fs(10.5))
-                            .semibold()
-                            .align(TextAlign::Center)
-                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                            .grow(1.0);
-                    })
-                    .px(9.0)
-                    .py(5.5)
-                    .bg(if active {
-                        tint_alpha(accent, 50)
-                    } else {
-                        tile_idle_bg()
-                    })
-                    .hover_bg(tile_idle_hover())
-                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
-                    .bevel_rounded(5.5, 1.3)
-                    .clicked()
-                {
-                    push_click(actions);
-                    actions.push(UiAction::ContentLoadList {
-                        kind: String::from(tab_id),
-                        category_key: list.category_key.clone(),
-                        is_system: list.is_system,
-                        page: 0,
-                        sort_order: ord,
-                        ascending: list.ascending,
-                    });
-                }
-            }
-
-            // Asc / Desc toggle
-            let dir_lbl = if list.ascending { "Asc" } else { "Desc" };
-            if ui
-                .btn_with(&format!("mm_cb_dir_{tab_id}"), |ui| {
-                    ui.txt(dir_lbl)
-                        .sz(crate::theme::fs(10.5))
-                        .semibold()
-                        .align(TextAlign::Center)
-                        .fg(TEXT_PRIMARY)
-                        .grow(1.0);
+            let dir_resp = ui
+                .tap_btn_with(&format!("mm_cb_dir_{tab_id}"), |ui| {
+                    icons::icon(ui, if list.ascending { ARROW_UP } else { ARROW_DOWN }, 16.0)
+                        .fg(TEXT_PRIMARY);
                 })
-                .px(9.0)
-                .py(5.5)
+                .center()
+                .w(crate::theme::text_box(34.0))
+                .h(crate::theme::text_box(34.0))
                 .bg(tile_idle_bg())
                 .hover_bg(tile_idle_hover())
                 .bd(1.0, border_subtle())
-                .bevel_rounded(5.5, 1.3)
-                .clicked()
-            {
+                .bevel_rounded(9.0, 2.0);
+            if dir_resp.hovered() {
+                state.main_menu.hovered_tooltip = crate::i18n::t(if list.ascending {
+                    "mmchrome.sort_asc_tip"
+                } else {
+                    "mmchrome.sort_desc_tip"
+                })
+                .into_owned();
+            }
+            if dir_resp.clicked() {
                 push_click(actions);
                 actions.push(UiAction::ContentLoadList {
                     kind: String::from(tab_id),
@@ -218,18 +194,21 @@ pub fn render_content_browser(
                 });
             }
 
-            // Refresh
-            if ui
-                .btn_with(&format!("mm_cb_ref_{tab_id}"), |ui| {
-                    icons::icon(ui, icons::RELOAD, 14.0).fg(TEXT_PRIMARY);
+            let ref_resp = ui
+                .tap_btn_with(&format!("mm_cb_ref_{tab_id}"), |ui| {
+                    icons::icon(ui, icons::RELOAD, 16.0).fg(TEXT_PRIMARY);
                 })
-                .p(6.0)
+                .center()
+                .w(crate::theme::text_box(34.0))
+                .h(crate::theme::text_box(34.0))
                 .bg(tile_idle_bg())
                 .hover_bg(tile_idle_hover())
                 .bd(1.0, border_subtle())
-                .bevel_rounded(5.5, 1.3)
-                .clicked()
-            {
+                .bevel_rounded(9.0, 2.0);
+            if ref_resp.hovered() {
+                state.main_menu.hovered_tooltip = crate::i18n::t("mmchrome.refresh_tip").into_owned();
+            }
+            if ref_resp.clicked() {
                 push_click(actions);
                 actions.push(UiAction::ContentLoadList {
                     kind: String::from(tab_id),
@@ -256,25 +235,41 @@ pub fn render_content_browser(
         ui.row(|ui| {
             // --- LEFT SIDEBAR: CATEGORIES ---
             ui.col(|ui| {
+                let cats_lbl = crate::i18n::t("cb.categories");
+                ui.txt(cats_lbl.as_ref())
+                    .sz(crate::theme::fs(11.5))
+                    .semibold()
+                    .fg(TEXT_MUTED)
+                    .px(4.0);
                 ui.row(|ui| {
-                    let cats_lbl = crate::i18n::t("cb.categories");
-                    ui.txt(cats_lbl.as_ref())
-                        .sz(crate::theme::fs(11.5))
-                        .semibold()
-                        .fg(TEXT_MUTED)
-                        .grow(1.0);
-
-                    if ui
-                        .btn_with(&format!("mm_cb_cat_add_{tab_id}"), |ui| {
-                            icons::icon(ui, icons::ADD, 13.5).fg(accent);
+                    let new_lbl = crate::i18n::t("mmchrome.cat_new");
+                    let new_resp = ui
+                        .tap_btn_with(&format!("mm_cb_cat_add_{tab_id}"), |ui| {
+                            ui.row(|ui| {
+                                icons::icon(ui, icons::ADD, 14.0).fg(accent);
+                                ui.txt(new_lbl.as_ref())
+                                    .sz(crate::theme::fs(11.0))
+                                    .semibold()
+                                    .fg(TEXT_PRIMARY)
+                                    .ellipsis();
+                            })
+                            .center()
+                            .grow(1.0)
+                            .gap(4.0);
                         })
-                        .p(5.0)
+                        .grow(1.0)
+                        .h(crate::theme::text_box(32.0))
+                        .px(6.0)
+                        .py(0.0)
                         .bg(tint_alpha(accent, 28))
                         .hover_bg(tint_alpha(accent, 64))
                         .bd(1.0, border_subtle())
-                        .bevel_rounded(5.0, 1.1)
-                        .clicked()
-                    {
+                        .bevel_rounded(7.0, 1.2);
+                    if new_resp.hovered() {
+                        state.main_menu.hovered_tooltip =
+                            crate::i18n::t("mmchrome.cat_new_tip").into_owned();
+                    }
+                    if new_resp.clicked() {
                         push_click(actions);
                         state.main_menu.cb_create_cat_kind = Some(String::from(tab_id));
                         state.main_menu.cb_create_cat_input.set_text("");
@@ -282,12 +277,30 @@ pub fn render_content_browser(
                     }
 
                     let manage_on = state.main_menu.cb_manage_categories;
-                    if ui
-                        .btn_with(&format!("mm_cb_cat_edit_{tab_id}"), |ui| {
-                            icons::icon(ui, icons::EDIT, 12.5)
-                                .fg(if manage_on { AMBER } else { TEXT_MUTED });
+                    let edit_lbl = crate::i18n::t(if manage_on {
+                        "mmchrome.cat_done"
+                    } else {
+                        "mmchrome.cat_edit"
+                    });
+                    let edit_resp = ui
+                        .tap_btn_with(&format!("mm_cb_cat_edit_{tab_id}"), |ui| {
+                            ui.row(|ui| {
+                                icons::icon(ui, if manage_on { icons::CHECK } else { icons::EDIT }, 14.0)
+                                    .fg(if manage_on { AMBER } else { TEXT_MUTED });
+                                ui.txt(edit_lbl.as_ref())
+                                    .sz(crate::theme::fs(11.0))
+                                    .semibold()
+                                    .fg(if manage_on { TEXT_PRIMARY } else { TEXT_MUTED })
+                                    .ellipsis();
+                            })
+                            .center()
+                            .grow(1.0)
+                            .gap(4.0);
                         })
-                        .p(5.0)
+                        .grow(1.0)
+                        .h(crate::theme::text_box(32.0))
+                        .px(6.0)
+                        .py(0.0)
                         .bg(if manage_on {
                             tint_alpha(AMBER, 44)
                         } else {
@@ -302,24 +315,29 @@ pub fn render_content_browser(
                                 border_subtle()
                             },
                         )
-                        .bevel_rounded(5.0, 1.1)
-                        .clicked()
-                    {
+                        .bevel_rounded(7.0, 1.2);
+                    if edit_resp.hovered() {
+                        state.main_menu.hovered_tooltip =
+                            crate::i18n::t("mmchrome.cat_edit_tip").into_owned();
+                    }
+                    if edit_resp.clicked() {
                         push_click(actions);
                         state.main_menu.cb_manage_categories = !manage_on;
                     }
                 })
                 .align_center()
-                .gap(4.0)
-                .px(4.0);
+                .gap(4.0);
 
                 ui.scroll(&format!("mm_cb_cats_{tab_id}"), |ui| {
                     if categories.is_empty() {
-                        ui.txt(if state.host.content.categories_loaded {
-                            "No categories"
-                        } else {
-                            "Loading categories..."
-                        })
+                        ui.txt(
+                            crate::i18n::t(if state.host.content.categories_loaded {
+                                "mmchrome.no_categories"
+                            } else {
+                                "mmchrome.loading_categories"
+                            })
+                            .as_ref(),
+                        )
                         .sz(crate::theme::fs(11.0))
                         .fg(TEXT_DIM)
                         .p(8.0);
@@ -336,7 +354,7 @@ pub fn render_content_browser(
                         if !recent_cats.is_empty() {
                             let rec_lbl = crate::i18n::t("cb.recent");
                             ui.txt(rec_lbl.as_ref())
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(accent)
                                 .px(4.0);
@@ -348,7 +366,7 @@ pub fn render_content_browser(
                         if !sys_cats.is_empty() {
                             let sys_lbl = crate::i18n::t("cb.system");
                             ui.txt(sys_lbl.as_ref())
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_DIM)
                                 .pt(6.0)
@@ -361,7 +379,7 @@ pub fn render_content_browser(
                         if !usr_cats.is_empty() {
                             let fav_lbl = crate::i18n::t("cb.favorites_lists");
                             ui.txt(fav_lbl.as_ref())
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_DIM)
                                 .pt(8.0)
@@ -377,13 +395,15 @@ pub fn render_content_browser(
                                         })
                                         .grow(1.0);
                                         if ui
-                                            .btn_with(
+                                            .tap_btn_with(
                                                 &format!("mm_cb_cat_del_{}_{}", tab_id, cat.key),
                                                 |ui| {
                                                     icons::icon(ui, icons::TRASH, 13.0).fg(RED);
                                                 },
                                             )
-                                            .p(5.5)
+                                            .center()
+                                            .w(crate::theme::text_box(32.0))
+                                            .h(crate::theme::text_box(32.0))
                                             .bg(tint_alpha(RED, 28))
                                             .hover_bg(tint_alpha(RED, 70))
                                             .bd(1.0, tint_alpha(RED, 130))
@@ -412,7 +432,7 @@ pub fn render_content_browser(
                 .gap(4.5)
                 .no_scrollbar();
             })
-            .w(218.0)
+            .w(218.0 + (crate::theme::text_box(218.0) - 218.0) * 0.5)
             .h_frac(1.0)
             .p(9.0)
             .gap(6.0)
@@ -433,12 +453,7 @@ pub fn render_content_browser(
                     ui.scroll_to(&grid_id, 0.0);
                 }
 
-                let local_q = state
-                    .main_menu
-                    .browser_local_filter
-                    .text()
-                    .trim()
-                    .to_ascii_lowercase();
+                let local_q = crate::main_menu::page_filter_query(state);
                 let filtered: Vec<&ContentCardItem> = list
                     .items
                     .iter()
@@ -448,42 +463,43 @@ pub fn render_content_browser(
                     .collect();
 
                 if !local_q.is_empty() && !list.items.is_empty() {
+                    let (shown, total) = (filtered.len().to_string(), list.items.len().to_string());
                     ui.row(|ui| {
-                        ui.txt(&format!(
-                            "Showing {} of {} on page",
-                            filtered.len(),
-                            list.items.len()
+                        ui.txt(&crate::i18n::tf(
+                            "mmchrome.showing_of",
+                            &[("shown", shown.as_str()), ("total", total.as_str())],
                         ))
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED)
                         .grow(1.0);
                         if ui
-                            .btn_with(&format!("mm_cb_filter_reset_{tab_id}"), |ui| {
+                            .tap_btn_with(&format!("mm_cb_filter_reset_{tab_id}"), |ui| {
                                 let rf_lbl = crate::i18n::t("cb.reset_filter");
                                 ui.txt(rf_lbl.as_ref())
-                                    .sz(crate::theme::fs(10.0))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(accent);
                             })
-                            .px(8.0)
-                            .py(3.0)
+                            .center()
+                            .h(crate::theme::text_box(32.0))
+                            .px(10.0)
+                            .py(0.0)
                             .bg(tint_alpha(accent, 26))
                             .hover_bg(tint_alpha(accent, 52))
                             .bd(1.0, border_subtle())
-                            .bevel_rounded(5.0, 1.0)
+                            .bevel_rounded(6.0, 1.2)
                             .clicked()
                         {
                             push_click(actions);
-                            state.main_menu.browser_local_filter.set_text("");
+                            state.main_menu.search_input.set_text("");
                         }
                     })
                     .align_center()
-                    .px(4.0)
-                    .pb(2.0);
+                    .px(4.0);
                 }
 
                 if list.loading && filtered.is_empty() {
-                    crate::widgets::shimmer_card_grid(ui, 4, 2, 162.0);
+                    crate::widgets::shimmer_card_grid(ui, 5, 2, 224.0);
                 } else if !list.error.is_empty() && filtered.is_empty() {
                     ui.col(|ui| {
                         ui.txt(&list.error).sz(crate::theme::fs(12.0)).fg(AMBER).wrap();
@@ -492,30 +508,33 @@ pub fn render_content_browser(
                     .grow(1.0)
                     .p(16.0);
                 } else if filtered.is_empty() {
-                    let act = if !local_q.is_empty() {
-                        Some((format!("mm_cb_empty_clr_{tab_id}"), "Clear Filter"))
+                    let filtering = !local_q.is_empty();
+                    let act = if filtering {
+                        (format!("mm_cb_empty_clr_{tab_id}"), crate::i18n::t("cb.reset_filter"))
                     } else {
-                        Some((format!("mm_cb_empty_ref_{tab_id}"), "Refresh"))
+                        (format!("mm_cb_empty_ref_{tab_id}"), crate::i18n::t("mmchrome.refresh"))
                     };
+                    let sub = if filtering {
+                        crate::i18n::t("mmchrome.no_match_sub")
+                    } else {
+                        crate::i18n::t("mmchrome.empty_sub")
+                    };
+                    let title_txt = crate::i18n::t(if filtering {
+                        "mmchrome.no_match_title"
+                    } else {
+                        "mmchrome.empty_title"
+                    });
                     if crate::widgets::empty_state(
                         ui,
                         icon_path,
-                        if !local_q.is_empty() {
-                            "No matching items"
-                        } else {
-                            "No items found"
-                        },
-                        if !local_q.is_empty() {
-                            "Try a different filter term or clear the current filter."
-                        } else {
-                            "This category has no items to show right now."
-                        },
-                        act.as_ref().map(|(id, l)| (id.as_str(), *l)),
+                        title_txt.as_ref(),
+                        sub.as_ref(),
+                        Some((act.0.as_str(), act.1.as_ref())),
                         accent,
                         actions,
                     ) {
-                        if !local_q.is_empty() {
-                            state.main_menu.browser_local_filter.set_text("");
+                        if filtering {
+                            state.main_menu.search_input.set_text("");
                         } else {
                             actions.push(UiAction::ContentLoadList {
                                 kind: String::from(tab_id),
@@ -529,7 +548,7 @@ pub fn render_content_browser(
                     }
                 } else {
                     let scroll_rect = ui.scroll(&grid_id, |ui| {
-                        for chunk in filtered.chunks(4) {
+                        for chunk in filtered.chunks(5) {
                             ui.row(|ui| {
                                 for item in chunk {
                                     render_content_card(
@@ -539,12 +558,13 @@ pub fn render_content_browser(
                                         detail_kind,
                                         icon_path,
                                         tab_id == "worlds",
+                                        180.0,
                                         accent,
                                         actions,
                                     );
                                 }
-                                // Keep partial last row aligned to 4-column grid
-                                for _ in chunk.len()..4 {
+                                // Keep partial last row aligned to 5-column grid
+                                for _ in chunk.len()..5 {
                                     ui.col(|_| {}).grow(1.0);
                                 }
                             })
@@ -570,15 +590,17 @@ pub fn render_content_browser(
                                 .bd(1.0, border_subtle())
                                 .bevel_rounded(6.0, 1.3);
                             } else if !list.error.is_empty() && list.has_more {
-                                ui.txt(&list.error).sz(crate::theme::fs(10.5)).fg(AMBER);
+                                ui.txt(&list.error).sz(crate::theme::fs(11.0)).fg(AMBER);
                                 if ui
-                                    .btn_with(&format!("mm_cb_retry_more_{tab_id}"), |ui| {
+                                    .tap_btn_with(&format!("mm_cb_retry_more_{tab_id}"), |ui| {
                                         let r_lbl = crate::i18n::t("common.retry");
                                         ui.txt(r_lbl.as_ref())
-                                            .sz(crate::theme::fs(10.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
                                     })
+                                    .center()
+                                    .min_h(crate::theme::text_box(32.0))
                                     .px(11.0)
                                     .py(5.0)
                                     .bg(tile_idle_bg())
@@ -598,13 +620,15 @@ pub fn render_content_browser(
                                 }
                             } else if list.has_more {
                                 if ui
-                                    .btn_with(&format!("mm_cb_load_more_{tab_id}"), |ui| {
+                                    .tap_btn_with(&format!("mm_cb_load_more_{tab_id}"), |ui| {
                                         let lm_lbl = crate::i18n::t("cb.load_more");
                                         ui.txt(lm_lbl.as_ref())
                                             .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
                                     })
+                                    .center()
+                                    .min_h(crate::theme::text_box(32.0))
                                     .px(16.0)
                                     .py(6.0)
                                     .bg(tint_alpha(accent, 34))
@@ -623,8 +647,11 @@ pub fn render_content_browser(
                                     });
                                 }
                             } else {
-                                ui.txt(&format!("End of list ({} items)", filtered.len()))
-                                    .sz(crate::theme::fs(10.5))
+                                ui.txt(&crate::i18n::tf(
+                                    "mmchrome.end_of_list",
+                                    &[("count", filtered.len().to_string().as_str())],
+                                ))
+                                    .sz(crate::theme::fs(11.0))
                                     .fg(TEXT_DIM);
                             }
                         })
@@ -760,7 +787,7 @@ pub fn render_discover_page(
                 let lbl = crate::i18n::t(lbl_key);
                 let active = state.main_menu.discover_tab == idx;
                 if ui
-                    .btn_with(&format!("mm_disc_tab_{idx}"), |ui| {
+                    .tap_btn_with(&format!("mm_disc_tab_{idx}"), |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, ic, 13.0)
                                 .fg(if active { accent } else { TEXT_DIM });
@@ -772,6 +799,7 @@ pub fn render_discover_page(
                         .center()
                         .gap(5.0);
                     })
+                    .min_h(crate::theme::text_box(32.0).max(crate::widgets::MIN_HIT))
                     .px(11.0)
                     .py(5.5)
                     .bg(if active {
@@ -790,7 +818,7 @@ pub fn render_discover_page(
             }
 
             if ui
-                .btn_with("mm_disc_refresh", |ui| {
+                .tap_btn_with("mm_disc_refresh", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::RELOAD, 13.5).fg(TEXT_PRIMARY);
                         let ra_lbl = crate::i18n::t("cb.roll_again");
@@ -799,6 +827,7 @@ pub fn render_discover_page(
                     .center()
                     .gap(5.0);
                 })
+                .min_h(crate::theme::text_box(32.0).max(crate::widgets::MIN_HIT))
                 .px(11.0)
                 .py(5.5)
                 .bg(tint_alpha(accent, 42))
@@ -842,6 +871,53 @@ pub fn render_discover_page(
                 ),
             };
 
+            let local_q = crate::main_menu::page_filter_query(state);
+            let total_items = items.len();
+            let items: Vec<ContentCardItem> = if local_q.is_empty() {
+                items
+            } else {
+                items
+                    .into_iter()
+                    .filter(|it| it.name.to_ascii_lowercase().contains(&local_q))
+                    .collect()
+            };
+
+            if !local_q.is_empty() && total_items > 0 {
+                let (shown, total) = (items.len().to_string(), total_items.to_string());
+                ui.row(|ui| {
+                    ui.txt(&crate::i18n::tf(
+                        "mmchrome.showing_of",
+                        &[("shown", shown.as_str()), ("total", total.as_str())],
+                    ))
+                    .sz(crate::theme::fs(11.0))
+                    .fg(TEXT_MUTED)
+                    .grow(1.0);
+                    if ui
+                        .tap_btn_with("mm_disc_filter_reset", |ui| {
+                            let rf_lbl = crate::i18n::t("cb.reset_filter");
+                            ui.txt(rf_lbl.as_ref())
+                                .sz(crate::theme::fs(11.0))
+                                .semibold()
+                                .fg(accent);
+                        })
+                        .center()
+                        .h(crate::theme::text_box(32.0))
+                        .px(10.0)
+                        .py(0.0)
+                        .bg(tint_alpha(accent, 26))
+                        .hover_bg(tint_alpha(accent, 52))
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(6.0, 1.2)
+                        .clicked()
+                    {
+                        push_click(actions);
+                        state.main_menu.search_input.set_text("");
+                    }
+                })
+                .align_center()
+                .px(4.0);
+            }
+
             if !state.host.content.discover_error.is_empty() && items.is_empty() {
                 ui.col(|ui| {
                     icons::icon(ui, icons::INFO, 30.0).fg(AMBER);
@@ -869,6 +945,21 @@ pub fn render_discover_page(
                 .center()
                 .grow(1.0)
                 .gap(6.0);
+            } else if items.is_empty() && !local_q.is_empty() && total_items > 0 {
+                let title_txt = crate::i18n::t("mmchrome.no_match_title");
+                let sub = crate::i18n::t("mmchrome.no_match_sub");
+                let clr = crate::i18n::t("cb.reset_filter");
+                if crate::widgets::empty_state(
+                    ui,
+                    fallback_icon,
+                    title_txt.as_ref(),
+                    sub.as_ref(),
+                    Some(("mm_disc_empty_clr", clr.as_ref())),
+                    accent,
+                    actions,
+                ) {
+                    state.main_menu.search_input.set_text("");
+                }
             } else if items.is_empty() {
                 ui.col(|ui| {
                     icons::icon(ui, fallback_icon, 30.0).fg(TEXT_DIM);
@@ -883,7 +974,7 @@ pub fn render_discover_page(
                 .gap(6.0);
             } else {
                 ui.scroll("mm_disc_scroll", |ui| {
-                    for chunk in items.chunks(4) {
+                    for chunk in items.chunks(5) {
                         ui.row(|ui| {
                             for item in chunk {
                                 render_content_card(
@@ -893,11 +984,12 @@ pub fn render_discover_page(
                                     detail_kind,
                                     fallback_icon,
                                     show_players,
+                                    220.0,
                                     accent,
                                     actions,
                                 );
                             }
-                            for _ in chunk.len()..4 {
+                            for _ in chunk.len()..5 {
                                 ui.col(|_| {}).grow(1.0);
                             }
                         })
@@ -949,7 +1041,7 @@ pub fn render_global_search_view(
         // Top search bar + Back
         ui.row(|ui| {
             if ui
-                .btn_with("mm_srch_back", |ui| {
+                .tap_btn_with("mm_srch_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
                         let back_lbl = crate::main_menu::back_button_label(state, "dock.home");
@@ -1001,7 +1093,7 @@ pub fn render_global_search_view(
             );
 
             let go_clicked = ui
-                .btn_with("mm_srch_page_go", |ui| {
+                .tap_btn_with("mm_srch_page_go", |ui| {
                     let s_lbl = crate::i18n::t("common.search");
                     ui.txt(s_lbl.as_ref()).sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
                 })
@@ -1043,7 +1135,7 @@ pub fn render_global_search_view(
                     let lbl = crate::i18n::t(lbl_key);
                     let active = state.main_menu.search_filter_kind == k;
                     if ui
-                        .btn_with(&format!("mm_srch_f_{k}"), |ui| {
+                        .tap_btn_with(&format!("mm_srch_f_{k}"), |ui| {
                             ui.txt(lbl.as_ref())
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
@@ -1112,7 +1204,7 @@ pub fn render_global_search_view(
                 .gap(6.0);
             } else {
                 ui.scroll("mm_srch_grid", |ui| {
-                    for chunk in results.chunks(4) {
+                    for chunk in results.chunks(5) {
                         ui.row(|ui| {
                             for r in chunk {
                                 let icon_p = match r.kind.as_str() {
@@ -1134,11 +1226,12 @@ pub fn render_global_search_view(
                                     &r.kind,
                                     icon_p,
                                     false,
+                                    220.0,
                                     accent,
                                     actions,
                                 );
                             }
-                            for _ in chunk.len()..4 {
+                            for _ in chunk.len()..5 {
                                 ui.col(|_| {}).grow(1.0);
                             }
                         })
@@ -1173,7 +1266,7 @@ fn render_category_btn(
     let active = list.category_key == cat.key && list.is_system == cat.is_system;
     let btn_id = format!("mm_cb_cat_{}_{}_{}", tab_id, cat.is_system as u8, cat.key);
     if ui
-        .btn_with(&btn_id, |ui| {
+        .tap_btn_with(&btn_id, |ui| {
             ui.txt(&cat.name)
                 .sz(crate::theme::fs(11.5))
                 .semibold()
@@ -1205,6 +1298,82 @@ fn render_category_btn(
     }
 }
 
+fn quick_join_privacy_label(privacy: &str) -> &'static str {
+    match privacy {
+        "FriendsOfFriends" => "Friends of Friends",
+        "Friends" => "Friends",
+        "EveryoneCanInvite" => "Everyone Can Invite",
+        "OwnerMustInvite" => "Owner Must Invite",
+        _ => "Public",
+    }
+}
+
+fn quick_join_region_label(region: &str) -> &'static str {
+    if region.eq_ignore_ascii_case("us") {
+        "US"
+    } else if region.eq_ignore_ascii_case("as") {
+        "AS"
+    } else {
+        "EU"
+    }
+}
+
+fn render_card_body(
+    ui: &mut UiContext,
+    state: &AppState,
+    item: &ContentCardItem,
+    fallback_icon: &str,
+    show_players: bool,
+    thumb_h: f32,
+) {
+    ui.col(|ui| {
+        // 1:1 square thumbnail matching CVR API imagery.
+        if let Some(tex) = state.main_textures.get(&item.image_key) {
+            ui.img(tex)
+                .w_frac(1.0)
+                .h(thumb_h)
+                .fit(ImageFit::Cover)
+                .bevel_rounded(6.0, 1.3);
+        } else {
+            ui.col(|ui| {
+                icons::icon(ui, fallback_icon, 28.0)
+                    .fg(Color::rgba(148, 163, 184, 75));
+            })
+            .center()
+            .w_frac(1.0)
+            .h(thumb_h)
+            .bg(Color::rgba(12, 16, 24, 210))
+            .bevel_rounded(6.0, 1.3);
+        }
+
+        // Footer: Title + optional player count pill
+        ui.row(|ui| {
+            ui.txt(&item.name)
+                .sz(crate::theme::fs(11.5))
+                .semibold()
+                .fg(TEXT_PRIMARY)
+                .ellipsis()
+                .grow(1.0);
+            if show_players && item.player_count > 0 {
+                let pc = format!("{}", item.player_count);
+                ui.txt(&pc)
+                    .sz(crate::theme::fs(11.0))
+                    .bold()
+                    .fg(EMERALD)
+                    .bg(tint_alpha(EMERALD, 30))
+                    .px(5.0)
+                    .py(1.5)
+                    .bevel_rounded(4.0, 1.3);
+            }
+        })
+        .align_center()
+        .gap(5.0)
+        .w_frac(1.0);
+    })
+    .gap(6.0)
+    .grow(1.0);
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_content_card(
     ui: &mut UiContext,
@@ -1213,61 +1382,94 @@ fn render_content_card(
     detail_kind: &str,
     fallback_icon: &str,
     show_players: bool,
-    _accent: Color,
+    thumb_h: f32,
+    accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
     let btn_id = format!("mm_cb_card_{}_{}", detail_kind, item.id);
-    if ui
-        .btn_with(&btn_id, |ui| {
-            ui.col(|ui| {
-                // 16:9 Thumbnail Area
-                if let Some(tex) = state.main_textures.get(&item.image_key) {
-                    ui.img(tex)
-                        .w_frac(1.0)
-                        .h(102.0)
-                        .fit(ImageFit::Cover)
-                        .bevel_rounded(6.0, 1.3);
-                } else {
-                    ui.col(|ui| {
-                        icons::icon(ui, fallback_icon, 28.0)
-                            .fg(Color::rgba(148, 163, 184, 75));
+    if detail_kind == "world" {
+        let mut open_detail = false;
+        let mut quick_join = false;
+        let mut qj_hovered = false;
+        let qj_lbl = crate::i18n::t("cb.quick_join");
+        let qj_btn_id = format!("mm_cb_qjoin_{}", item.id);
+
+        ui.col(|ui| {
+            if ui
+                .tap_btn_with(&btn_id, |ui| {
+                    render_card_body(ui, state, item, fallback_icon, show_players, thumb_h);
+                })
+                .w_frac(1.0)
+                .p(0.0)
+                .bg(Color::TRANSPARENT)
+                .hover_bg(Color::rgba(148, 163, 184, 18))
+                .bevel_rounded(6.0, 1.3)
+                .clicked()
+            {
+                open_detail = true;
+            }
+
+            let qj_resp = ui
+                .tap_btn_with(&qj_btn_id, |ui| {
+                    ui.row(|ui| {
+                        icons::icon(ui, icons::BOLT, 12.5).fg(accent);
+                        ui.txt(qj_lbl.as_ref())
+                            .sz(crate::theme::fs(11.0))
+                            .semibold()
+                            .fg(TEXT_PRIMARY)
+                            .ellipsis();
                     })
                     .center()
-                    .w_frac(1.0)
-                    .h(102.0)
-                    .bg(Color::rgba(12, 16, 24, 210))
-                    .bevel_rounded(6.0, 1.3);
-                }
-
-                // Footer: Title + optional player count pill
-                ui.row(|ui| {
-                    ui.txt(&item.name)
-                        .sz(crate::theme::fs(11.5))
-                        .semibold()
-                        .fg(TEXT_PRIMARY)
-                        .ellipsis()
-                        .grow(1.0);
-                    if show_players && item.player_count > 0 {
-                        let pc = format!("{}", item.player_count);
-                        ui.txt(&pc)
-                            .sz(crate::theme::fs(10.0))
-                            .bold()
-                            .fg(EMERALD)
-                            .bg(tint_alpha(EMERALD, 30))
-                            .px(5.0)
-                            .py(1.5)
-                            .bevel_rounded(4.0, 1.3);
-                    }
+                    .gap(4.0);
                 })
-                .align_center()
-                .gap(5.0)
-                .w_frac(1.0);
-            })
-            .gap(6.0)
-            .grow(1.0);
+                .center()
+                .w_frac(1.0)
+                .min_h(crate::widgets::MIN_HIT)
+                .px(8.0)
+                .py(4.0)
+                .bg(tint_alpha(accent, 34))
+                .hover_bg(tint_alpha(accent, 62))
+                .bd(1.0, tint_alpha(accent, 130))
+                .bevel_rounded(6.0, 1.3);
+            qj_hovered = qj_resp.hovered();
+            quick_join = qj_resp.clicked();
         })
         .grow(1.0)
-        .p(7.0)
+        .p(6.0)
+        .gap(6.0)
+        .bg(card_inner_bg())
+        .bd(1.0, border_subtle())
+        .bevel_rounded(8.0, 1.3);
+
+        if qj_hovered {
+            let priv_lbl = quick_join_privacy_label(&state.host.quick_join_privacy);
+            let reg_lbl = quick_join_region_label(&state.host.default_instance_region);
+            state.main_menu.hovered_tooltip = crate::i18n::t("cb.quick_join_tip")
+                .replace("{privacy}", priv_lbl)
+                .replace("{region}", reg_lbl);
+        }
+        if quick_join {
+            push_click(actions);
+            actions.push(UiAction::ContentQuickJoinWorld {
+                world_id: item.id.clone(),
+            });
+        } else if open_detail {
+            push_click(actions);
+            crate::main_menu::push_nav_history(state);
+            actions.push(UiAction::ContentLoadDetail {
+                kind: String::from(detail_kind),
+                id: item.id.clone(),
+            });
+        }
+        return;
+    }
+
+    if ui
+        .tap_btn_with(&btn_id, |ui| {
+            render_card_body(ui, state, item, fallback_icon, show_players, thumb_h);
+        })
+        .grow(1.0)
+        .p(6.0)
         .bg(card_inner_bg())
         .hover_bg(tile_idle_hover())
         .bd(1.0, border_subtle())
@@ -1321,7 +1523,7 @@ pub(crate) fn render_category_manage_modal(
                                     .fg(TEXT_PRIMARY)
                                     .grow(1.0);
                                 if ui
-                                    .btn_with("mm_cat_del_close", |ui| {
+                                    .tap_btn_with("mm_cat_del_close", |ui| {
                                         icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                     })
                                     .p(5.5)
@@ -1349,14 +1551,14 @@ pub(crate) fn render_category_manage_modal(
 
                             if !err.is_empty() {
                                 ui.txt(&err)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .fg(RED)
                                     .wrap();
                             }
 
                             ui.row(|ui| {
                                 if ui
-                                    .btn_with("mm_cat_del_cancel", |ui| {
+                                    .tap_btn_with("mm_cat_del_cancel", |ui| {
                                         ui.txt("Cancel")
                                             .sz(crate::theme::fs(11.5))
                                             .semibold()
@@ -1378,7 +1580,7 @@ pub(crate) fn render_category_manage_modal(
                                 }
 
                                 if ui
-                                    .btn_with("mm_cat_del_confirm", |ui| {
+                                    .tap_btn_with("mm_cat_del_confirm", |ui| {
                                         ui.txt(if busy { "Deleting..." } else { "Delete" })
                                             .sz(crate::theme::fs(11.5))
                                             .bold()
@@ -1457,7 +1659,7 @@ pub(crate) fn render_category_manage_modal(
                                     .fg(TEXT_PRIMARY)
                                     .grow(1.0);
                                 if ui
-                                    .btn_with("mm_cat_add_close", |ui| {
+                                    .tap_btn_with("mm_cat_add_close", |ui| {
                                         icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                     })
                                     .p(5.5)
@@ -1513,7 +1715,7 @@ pub(crate) fn render_category_manage_modal(
 
                             if !err.is_empty() {
                                 ui.txt(&err)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .fg(RED)
                                     .wrap();
                             }
@@ -1528,7 +1730,7 @@ pub(crate) fn render_category_manage_modal(
 
                             ui.row(|ui| {
                                 if ui
-                                    .btn_with("mm_cat_add_cancel", |ui| {
+                                    .tap_btn_with("mm_cat_add_cancel", |ui| {
                                         ui.txt("Cancel")
                                             .sz(crate::theme::fs(11.5))
                                             .semibold()
@@ -1550,7 +1752,7 @@ pub(crate) fn render_category_manage_modal(
                                 }
 
                                 if ui
-                                    .btn_with("mm_cat_add_submit", |ui| {
+                                    .tap_btn_with("mm_cat_add_submit", |ui| {
                                         ui.txt(if busy { "Creating..." } else { "Create" })
                                             .sz(crate::theme::fs(11.5))
                                             .bold()

@@ -4,6 +4,7 @@ mod user_detail;
 pub use group_detail::render_group_detail_view;
 pub use user_detail::render_user_detail_view;
 
+use crate::widgets::TapExt;
 use lumenic::{Color, TextAlign, UiContext};
 
 use crate::content_browser::render_instance_detail_view;
@@ -12,6 +13,7 @@ use crate::state::{AppState, FriendEntryItem, RecentUserEntryItem, UiAction};
 use crate::theme::{
     push_click, tint_alpha, border_subtle, card_bg, card_inner_bg, EMERALD, RED,
     SHADOW_CARD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
+    TILE_DISABLED_BG,
 };
 
 /// Renders the Phase 3C Friends page (Online / All / Offline filter + search + quick actions).
@@ -65,48 +67,7 @@ pub fn render_friends_page(
                 .bold()
                 .fg(TEXT_PRIMARY);
 
-            ui.row(|ui| {
-                icons::icon(ui, icons::SEARCH, 13.0).fg(TEXT_MUTED);
-                let mut f_inp = ui
-                    .input("mm_fr_search", &mut state.main_menu.friends_search_input)
-                    .placeholder(if is_recent_tab {
-                        "Search user, world, instance..."
-                    } else {
-                        "Search friends..."
-                    })
-                    .bg(card_inner_bg())
-                    .fg(TEXT_PRIMARY)
-                    .grow(1.0);
-                if state.host.is_vr && f_inp.clicked() {
-                    actions.push(UiAction::OpenVirtualKeyboard {
-                        surface_id: 0,
-                        field_id: String::from("mm_fr_search"),
-                        initial_text: state.main_menu.friends_search_input.text(),
-                        title: String::from(if is_recent_tab {
-                            "Search Recently Seen"
-                        } else {
-                            "Search Friends"
-                        }),
-                        placeholder: String::from(if is_recent_tab {
-                            "Search user, world, instance..."
-                        } else {
-                            "Search friends..."
-                        }),
-                        max_len: 96,
-                        hidden: false,
-                    });
-                }
-                crate::widgets::search_clear_btn(
-                    ui,
-                    "mm_fr_search_clear",
-                    &mut state.main_menu.friends_search_input,
-                    actions,
-                );
-            })
-            .align_center()
-            .gap(6.0)
-            .grow(1.0)
-            .px(8.0);
+            ui.col(|_| {}).grow(1.0);
 
             for (idx, lbl_key) in [
                 (0usize, "common.online"),
@@ -120,9 +81,9 @@ pub fn render_friends_page(
                 let lbl = crate::i18n::t(lbl_key);
                 let active = state.main_menu.friends_filter == idx;
                 if ui
-                    .btn_with(&format!("mm_fr_f_{idx}"), |ui| {
+                    .tap_btn_with(&format!("mm_fr_f_{idx}"), |ui| {
                         ui.txt(lbl.as_ref())
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .align(TextAlign::Center)
                             .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
@@ -146,7 +107,7 @@ pub fn render_friends_page(
             }
 
             if ui
-                .btn_with("mm_fr_refresh", |ui| {
+                .tap_btn_with("mm_fr_refresh", |ui| {
                     icons::icon(ui, icons::RELOAD, 14.0).fg(TEXT_PRIMARY);
                 })
                 .p(6.0)
@@ -171,12 +132,7 @@ pub fn render_friends_page(
 
         // Friends Grid (3 columns) or Recently Seen Users Grid (2 columns)
         ui.col(|ui| {
-            let q = state
-                .main_menu
-                .friends_search_input
-                .text()
-                .trim()
-                .to_ascii_lowercase();
+            let q = crate::main_menu::page_filter_query(state);
             let filter_mode = state.main_menu.friends_filter;
             if filter_mode == 3 {
                 let filtered_recent: Vec<RecentUserEntryItem> = state
@@ -197,20 +153,25 @@ pub fn render_friends_page(
 
                 if !q.is_empty() && !state.host.social.recent_users.is_empty() {
                     ui.row(|ui| {
-                        ui.txt(&format!(
-                            "Showing {} of {} recently seen",
-                            filtered_recent.len(),
-                            state.host.social.recent_users.len()
+                        ui.txt(&crate::i18n::tf(
+                            "friends.showing_recent",
+                            &[
+                                ("shown", &filtered_recent.len().to_string()),
+                                ("total", &state.host.social.recent_users.len().to_string()),
+                            ],
                         ))
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED)
                         .grow(1.0);
                         if ui
-                            .btn_with("mm_fr_recent_reset", |ui| {
-                                ui.txt("Reset").sz(crate::theme::fs(10.0)).semibold().fg(accent);
+                            .tap_btn_with("mm_fr_recent_reset", |ui| {
+                                ui.txt(crate::i18n::t("friends.clear_search").as_ref())
+                                    .sz(crate::theme::fs(11.0))
+                                    .semibold()
+                                    .fg(accent);
                             })
-                            .px(8.0)
-                            .py(3.0)
+                            .min_h(tap_h())
+                            .px(10.0)
                             .bg(tint_alpha(accent, 26))
                             .hover_bg(tint_alpha(accent, 52))
                             .bd(1.0, border_subtle())
@@ -218,7 +179,7 @@ pub fn render_friends_page(
                             .clicked()
                         {
                             push_click(actions);
-                            state.main_menu.friends_search_input.set_text("");
+                            state.main_menu.search_input.set_text("");
                         }
                     })
                     .align_center()
@@ -227,28 +188,32 @@ pub fn render_friends_page(
 
                 if filtered_recent.is_empty() {
                     let has_q = !q.is_empty();
-                    if crate::widgets::empty_state(
+                    let clear_lbl = crate::i18n::t("friends.clear_search");
+                    let none_yet = state.host.social.recent_users.is_empty();
+                    let title = crate::i18n::t(if none_yet {
+                        "friends.recent_empty_title"
+                    } else {
+                        "friends.recent_nomatch_title"
+                    });
+                    let sub = crate::i18n::t(if has_q {
+                        "friends.recent_nomatch_sub"
+                    } else {
+                        "friends.recent_empty_sub"
+                    });
+                    if empty_state(
                         ui,
                         icons::PLAYERS,
-                        if state.host.social.recent_users.is_empty() {
-                            "No recently seen users yet"
-                        } else {
-                            "No recently seen users match your search"
-                        },
+                        title.as_ref(),
+                        sub.as_ref(),
                         if has_q {
-                            "Clear the search query to see everyone you met recently."
-                        } else {
-                            "Players you meet in instances will appear here."
-                        },
-                        if has_q {
-                            Some(("mm_fr_recent_empty_clr", "Clear Search"))
+                            Some(("mm_fr_recent_empty_clr", clear_lbl.as_ref()))
                         } else {
                             None
                         },
                         accent,
                         actions,
                     ) {
-                        state.main_menu.friends_search_input.set_text("");
+                        state.main_menu.search_input.set_text("");
                     }
                 } else {
                     let recent_rect = ui
@@ -301,20 +266,25 @@ pub fn render_friends_page(
 
                 if !q.is_empty() && !state.host.social.friends.is_empty() {
                     ui.row(|ui| {
-                        ui.txt(&format!(
-                            "Showing {} of {} friends",
-                            filtered.len(),
-                            state.host.social.friends.len()
+                        ui.txt(&crate::i18n::tf(
+                            "friends.showing_friends",
+                            &[
+                                ("shown", &filtered.len().to_string()),
+                                ("total", &state.host.social.friends.len().to_string()),
+                            ],
                         ))
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED)
                         .grow(1.0);
                         if ui
-                            .btn_with("mm_fr_filter_reset", |ui| {
-                                ui.txt("Reset").sz(crate::theme::fs(10.0)).semibold().fg(accent);
+                            .tap_btn_with("mm_fr_filter_reset", |ui| {
+                                ui.txt(crate::i18n::t("friends.clear_search").as_ref())
+                                    .sz(crate::theme::fs(11.0))
+                                    .semibold()
+                                    .fg(accent);
                             })
-                            .px(8.0)
-                            .py(3.0)
+                            .min_h(tap_h())
+                            .px(10.0)
                             .bg(tint_alpha(accent, 26))
                             .hover_bg(tint_alpha(accent, 52))
                             .bd(1.0, border_subtle())
@@ -322,7 +292,7 @@ pub fn render_friends_page(
                             .clicked()
                         {
                             push_click(actions);
-                            state.main_menu.friends_search_input.set_text("");
+                            state.main_menu.search_input.set_text("");
                         }
                     })
                     .align_center()
@@ -331,34 +301,48 @@ pub fn render_friends_page(
 
                 if filtered.is_empty() {
                     let has_q = !q.is_empty();
-                    let btn = if has_q {
-                        Some(("mm_fr_empty_clr", "Clear Search"))
+                    let no_friends = state.host.social.friends.is_empty();
+                    let clear_lbl = crate::i18n::t("friends.clear_search");
+                    let all_lbl = crate::i18n::t("friends.show_all");
+                    let refresh_lbl = crate::i18n::t("common.refresh");
+                    let (title, sub, btn) = if has_q {
+                        (
+                            crate::i18n::t("friends.nomatch_title"),
+                            crate::i18n::t("friends.nomatch_sub"),
+                            Some(("mm_fr_empty_clr", clear_lbl.as_ref())),
+                        )
+                    } else if no_friends {
+                        (
+                            crate::i18n::t("friends.none_title"),
+                            crate::i18n::t("friends.none_sub"),
+                            Some(("mm_fr_empty_refresh", refresh_lbl.as_ref())),
+                        )
                     } else if filter_mode == 0 {
-                        Some(("mm_fr_empty_all", "Show All Friends"))
+                        (
+                            crate::i18n::t("friends.none_online_title"),
+                            crate::i18n::t("friends.none_online_sub"),
+                            Some(("mm_fr_empty_all", all_lbl.as_ref())),
+                        )
                     } else {
-                        None
+                        (
+                            crate::i18n::t("friends.none_offline_title"),
+                            crate::i18n::t("friends.none_offline_sub"),
+                            Some(("mm_fr_empty_all", all_lbl.as_ref())),
+                        )
                     };
-                    if crate::widgets::empty_state(
+                    if empty_state(
                         ui,
                         icons::PLAYERS,
-                        if filter_mode == 0 && !has_q {
-                            "No friends online"
-                        } else {
-                            "No friends match your filter"
-                        },
-                        if has_q {
-                            "Try another name or reset the search box."
-                        } else if filter_mode == 0 {
-                            "Switch to All to browse offline friends."
-                        } else {
-                            "Your friends list is currently empty."
-                        },
+                        title.as_ref(),
+                        sub.as_ref(),
                         btn,
                         accent,
                         actions,
                     ) {
                         if has_q {
-                            state.main_menu.friends_search_input.set_text("");
+                            state.main_menu.search_input.set_text("");
+                        } else if no_friends {
+                            actions.push(UiAction::SocialRefreshFriends);
                         } else {
                             state.main_menu.friends_filter = 1;
                         }
@@ -366,12 +350,13 @@ pub fn render_friends_page(
                 } else {
                     let fr_rect = ui
                         .scroll("mm_fr_grid", |ui| {
-                            for chunk in filtered.chunks(3) {
+                            let cols = if crate::theme::text_box(1.0) > 1.2 { 2 } else { 3 };
+                            for chunk in filtered.chunks(cols) {
                                 ui.row(|ui| {
                                     for fr in chunk {
                                         render_friend_card(ui, state, fr, accent, actions);
                                     }
-                                    for _ in chunk.len()..3 {
+                                    for _ in chunk.len()..cols {
                                         ui.col(|_| {}).grow(1.0);
                                     }
                                 })
@@ -405,6 +390,80 @@ pub fn render_friends_page(
     .gap(9.0);
 }
 
+/// Minimum VR-pointer-friendly button height that still grows with the text-size setting.
+pub(super) fn tap_h() -> f32 {
+    crate::theme::text_box(32.0).max(32.0)
+}
+
+/// Like `widgets::empty_state`, but keeps the recovery button content-sized and centered
+/// instead of stretched across the whole card.
+fn empty_state(
+    ui: &mut UiContext,
+    icon: &str,
+    title: &str,
+    subtitle: &str,
+    action_btn: Option<(&str, &str)>,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) -> bool {
+    let mut clicked = false;
+    ui.col(|ui| {
+        icons::icon(ui, icon, 30.0).fg(TEXT_DIM);
+        ui.txt(title)
+            .sz(crate::theme::fs(13.0))
+            .semibold()
+            .fg(TEXT_PRIMARY);
+        ui.txt(subtitle)
+            .sz(crate::theme::fs(11.0))
+            .fg(TEXT_MUTED)
+            .align(TextAlign::Center)
+            .wrap();
+        if let Some((btn_id, btn_lbl)) = action_btn {
+            ui.row(|ui| {
+                if ui
+                    .tap_btn_with(btn_id, |ui| {
+                        ui.txt(btn_lbl)
+                            .sz(crate::theme::fs(11.5))
+                            .semibold()
+                            .fg(TEXT_PRIMARY);
+                    })
+                    .min_h(tap_h())
+                    .px(18.0)
+                    .bg(tint_alpha(accent, 45))
+                    .hover_bg(tint_alpha(accent, 78))
+                    .bd(1.0, tint_alpha(accent, 175))
+                    .bevel_rounded(6.0, 1.3)
+                    .clicked()
+                {
+                    push_click(actions);
+                    clicked = true;
+                }
+            })
+            .center();
+        }
+    })
+    .center()
+    .grow(1.0)
+    .gap(8.0)
+    .p(16.0);
+    clicked
+}
+
+/// Chains the shared floating hover hint onto a button.
+pub(super) trait ButtonTip: Sized {
+    fn tip(self, state: &mut AppState, text: &str) -> Self;
+}
+
+impl ButtonTip for lumenic::ButtonResponse<'_> {
+    fn tip(self, state: &mut AppState, text: &str) -> Self {
+        if self.hovered() {
+            state.main_menu.hovered_tooltip.clear();
+            state.main_menu.hovered_tooltip.push_str(text);
+        }
+        self
+    }
+}
+
 fn privacy_badge_color(privacy: &str, accent: Color) -> Color {
     crate::widgets::privacy_badge_color(privacy, accent)
 }
@@ -417,16 +476,17 @@ fn render_recent_user_card(
     actions: &mut Vec<UiAction>,
 ) {
     let priv_col = privacy_badge_color(&u.instance_privacy, accent);
+    let unknown_world = crate::i18n::t("friends.unknown_world");
     let loc_label = if !u.world_name.is_empty() {
         u.world_name.as_str()
     } else if !u.instance_name.is_empty() {
         u.instance_name.as_str()
     } else {
-        "Unknown World"
+        unknown_world.as_ref()
     };
 
     if ui
-        .btn_with(&format!("mm_recent_u_{}", u.id), |ui| {
+        .tap_btn_with(&format!("mm_recent_u_{}", u.id), |ui| {
             ui.row(|ui| {
                 // Avatar PFP
                 crate::widgets::hex_avatar(
@@ -452,7 +512,7 @@ fn render_recent_user_card(
                         if crate::theme::is_special_rank(&u.rank) {
                             ui.row(|ui| {
                                 ui.txt(&u.rank)
-                                    .sz(crate::theme::fs(9.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_PRIMARY);
                             })
@@ -465,7 +525,7 @@ fn render_recent_user_card(
 
                         if !u.last_seen_text.is_empty() {
                             ui.txt(&u.last_seen_text)
-                                .sz(crate::theme::fs(10.0))
+                                .sz(crate::theme::fs(11.0))
                                 .fg(TEXT_DIM);
                         }
                     })
@@ -475,7 +535,7 @@ fn render_recent_user_card(
                     ui.row(|ui| {
                         icons::icon(ui, icons::WORLD, 11.5).fg(TEXT_DIM);
                         ui.txt(loc_label)
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .fg(TEXT_MUTED)
                             .ellipsis()
                             .grow(1.0);
@@ -483,7 +543,7 @@ fn render_recent_user_card(
                         if !u.instance_privacy.is_empty() {
                             ui.row(|ui| {
                                 ui.txt(&u.instance_privacy)
-                                    .sz(crate::theme::fs(9.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(priv_col);
                             })
@@ -505,6 +565,7 @@ fn render_recent_user_card(
             .grow(1.0);
         })
         .grow(1.0)
+        .min_h(tap_h())
         .p(9.0)
         .bg(card_inner_bg())
         .hover_bg(tile_idle_hover())
@@ -521,6 +582,73 @@ fn render_recent_user_card(
     }
 }
 
+pub(super) const ICON_JOIN: &str = "login";
+pub(super) const ICON_INVITE: &str = "send";
+pub(super) const ICON_REQUEST: &str = "move_to_inbox";
+const ICON_LOCK: &str = "lock";
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum FriendBtnStyle {
+    Primary,
+    Accent(Color),
+    Secondary,
+    Disabled,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn friend_action_btn(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    id: &str,
+    icon: &str,
+    label: &str,
+    tip: &str,
+    style: FriendBtnStyle,
+    grow: f32,
+) -> bool {
+    let (fg, bg, hover, bd) = match style {
+        FriendBtnStyle::Primary => (
+            TEXT_PRIMARY,
+            tint_alpha(EMERALD, 45),
+            tint_alpha(EMERALD, 75),
+            tint_alpha(EMERALD, 180),
+        ),
+        FriendBtnStyle::Accent(c) => (
+            TEXT_PRIMARY,
+            tint_alpha(c, 48),
+            tint_alpha(c, 80),
+            border_subtle(),
+        ),
+        FriendBtnStyle::Secondary => (TEXT_PRIMARY, tile_idle_bg(), tile_idle_hover(), border_subtle()),
+        FriendBtnStyle::Disabled => (TEXT_DIM, TILE_DISABLED_BG, TILE_DISABLED_BG, border_subtle()),
+    };
+    let btn = ui
+        .tap_btn_with(id, |ui| {
+            ui.row(|ui| {
+                icons::icon(ui, icon, 13.0).fg(fg);
+                ui.txt(label)
+                    .sz(crate::theme::fs(11.0))
+                    .bold()
+                    .fg(fg)
+                    .ellipsis();
+            })
+            .center()
+            .gap(5.0)
+            .grow(1.0);
+        })
+        .min_h(tap_h())
+        .grow(grow)
+        .px(8.0)
+        .bg(bg)
+        .hover_bg(hover)
+        .bd(1.0, bd)
+        .bevel_rounded(5.0, 1.3);
+    if btn.hovered() {
+        state.main_menu.hovered_tooltip = tip.to_owned();
+    }
+    btn.clicked() && style != FriendBtnStyle::Disabled
+}
+
 fn render_friend_card(
     ui: &mut UiContext,
     state: &mut AppState,
@@ -529,50 +657,64 @@ fn render_friend_card(
     actions: &mut Vec<UiAction>,
 ) {
     let status_col = if fr.is_online { EMERALD } else { TEXT_DIM };
+    let user = fr.name.as_str();
     ui.col(|ui| {
-        if ui
-            .btn_with(&format!("mm_frc_{}", fr.id), |ui| {
+        let profile = ui
+            .tap_btn_with(&format!("mm_frc_{}", fr.id), |ui| {
                 ui.row(|ui| {
                     crate::widgets::hex_avatar(
                         ui,
                         state.main_textures.get(&fr.image_key),
                         &fr.name,
                         '?',
-                        42.0,
+                        44.0,
                         status_col,
                         1.5,
                     );
-
                     ui.col(|ui| {
+                        ui.txt(&fr.name)
+                            .sz(crate::theme::fs(13.0))
+                            .bold()
+                            .fg(TEXT_PRIMARY)
+                            .ellipsis();
                         ui.row(|ui| {
-                            ui.txt(&fr.name)
-                                .sz(crate::theme::fs(12.5))
-                                .semibold()
-                                .fg(TEXT_PRIMARY)
-                                .ellipsis()
-                                .grow(1.0);
-                            ui.txt(if fr.is_online { "Online" } else { "Offline" })
-                                .sz(crate::theme::fs(9.0))
+                            ui.col(|_| {})
+                                .w(8.0)
+                                .h(8.0)
+                                .r(4.0)
+                                .bg(status_col);
+                            let status = crate::i18n::t(if fr.is_online {
+                                "common.online"
+                            } else {
+                                "common.offline"
+                            });
+                            ui.txt(status.as_ref())
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(status_col);
                         })
                         .align_center()
                         .gap(5.0);
                     })
-                    .gap(2.0)
+                    .gap(3.0)
                     .grow(1.0);
+                    icons::icon(ui, icons::CHEVRON_RIGHT, 14.0).fg(TEXT_MUTED);
                 })
                 .align_center()
-                .gap(9.0)
+                .gap(10.0)
                 .grow(1.0);
             })
+            .min_h(tap_h())
             .p(6.0)
             .bg(Color::TRANSPARENT)
             .hover_bg(tile_idle_hover())
             .borderless()
-            .bevel_rounded(6.0, 1.3)
-            .clicked()
-        {
+            .bevel_rounded(6.0, 1.3);
+        if profile.hovered() {
+            state.main_menu.hovered_tooltip =
+                crate::i18n::tf("friends.open_profile_tip", &[("user", user)]);
+        }
+        if profile.clicked() {
             push_click(actions);
             crate::main_menu::push_nav_history(state);
             state.main_menu.user_detail_tab = 0;
@@ -581,141 +723,141 @@ fn render_friend_card(
             });
         }
 
-        if fr.is_online {
-            let has_instance = !fr.instance_id.is_empty();
-            let loc = if !fr.instance_name.is_empty() {
-                fr.instance_name.as_str()
-            } else if fr.is_connected {
-                "Private Instance"
-            } else {
-                "Online"
-            };
-            let pcol = privacy_badge_color(&fr.instance_privacy, accent);
-            if ui
-                .btn_with(&format!("mm_fr_inst_{}", fr.id), |ui| {
-                    ui.row(|ui| {
-                        icons::icon(ui, icons::INSTANCE, 12.5).fg(accent);
-                        ui.txt(loc)
-                            .sz(crate::theme::fs(10.5))
+        if !fr.is_online {
+            return;
+        }
+
+        let has_instance = !fr.instance_id.is_empty();
+        let loc = if !fr.instance_name.is_empty() {
+            fr.instance_name.clone()
+        } else if fr.is_connected {
+            crate::i18n::t("friends.private_instance").into_owned()
+        } else {
+            crate::i18n::t("friends.location_hidden").into_owned()
+        };
+        let pcol = privacy_badge_color(&fr.instance_privacy, accent);
+        let loc_btn = ui
+            .tap_btn_with(&format!("mm_fr_inst_{}", fr.id), |ui| {
+                ui.row(|ui| {
+                    icons::icon(
+                        ui,
+                        if has_instance { icons::WORLD } else { ICON_LOCK },
+                        14.0,
+                    )
+                    .fg(if has_instance { accent } else { TEXT_DIM });
+                    ui.txt(&loc)
+                        .sz(crate::theme::fs(11.5))
+                        .semibold()
+                        .fg(if has_instance { TEXT_PRIMARY } else { TEXT_MUTED })
+                        .ellipsis()
+                        .grow(1.0);
+                    if !fr.instance_privacy.is_empty() {
+                        ui.txt(&fr.instance_privacy)
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
-                            .fg(TEXT_PRIMARY)
-                            .ellipsis()
-                            .grow(1.0);
-                        if !fr.instance_privacy.is_empty() {
-                            ui.txt(&fr.instance_privacy)
-                                .sz(crate::theme::fs(9.0))
-                                .semibold()
-                                .fg(pcol)
-                                .px(6.0)
-                                .py(2.0)
-                                .bg(tint_alpha(pcol, 24))
-                                .bd(1.0, tint_alpha(pcol, 115))
-                                .bevel_rounded(4.0, 1.0);
-                        }
-                        if has_instance {
-                            icons::icon(ui, icons::CHEVRON_RIGHT, 13.0).fg(TEXT_MUTED);
-                        }
-                    })
-                    .align_center()
-                    .gap(6.0)
-                    .grow(1.0);
+                            .fg(pcol)
+                            .px(6.0)
+                            .py(2.0)
+                            .bg(tint_alpha(pcol, 24))
+                            .bd(1.0, tint_alpha(pcol, 115))
+                            .bevel_rounded(4.0, 1.0);
+                    }
+                    if has_instance {
+                        icons::icon(ui, icons::CHEVRON_RIGHT, 14.0).fg(TEXT_MUTED);
+                    }
                 })
-                .w_frac(1.0)
-                .p(6.5)
-                .bg(tile_idle_bg())
-                .hover_bg(if has_instance {
-                    tile_idle_hover()
-                } else {
-                    tile_idle_bg()
-                })
-                .bd(1.0, border_subtle())
-                .bevel_rounded(6.0, 1.3)
-                .clicked()
-                && has_instance
-            {
+                .align_center()
+                .gap(6.0)
+                .grow(1.0);
+            })
+            .min_h(tap_h())
+            .w_frac(1.0)
+            .px(8.0)
+            .bg(tile_idle_bg())
+            .hover_bg(if has_instance {
+                tile_idle_hover()
+            } else {
+                tile_idle_bg()
+            })
+            .bd(1.0, border_subtle())
+            .bevel_rounded(6.0, 1.3);
+        if loc_btn.hovered() && has_instance {
+            state.main_menu.hovered_tooltip = crate::i18n::t("friends.open_instance_tip").into_owned();
+        }
+        if loc_btn.clicked() && has_instance {
+            push_click(actions);
+            crate::main_menu::push_nav_history(state);
+            actions.push(UiAction::ContentLoadInstanceDetail {
+                instance_id: fr.instance_id.clone(),
+            });
+        }
+
+        ui.row(|ui| {
+            let join_lbl = crate::i18n::t("common.join");
+            let (join_style, join_tip) = if has_instance {
+                (
+                    FriendBtnStyle::Primary,
+                    crate::i18n::tf("friends.join_tip", &[("user", user)]),
+                )
+            } else {
+                (
+                    FriendBtnStyle::Disabled,
+                    crate::i18n::tf("friends.join_unavailable", &[("user", user)]),
+                )
+            };
+            if friend_action_btn(
+                ui,
+                state,
+                &format!("mm_fr_join_{}", fr.id),
+                ICON_JOIN,
+                join_lbl.as_ref(),
+                &join_tip,
+                join_style,
+                1.0,
+            ) {
                 push_click(actions);
-                crate::main_menu::push_nav_history(state);
-                actions.push(UiAction::ContentLoadInstanceDetail {
+                actions.push(UiAction::ContentJoinInstance {
                     instance_id: fr.instance_id.clone(),
                 });
             }
 
-            ui.row(|ui| {
-                if !fr.instance_id.is_empty()
-                    && ui
-                        .btn_with(&format!("mm_fr_join_{}", fr.id), |ui| {
-                            let j = crate::i18n::t("common.join");
-                            ui.txt(j.as_ref())
-                                .sz(crate::theme::fs(10.0))
-                                .bold()
-                                .align(TextAlign::Center)
-                                .fg(TEXT_PRIMARY)
-                                .grow(1.0);
-                        })
-                        .grow(2.0)
-                        .py(6.0)
-                        .bg(tint_alpha(EMERALD, 45))
-                        .hover_bg(tint_alpha(EMERALD, 75))
-                        .bd(1.5, tint_alpha(EMERALD, 180))
-                        .bevel_rounded(5.0, 1.3)
-                        .clicked()
-                {
-                    push_click(actions);
-                    actions.push(UiAction::ContentJoinInstance {
-                        instance_id: fr.instance_id.clone(),
-                    });
-                }
+            let inv_lbl = crate::i18n::t("social.invite");
+            let inv_tip = crate::i18n::tf("friends.invite_tip", &[("user", user)]);
+            if friend_action_btn(
+                ui,
+                state,
+                &format!("mm_fr_inv_{}", fr.id),
+                ICON_INVITE,
+                inv_lbl.as_ref(),
+                &inv_tip,
+                FriendBtnStyle::Secondary,
+                1.0,
+            ) {
+                push_click(actions);
+                actions.push(UiAction::SocialInvitePlayer {
+                    user_id: fr.id.clone(),
+                });
+            }
 
-                if ui
-                    .btn_with(&format!("mm_fr_inv_{}", fr.id), |ui| {
-                        let inv = crate::i18n::t("social.invite");
-                        ui.txt(inv.as_ref())
-                            .sz(crate::theme::fs(10.0))
-                            .semibold()
-                            .align(TextAlign::Center)
-                            .fg(TEXT_PRIMARY)
-                            .grow(1.0);
-                    })
-                    .grow(1.0)
-                    .py(6.0)
-                    .bg(tile_idle_bg())
-                    .hover_bg(tile_idle_hover())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(5.0, 1.3)
-                    .clicked()
-                {
-                    push_click(actions);
-                    actions.push(UiAction::SocialInvitePlayer {
-                        user_id: fr.id.clone(),
-                    });
-                }
-
-                if ui
-                    .btn_with(&format!("mm_fr_req_{}", fr.id), |ui| {
-                        let req = crate::i18n::t("social.req_inv");
-                        ui.txt(req.as_ref())
-                            .sz(crate::theme::fs(10.0))
-                            .semibold()
-                            .align(TextAlign::Center)
-                            .fg(TEXT_MUTED)
-                            .grow(1.0);
-                    })
-                    .grow(1.0)
-                    .py(6.0)
-                    .bg(tile_idle_bg())
-                    .hover_bg(tile_idle_hover())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(5.0, 1.3)
-                    .clicked()
-                {
-                    push_click(actions);
-                    actions.push(UiAction::SocialRequestInvite {
-                        user_id: fr.id.clone(),
-                    });
-                }
-            })
-            .gap(5.0);
-        }
+            let req_lbl = crate::i18n::t("social.request_invite");
+            let req_tip = crate::i18n::tf("friends.request_invite_tip", &[("user", user)]);
+            if friend_action_btn(
+                ui,
+                state,
+                &format!("mm_fr_req_{}", fr.id),
+                ICON_REQUEST,
+                req_lbl.as_ref(),
+                &req_tip,
+                FriendBtnStyle::Secondary,
+                1.6,
+            ) {
+                push_click(actions);
+                actions.push(UiAction::SocialRequestInvite {
+                    user_id: fr.id.clone(),
+                });
+            }
+        })
+        .gap(5.0);
     })
     .grow(1.0)
     .p(7.0)
@@ -724,6 +866,15 @@ fn render_friend_card(
     .bd(1.0, border_subtle())
     .bevel_rounded(8.0, 1.3);
 }
+
+const MESSAGE_CATEGORIES: [(&str, &str, &str); 6] = [
+    ("all", icons::APPS, "common.all"),
+    ("Invite", icons::MAIL, "social.invites"),
+    ("InviteRequests", icons::BELL, "friends.invite_requests"),
+    ("FriendRequests", icons::PLAYERS, "friends.friend_requests"),
+    ("Votes", icons::CHECK, "social.votes"),
+    ("SystemNotif", icons::INFO, "cb.system"),
+];
 
 /// Renders the Phase 3C Messages / Invites / Friend Requests page.
 pub fn render_messages_page(
@@ -736,24 +887,20 @@ pub fn render_messages_page(
         // Header + category filter pills
         ui.row(|ui| {
             icons::icon(ui, icons::MAIL, 17.0).fg(accent);
-            ui.txt(&format!("Messages & Invites ({})", state.host.notifications.len()))
+            ui.txt(&crate::i18n::tf(
+                "friends.messages_title",
+                &[("count", &state.host.notifications.len().to_string())],
+            ))
                 .sz(crate::theme::fs(15.0))
                 .bold()
                 .fg(TEXT_PRIMARY)
                 .grow(1.0);
 
-            for (key, ic, lbl_key) in [
-                ("all", icons::APPS, "common.all"),
-                ("Invite", icons::MAIL, "social.invites"),
-                ("InviteRequests", icons::BELL, "social.request"),
-                ("FriendRequests", icons::PLAYERS, "dock.friends"),
-                ("Votes", icons::CHECK, "Votes"),
-                ("SystemNotif", icons::INFO, "cb.system"),
-            ] {
+            for (key, ic, lbl_key) in MESSAGE_CATEGORIES {
                 let lbl = crate::i18n::t(lbl_key);
                 let active = state.main_menu.messages_filter == key;
                 if ui
-                    .btn_with(&format!("mm_msg_f_{key}"), |ui| {
+                    .tap_btn_with(&format!("mm_msg_f_{key}"), |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, ic, 13.0)
                                 .fg(if active { accent } else { TEXT_DIM });
@@ -765,8 +912,8 @@ pub fn render_messages_page(
                         .center()
                         .gap(5.0);
                     })
+                    .min_h(tap_h())
                     .px(11.0)
-                    .py(5.5)
                     .bg(if active {
                         tint_alpha(accent, 50)
                     } else {
@@ -792,6 +939,7 @@ pub fn render_messages_page(
         .shadow(14.0, SHADOW_CARD);
 
         // Messages list
+        let mut reset_messages_filter = false;
         ui.col(|ui| {
             let mf = state.main_menu.messages_filter.as_str();
             let filtered: Vec<_> = state
@@ -803,16 +951,33 @@ pub fn render_messages_page(
                 .collect();
 
             if filtered.is_empty() {
-                ui.col(|ui| {
-                    icons::icon(ui, icons::MAIL, 32.0).fg(TEXT_DIM);
-                    ui.txt("No pending messages or invites")
-                        .sz(crate::theme::fs(13.0))
-                        .semibold()
-                        .fg(TEXT_MUTED);
-                })
-                .center()
-                .grow(1.0)
-                .gap(6.0);
+                let filtered_view = mf != "all";
+                let title = crate::i18n::t(if filtered_view {
+                    "friends.messages_none_category"
+                } else {
+                    "social.no_messages"
+                });
+                let sub = crate::i18n::t(if filtered_view {
+                    "friends.messages_none_category_sub"
+                } else {
+                    "friends.messages_none_sub"
+                });
+                let show_all = crate::i18n::t("friends.show_all_messages");
+                if empty_state(
+                    ui,
+                    icons::MAIL,
+                    title.as_ref(),
+                    sub.as_ref(),
+                    if filtered_view {
+                        Some(("mm_msg_empty_all", show_all.as_ref()))
+                    } else {
+                        None
+                    },
+                    accent,
+                    actions,
+                ) {
+                    reset_messages_filter = true;
+                }
             } else {
                 ui.scroll("mm_msg_scroll", |ui| {
                     for notif in &filtered {
@@ -824,8 +989,13 @@ pub fn render_messages_page(
                                         .bold()
                                         .fg(TEXT_PRIMARY);
                                     if !notif.category.is_empty() {
-                                        ui.txt(&notif.category)
-                                            .sz(crate::theme::fs(9.5))
+                                        let cat_lbl = MESSAGE_CATEGORIES
+                                            .iter()
+                                            .find(|(k, _, _)| k.eq_ignore_ascii_case(&notif.category))
+                                            .map(|(_, _, l)| crate::i18n::t(l).into_owned())
+                                            .unwrap_or_else(|| notif.category.clone());
+                                        ui.txt(&cat_lbl)
+                                            .sz(crate::theme::fs(11.0))
                                             .fg(accent)
                                             .bg(tint_alpha(accent, 28))
                                             .px(6.0)
@@ -846,14 +1016,14 @@ pub fn render_messages_page(
                             ui.row(|ui| {
                                 for btn in &notif.buttons {
                                     if ui
-                                        .btn_with(&format!("mm_msg_b_{}", btn.id), |ui| {
+                                        .tap_btn_with(&format!("mm_msg_b_{}", btn.id), |ui| {
                                             ui.txt(&btn.text)
                                                 .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .fg(TEXT_PRIMARY);
                                         })
-                                        .px(11.0)
-                                        .py(6.0)
+                                        .min_h(tap_h())
+                                        .px(12.0)
                                         .bg(if btn.is_accept {
                                             tint_alpha(EMERALD, 52)
                                         } else if btn.is_decline {
@@ -873,16 +1043,24 @@ pub fn render_messages_page(
                                     }
                                 }
 
-                                if ui
-                                    .btn_with(&format!("mm_msg_x_{}", notif.id), |ui| {
-                                        icons::icon(ui, icons::CLOSE, 13.0).fg(TEXT_MUTED);
+                                let dismiss = ui
+                                    .tap_btn_with(&format!("mm_msg_x_{}", notif.id), |ui| {
+                                        ui.col(|ui| {
+                                            icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
+                                        })
+                                        .center()
+                                        .grow(1.0);
                                     })
-                                    .p(6.0)
+                                    .min_w(tap_h())
+                                    .min_h(tap_h())
                                     .bg(Color::TRANSPARENT)
                                     .hover_bg(tint_alpha(RED, 60))
-                                    .bevel_rounded(5.0, 1.3)
-                                    .clicked()
-                                {
+                                    .bevel_rounded(5.0, 1.3);
+                                if dismiss.hovered() {
+                                    state.main_menu.hovered_tooltip =
+                                        crate::i18n::t("friends.dismiss").into_owned();
+                                }
+                                if dismiss.clicked() {
                                     push_click(actions);
                                     actions.push(UiAction::NotificationDismiss {
                                         message_id: notif.id.clone(),
@@ -912,6 +1090,9 @@ pub fn render_messages_page(
         .bd(1.0, border_subtle())
         .bevel_rounded(10.5, 2.0)
         .shadow(14.0, SHADOW_CARD);
+        if reset_messages_filter {
+            state.main_menu.messages_filter = String::from("all");
+        }
     })
     .grow(1.0)
     .gap(9.0);

@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{Color, TextAlign, UiContext};
 
 use crate::icons;
@@ -7,29 +8,214 @@ use crate::theme::{
     TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 
-const SETTINGS_TABS: [(&str, &str, &str); 15] = [
-    ("lumenic", icons::BOLT, "settings.tab.lumenic"),
-    ("colors", icons::STAR, "settings.tab.colors"),
-    ("general", icons::HOME, "settings.tab.general"),
-    ("audio", icons::VOLUME, "settings.tab.audio"),
-    ("graphics", icons::CAMERA, "settings.tab.graphics"),
-    ("controls", icons::VR_HEADSET, "settings.tab.controls"),
-    ("ik", icons::FBT, "settings.tab.ik"),
-    ("hud", icons::BELL, "settings.tab.hud"),
-    ("interactions", icons::CURSOR, "settings.tab.interactions"),
-    ("implementation", icons::PUZZLE, "settings.tab.implementation"),
-    ("safety", icons::CHECK, "settings.tab.safety"),
-    ("cache", icons::TRASH, "settings.tab.cache"),
-    ("experimental", icons::TOOLBOX, "settings.tab.experimental"),
-    ("support", icons::MAIL, "settings.tab.support"),
-    ("legal", icons::SHIELD, "settings.tab.legal"),
+const HIT: f32 = 32.0;
+
+/// (id, icon, label key, group header key). Order is the sidebar order; headers are drawn
+/// whenever the group key changes. `settings_tab` indexes this flat list.
+const SETTINGS_TABS: [(&str, &str, &str, &str); 13] = [
+    ("lumenic", icons::BOLT, "settings.tab.lumenic", "settingsux.group.menu"),
+    ("audio", icons::VOLUME, "settings.tab.audio", "settingsux.group.av"),
+    ("graphics", icons::CAMERA, "settings.tab.graphics", "settingsux.group.av"),
+    ("hud", icons::BELL, "settings.tab.hud", "settingsux.group.av"),
+    ("general", icons::HOME, "settings.tab.general", "settingsux.group.game"),
+    ("controls", icons::VR_HEADSET, "settings.tab.controls", "settingsux.group.game"),
+    ("ik", icons::FBT, "settings.tab.ik", "settingsux.group.game"),
+    ("interactions", icons::CURSOR, "settings.tab.interactions", "settingsux.group.game"),
+    ("safety", icons::CHECK, "settings.tab.safety", "settingsux.group.content"),
+    ("cache", icons::TRASH, "settings.tab.cache", "settingsux.group.content"),
+    ("implementation", icons::PUZZLE, "settings.tab.implementation", "settingsux.group.advanced"),
+    ("experimental", icons::TOOLBOX, "settings.tab.experimental", "settingsux.group.advanced"),
+    ("about", icons::INFO, "settingsux.tab.about", "settingsux.group.about"),
 ];
 
+const LM_GENERAL: usize = 0;
+const LM_COLORS: usize = 1;
+const LM_HUD: usize = 2;
+const LM_QUICK: usize = 3;
+const LM_UPDATES: usize = 4;
+
 pub fn tab_index(cat_id: &str) -> usize {
+    find_tab(cat_id).unwrap_or(0)
+}
+
+/// Sidebar entry ids in display order (used by the layout audit).
+pub fn tab_ids() -> Vec<&'static str> {
+    SETTINGS_TABS.iter().map(|t| t.0).collect()
+}
+
+fn find_tab(cat_id: &str) -> Option<usize> {
     SETTINGS_TABS
         .iter()
-        .position(|(id, _, _)| *id == cat_id)
-        .unwrap_or(0)
+        .position(|(id, _, _, _)| id.eq_ignore_ascii_case(cat_id))
+}
+
+/// Opens a LumenicMenu section ("general", "colors", "hud", "quick", "updates") in Settings.
+pub fn open_lumenic_section(state: &mut AppState, section: &str) {
+    state.main_menu.settings_tab = tab_index("lumenic");
+    state.main_menu.lumenic_sub_tab = match section {
+        "colors" => LM_COLORS,
+        "hud" => LM_HUD,
+        "quick" => LM_QUICK,
+        "updates" => LM_UPDATES,
+        _ => LM_GENERAL,
+    };
+    state.main_menu.settings_search_input.set_text("");
+}
+
+/// Search-result jump target. `sub` is the sub-tab of the destination page (LumenicMenu section,
+/// safety filter kind, or About page).
+struct Jump {
+    tab: usize,
+    sub: usize,
+}
+
+fn apply_jump(state: &mut AppState, j: Jump) {
+    state.main_menu.settings_tab = j.tab;
+    match SETTINGS_TABS[j.tab].0 {
+        "lumenic" => state.main_menu.lumenic_sub_tab = j.sub,
+        "safety" => state.main_menu.safety_sub_tab = j.sub,
+        "about" => state.main_menu.legal_sub_tab = j.sub,
+        _ => {}
+    }
+    state.main_menu.settings_search_input.set_text("");
+}
+
+fn goto_btn(ui: &mut UiContext, id: &str, accent: Color) -> bool {
+    let lbl = crate::i18n::t("settingsux.open");
+    ui.tap_btn_with(id, |ui| {
+        ui.row(|ui| {
+            ui.txt(lbl.as_ref())
+                .sz(crate::theme::fs(11.0))
+                .semibold()
+                .fg(accent);
+            icons::icon(ui, icons::CHEVRON_RIGHT, 13.0).fg(accent);
+        })
+        .align_center()
+        .gap(3.0);
+    })
+    .px(10.0)
+    .py(5.0)
+    .min_h(HIT)
+    .bg(tint_alpha(accent, 34))
+    .hover_bg(tint_alpha(accent, 64))
+    .bd(1.0, border_subtle())
+    .bevel_rounded(6.0, 1.3)
+    .clicked()
+}
+
+fn search_crumb_row(ui: &mut UiContext, id: &str, crumb: &str, accent: Color) -> bool {
+    let mut go = false;
+    ui.row(|ui| {
+        ui.txt(crumb)
+            .sz(crate::theme::fs(12.5))
+            .bold()
+            .fg(accent)
+            .ellipsis()
+            .grow(1.0);
+        go = goto_btn(ui, id, accent);
+    })
+    .align_center()
+    .gap(8.0)
+    .px(3.0);
+    go
+}
+
+/// Section sub-tab row shared by LumenicMenu, Safety and About. Returns the clicked index.
+fn section_tab_row(
+    ui: &mut UiContext,
+    id_prefix: &str,
+    tabs: &[(&str, &str, Option<usize>)],
+    active: usize,
+    accent: Color,
+) -> Option<usize> {
+    let mut picked = None;
+    let scrolls = crate::theme::font_scale() > 1.25;
+    let row_body = |ui: &mut UiContext| {
+        for (idx, (icon_p, lbl, cnt)) in tabs.iter().enumerate() {
+            let is_active = active == idx;
+            let btn_id = format!("{id_prefix}{idx}");
+            if ui
+                .tap_btn_with(&btn_id, |ui| {
+                    ui.row(|ui| {
+                        if !icon_p.is_empty() {
+                            icons::icon(ui, icon_p, 14.0)
+                                .fg(if is_active { accent } else { TEXT_MUTED });
+                        }
+                        ui.txt(lbl)
+                            .sz(crate::theme::fs(12.0))
+                            .semibold()
+                            .fg(if is_active { TEXT_PRIMARY } else { TEXT_MUTED });
+                        if let Some(c) = cnt {
+                            ui.txt(&format!("{c}"))
+                                .sz(crate::theme::fs(11.0))
+                                .fg(if is_active { accent } else { TEXT_DIM });
+                        }
+                    })
+                    .center()
+                    .gap(7.0)
+                    .grow(1.0);
+                })
+                .grow(if scrolls { 0.0 } else { 1.0 })
+                .px(10.0)
+                .py(8.0)
+                .min_h(HIT)
+                .bg(if is_active {
+                    tint_alpha(accent, 48)
+                } else {
+                    card_inner_bg()
+                })
+                .hover_bg(tile_idle_hover())
+                .bd(1.0, if is_active { tint_alpha(accent, 175) } else { border_subtle() })
+                .bevel_rounded(7.0, 1.4)
+                .clicked()
+            {
+                picked = Some(idx);
+            }
+        }
+    };
+    if scrolls {
+        ui.hscroll(&format!("{id_prefix}scroll"), row_body)
+            .align_center()
+            .gap(8.0)
+            .pb(2.0);
+    } else {
+        ui.row(row_body).align_center().gap(8.0).pb(2.0);
+    }
+    picked
+}
+
+/// LumenicMenu card: in search mode the title becomes a breadcrumb and an Open button jumps
+/// to the owning LumenicMenu section.
+#[allow(clippy::too_many_arguments)]
+fn lm_card(
+    ui: &mut UiContext,
+    search: bool,
+    jump: &mut Option<Jump>,
+    page: usize,
+    key: &str,
+    title: &str,
+    accent: Color,
+    extra: impl FnOnce(&mut UiContext),
+    body: impl FnOnce(&mut UiContext),
+) {
+    let shown = if search {
+        format!("{} > {}", crate::i18n::t("settings.tab.lumenic"), title)
+    } else {
+        title.to_owned()
+    };
+    render_subcat_card(
+        ui,
+        &shown,
+        None,
+        accent,
+        |ui| {
+            extra(ui);
+            if search && goto_btn(ui, &format!("mm_set_go_lm_{key}"), accent) {
+                *jump = Some(Jump { tab: 0, sub: page });
+            }
+        },
+        body,
+    );
 }
 
 fn render_subcat_card(
@@ -56,7 +242,7 @@ fn render_subcat_card(
                     .grow(1.0);
                 if let Some(c) = count {
                     ui.txt(&format!("{c}"))
-                        .sz(crate::theme::fs(10.0))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .fg(TEXT_DIM)
                         .px(6.0)
@@ -86,63 +272,55 @@ fn compact_toggle_cell(
     label: &str,
     active: bool,
 ) -> (bool, bool) {
-    let mut clicked = false;
-    let mut resp = ui
-        .row(|ui| {
-            ui.txt(label)
-                .sz(crate::theme::fs(11.0))
-                .semibold()
-                .fg(TEXT_PRIMARY)
-                .ellipsis()
-                .grow(1.0);
-
-            if ui
-                .btn_with(id, |ui| {
-                    let toggle_lbl = if active {
-                        crate::i18n::t("common.on")
-                    } else {
-                        crate::i18n::t("common.off")
-                    };
-                    ui.txt(toggle_lbl.as_ref())
-                        .sz(crate::theme::fs(10.0))
-                        .bold()
-                        .align(TextAlign::Center)
-                        .fg(if active { EMERALD } else { TEXT_MUTED })
-                        .grow(1.0);
-                })
-                .w(crate::theme::text_box(50.0))
-                .h(crate::theme::text_box(22.0))
-                .p(0.0)
-                .center()
-                .bg(if active {
-                    tint_alpha(EMERALD, 45)
+    let resp = ui
+        .tap_btn_with(id, |ui| {
+            ui.row(|ui| {
+                ui.txt(label)
+                    .sz(crate::theme::fs(11.0))
+                    .semibold()
+                    .fg(TEXT_PRIMARY)
+                    .ellipsis()
+                    .grow(1.0);
+                let toggle_lbl = if active {
+                    crate::i18n::t("common.on")
                 } else {
-                    tile_idle_bg()
-                })
-                .hover_bg(tile_idle_hover())
-                .bd(
-                    1.0,
-                    if active {
-                        tint_alpha(EMERALD, 190)
+                    crate::i18n::t("common.off")
+                };
+                ui.txt(toggle_lbl.as_ref())
+                    .sz(crate::theme::fs(11.0))
+                    .bold()
+                    .align(TextAlign::Center)
+                    .fg(if active { EMERALD } else { TEXT_MUTED })
+                    .w(crate::theme::text_box(46.0))
+                    .py(3.0)
+                    .bg(if active {
+                        tint_alpha(EMERALD, 45)
                     } else {
-                        border_subtle()
-                    },
-                )
-                .bevel_rounded(5.0, 1.3)
-                .clicked()
-            {
-                clicked = true;
-            }
+                        tile_idle_bg()
+                    })
+                    .bd(
+                        1.0,
+                        if active {
+                            tint_alpha(EMERALD, 190)
+                        } else {
+                            border_subtle()
+                        },
+                    )
+                    .r(5.0);
+            })
+            .align_center()
+            .gap(6.0)
+            .grow(1.0);
         })
-        .align_center()
         .grow(1.0)
         .px(8.0)
         .py(5.0)
-        .gap(6.0)
+        .min_h(HIT)
         .bg(card_inner_bg())
+        .hover_bg(tile_idle_hover())
         .bd(1.0, border_subtle())
         .bevel_rounded(6.0, 1.3);
-    (clicked, resp.hovered())
+    (resp.clicked(), resp.hovered())
 }
 
 fn render_cvr_item(
@@ -298,10 +476,10 @@ fn render_cvr_item(
                             .or_else(|| item.choice_labels.first().map(|s| s.as_str()))
                             .unwrap_or("Select...");
                         if ui
-                            .btn_with(&format!("mm_dd_{}", item.key), |ui| {
+                            .tap_btn_with(&format!("mm_dd_{}", item.key), |ui| {
                                 ui.row(|ui| {
                                     ui.txt(cur_label)
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_PRIMARY)
                                         .ellipsis()
@@ -311,7 +489,7 @@ fn render_cvr_item(
                                 .align_center()
                                 .gap(6.0)
                                 .grow(1.0);
-                            })
+                            }).min_h(32.0)
                             .w_frac(1.0)
                             .px(9.0)
                             .py(5.0)
@@ -363,14 +541,14 @@ fn render_cvr_item(
                             {
                                 let active = item.str_val == *val;
                                 if ui
-                                    .btn_with(&format!("mm_sc_{}_{idx}", item.key), |ui| {
+                                    .tap_btn_with(&format!("mm_sc_{}_{idx}", item.key), |ui| {
                                         ui.txt(lbl)
-                                            .sz(crate::theme::fs(10.0))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .align(TextAlign::Center)
                                             .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                             .grow(1.0);
-                                    })
+                                    }).min_h(32.0)
                                     .grow(1.0)
                                     .py(3.5)
                                     .bg(if active {
@@ -423,15 +601,15 @@ fn render_cvr_item(
             let mut resp = ui
                 .row(|ui| {
                     ui.txt(&item.label)
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .fg(TEXT_PRIMARY)
                         .ellipsis()
                         .grow(1.0);
                     if ui
-                        .btn_with(&format!("mm_sm_{}", item.key), |ui| {
+                        .tap_btn_with(&format!("mm_sm_{}", item.key), |ui| {
                             ui.txt("-").sz(crate::theme::fs(11.0)).bold().fg(TEXT_PRIMARY);
-                        })
+                        }).min_h(32.0)
                         .w(24.0)
                         .py(3.0)
                         .bg(tile_idle_bg())
@@ -447,15 +625,15 @@ fn render_cvr_item(
                         });
                     }
                     ui.txt(&format!("{}", item.int_val))
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .bold()
                         .align(TextAlign::Center)
                         .fg(accent)
                         .min_w(38.0);
                     if ui
-                        .btn_with(&format!("mm_sp_{}", item.key), |ui| {
+                        .tap_btn_with(&format!("mm_sp_{}", item.key), |ui| {
                             ui.txt("+").sz(crate::theme::fs(11.0)).bold().fg(TEXT_PRIMARY);
-                        })
+                        }).min_h(32.0)
                         .w(24.0)
                         .py(3.0)
                         .bg(tile_idle_bg())
@@ -492,15 +670,15 @@ fn render_cvr_item(
             let mut resp = ui
                 .row(|ui| {
                     ui.txt(&item.label)
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .fg(TEXT_PRIMARY)
                         .ellipsis()
                         .grow(1.0);
                     if ui
-                        .btn_with(&format!("mm_fm_{}", item.key), |ui| {
+                        .tap_btn_with(&format!("mm_fm_{}", item.key), |ui| {
                             ui.txt("-").sz(crate::theme::fs(11.0)).bold().fg(TEXT_PRIMARY);
-                        })
+                        }).min_h(32.0)
                         .w(24.0)
                         .py(3.0)
                         .bg(tile_idle_bg())
@@ -517,15 +695,15 @@ fn render_cvr_item(
                         });
                     }
                     ui.txt(&format!("{:.2}", item.float_val))
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .bold()
                         .align(TextAlign::Center)
                         .fg(accent)
                         .min_w(42.0);
                     if ui
-                        .btn_with(&format!("mm_fp_{}", item.key), |ui| {
+                        .tap_btn_with(&format!("mm_fp_{}", item.key), |ui| {
                             ui.txt("+").sz(crate::theme::fs(11.0)).bold().fg(TEXT_PRIMARY);
-                        })
+                        }).min_h(32.0)
                         .w(24.0)
                         .py(3.0)
                         .bg(tile_idle_bg())
@@ -556,17 +734,21 @@ fn render_cvr_item(
             let mut resp = ui
                 .row(|ui| {
                     ui.txt(&item.label)
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .fg(TEXT_PRIMARY)
-                        .ellipsis()
-                        .grow(1.0);
+                        .wrap();
                     let val_txt = if item.str_val.is_empty() {
                         "-"
                     } else {
                         &item.str_val
                     };
-                    ui.txt(val_txt).sz(crate::theme::fs(10.5)).fg(TEXT_MUTED).ellipsis();
+                    ui.txt(val_txt)
+                        .sz(crate::theme::fs(11.0))
+                        .fg(TEXT_MUTED)
+                        .align(TextAlign::Right)
+                        .wrap()
+                        .grow(1.0);
                 })
                 .align_center()
                 .grow(1.0)
@@ -585,15 +767,77 @@ fn render_cvr_item(
     }
 }
 
-/// Renders the compact 2-column Phase 3D Settings page covering ALL ChilloutVR + LumenicMenu settings.
+fn render_cvr_bucket(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    bucket: &[usize],
+    title: &str,
+    crumb_jump: Option<(String, Jump)>,
+    jump_out: &mut Option<Jump>,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let (go_id, go_target) = match crumb_jump {
+        Some((id, j)) => (Some(id), Some(j)),
+        None => (None, None),
+    };
+    render_subcat_card(
+        ui,
+        title,
+        Some(bucket.len()),
+        accent,
+        |ui| {
+            if let (Some(id), Some(j)) = (go_id.as_deref(), go_target) {
+                if goto_btn(ui, id, accent) {
+                    *jump_out = Some(j);
+                }
+            }
+        },
+        |ui| {
+            for pair in bucket.chunks(2) {
+                ui.row(|ui| {
+                    let first = state.host.cvr_settings.items[pair[0]].clone();
+                    render_cvr_item(ui, state, &first, accent, actions);
+                    if pair.len() > 1 {
+                        let second = state.host.cvr_settings.items[pair[1]].clone();
+                        render_cvr_item(ui, state, &second, accent, actions);
+                    } else {
+                        ui.col(|_| {}).grow(1.0);
+                    }
+                })
+                .align_center()
+                .gap(7.0);
+            }
+        },
+    );
+}
+
+fn search_matches_static(q: &str, words: &str, extra: &[&str]) -> bool {
+    words.contains(q) || extra.iter().any(|w| q.contains(w))
+}
+
+/// Renders the Settings page: grouped sidebar, section tabs, and a cross-category search whose
+/// results carry a breadcrumb and an Open button that jumps to the owning page.
 pub fn render_settings_page(
     ui: &mut UiContext,
     state: &mut AppState,
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    let q = state
+        .main_menu
+        .settings_search_input
+        .text()
+        .trim()
+        .to_ascii_lowercase();
+    let nav_before = (
+        state.main_menu.settings_tab,
+        state.main_menu.lumenic_sub_tab,
+        state.main_menu.safety_sub_tab,
+        state.main_menu.legal_sub_tab,
+    );
+
     ui.col(|ui| {
-        // Header Bar: Title + Live Search across ALL settings + Mod/Vanilla jump
         ui.row(|ui| {
             icons::icon(ui, icons::SETTINGS, 17.0).fg(accent);
             let set_lbl = crate::i18n::t("dock.settings");
@@ -607,6 +851,7 @@ pub fn render_settings_page(
                     .placeholder(set_ph.as_ref())
                     .bg(card_inner_bg())
                     .fg(TEXT_PRIMARY)
+                    .min_h(HIT)
                     .grow(1.0);
                 if state.host.is_vr && s_inp.clicked() {
                     actions.push(UiAction::OpenVirtualKeyboard {
@@ -621,10 +866,13 @@ pub fn render_settings_page(
                 }
                 if !state.main_menu.settings_search_input.text().is_empty()
                     && ui
-                        .btn_with("mm_set_search_clear", |ui| {
+                        .tap_btn_with("mm_set_search_clear", |ui| {
                             icons::icon(ui, icons::CLOSE, 12.0).fg(TEXT_MUTED);
                         })
                         .p(4.0)
+                        .min_w(HIT)
+                        .min_h(HIT)
+                        .center()
                         .bg(Color::TRANSPARENT)
                         .hover_bg(tile_idle_hover())
                         .bevel_rounded(4.0, 1.3)
@@ -649,42 +897,46 @@ pub fn render_settings_page(
         .bevel_rounded(10.0, 2.0)
         .shadow(14.0, SHADOW_CARD);
 
-        // Body: Compact Left Category List | Dense 2-Column Settings Grid
         ui.row(|ui| {
             ui.col(|ui| {
+                let mut counts = [0usize; SETTINGS_TABS.len()];
+                for it in &state.host.cvr_settings.items {
+                    if let Some(i) = find_tab(&it.category) {
+                        counts[i] += 1;
+                    }
+                }
+                let mut picked: Option<usize> = None;
                 ui.scroll("mm_set_tabs_scroll", |ui| {
-                    for (idx, (cat_id, icon_p, lbl)) in SETTINGS_TABS.iter().enumerate() {
-                        let active = state.main_menu.settings_tab == idx;
-                        let count = if *cat_id == "lumenic" {
-                            9
-                        } else if *cat_id == "colors" {
-                            state.host.player_color_presets.len()
-                        } else if *cat_id == "support" || *cat_id == "legal" {
-                            0
-                        } else {
-                            state
-                                .host
-                                .cvr_settings
-                                .items
-                                .iter()
-                                .filter(|it| it.category == *cat_id)
-                                .count()
-                        };
+                    let mut prev_group = "";
+                    for (idx, (_, icon_p, lbl, group)) in SETTINGS_TABS.iter().enumerate() {
+                        if *group != prev_group {
+                            prev_group = group;
+                            let g_lbl = crate::i18n::t(group);
+                            ui.txt(g_lbl.as_ref())
+                                .sz(crate::theme::fs(11.0))
+                                .semibold()
+                                .fg(TEXT_MUTED)
+                                .ellipsis()
+                                .px(6.0)
+                                .pt(if idx == 0 { 0.0 } else { 5.0 });
+                        }
+                        let active = q.is_empty() && state.main_menu.settings_tab == idx;
+                        let count = counts[idx];
                         if ui
-                            .btn_with(&format!("mm_set_tab_{idx}"), |ui| {
+                            .tap_btn_with(&format!("mm_set_tab_{idx}"), |ui| {
                                 ui.row(|ui| {
-                                    icons::icon(ui, icon_p, 13.5)
+                                    icons::icon(ui, icon_p, 14.0)
                                         .fg(if active { accent } else { TEXT_MUTED });
                                     let tab_lbl = crate::i18n::t(lbl);
                                     ui.txt(tab_lbl.as_ref())
-                                        .sz(crate::theme::fs(11.5))
+                                        .sz(crate::theme::fs(12.0))
                                         .semibold()
                                         .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                         .ellipsis()
                                         .grow(1.0);
                                     if count > 0 {
                                         ui.txt(&format!("{count}"))
-                                            .sz(crate::theme::fs(9.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .fg(if active { accent } else { TEXT_DIM });
                                     }
                                 })
@@ -693,7 +945,8 @@ pub fn render_settings_page(
                                 .grow(1.0);
                             })
                             .px(9.0)
-                            .py(6.5)
+                            .py(4.0)
+                            .min_h(HIT)
                             .bg(if active {
                                 tint_alpha(accent, 48)
                             } else {
@@ -704,49 +957,20 @@ pub fn render_settings_page(
                             .bevel_rounded(6.0, 1.3)
                             .clicked()
                         {
-                            push_click(actions);
-                            state.main_menu.settings_tab = idx;
+                            picked = Some(idx);
                         }
-                    }
-
-                    if state.host.uix_available
-                        && ui
-                            .btn_with("mm_set_jump_mods", |ui| {
-                                ui.row(|ui| {
-                                    icons::icon(ui, icons::PUZZLE, 13.5).fg(accent);
-                                    let ms_lbl = crate::i18n::t("settings.mod_settings");
-                                    ui.txt(ms_lbl.as_ref())
-                                        .sz(crate::theme::fs(11.5))
-                                        .semibold()
-                                        .fg(TEXT_PRIMARY)
-                                        .ellipsis()
-                                        .grow(1.0);
-                                    icons::icon(ui, icons::CHEVRON_RIGHT, 12.0).fg(TEXT_DIM);
-                                })
-                                .align_center()
-                                .gap(7.0)
-                                .grow(1.0);
-                            })
-                            .px(9.0)
-                            .py(6.5)
-                            .bg(card_inner_bg())
-                            .hover_bg(tile_idle_hover())
-                            .bd(1.0, border_subtle())
-                            .bevel_rounded(6.0, 1.3)
-                            .clicked()
-                    {
-                        push_click(actions);
-                        crate::main_menu::push_nav_history(state);
-                        state.main_menu.active_tab = String::from("modSettings");
-                        crate::main_menu::close_all_detail_overlays(actions);
-                        actions.push(UiAction::RefreshUixSettings);
                     }
                 })
                 .grow(1.0)
-                .gap(4.5)
-                .no_scrollbar();
+                .pr(10.0)
+                .gap(3.0);
+                if let Some(idx) = picked {
+                    push_click(actions);
+                    state.main_menu.settings_tab = idx;
+                    state.main_menu.settings_search_input.set_text("");
+                }
             })
-            .w(214.0)
+            .w(crate::theme::text_box(214.0).min(290.0))
             .h_frac(1.0)
             .p(8.0)
             .bg(card_bg())
@@ -754,277 +978,129 @@ pub fn render_settings_page(
             .bevel_rounded(10.5, 2.0)
             .shadow(14.0, SHADOW_CARD);
 
-            let q = state
+            let tab_now = state
                 .main_menu
-                .settings_search_input
-                .text()
-                .trim()
-                .to_ascii_lowercase();
-            let active_cat = SETTINGS_TABS
-                .get(state.main_menu.settings_tab)
-                .map(|t| t.0)
-                .unwrap_or("lumenic");
+                .settings_tab
+                .min(SETTINGS_TABS.len() - 1);
+            let active_cat = SETTINGS_TABS[tab_now].0;
 
             ui.col(|ui| {
+                let mut jump: Option<Jump> = None;
                 if q.is_empty() && active_cat == "lumenic" {
-                    ui.row(|ui| {
-                        for (idx, icon_p, lbl_key) in [
-                            (0usize, icons::SETTINGS, "settings.lumenic.subtab.general"),
-                            (1usize, icons::BELL, "settings.lumenic.subtab.hud"),
-                            (2usize, icons::INFO, "settings.lumenic.subtab.info"),
-                        ] {
-                            let lbl = crate::i18n::t(lbl_key);
-                            let active = state.main_menu.lumenic_sub_tab == idx;
-                            let btn_id = format!("mm_set_lumenic_sub_{idx}");
-                            if ui
-                                .btn_with(&btn_id, |ui| {
-                                    ui.row(|ui| {
-                                        icons::icon(ui, icon_p, 14.0)
-                                            .fg(if active { accent } else { TEXT_MUTED });
-                                        ui.txt(lbl.as_ref())
-                                            .sz(crate::theme::fs(12.0))
-                                            .semibold()
-                                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
-                                    })
-                                    .center()
-                                    .gap(7.0)
-                                    .grow(1.0);
-                                })
-                                .grow(1.0)
-                                .px(12.0)
-                                .py(8.0)
-                                .bg(if active {
-                                    tint_alpha(accent, 48)
-                                } else {
-                                    card_inner_bg()
-                                })
-                                .hover_bg(tile_idle_hover())
-                                .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
-                                .bevel_rounded(7.0, 1.4)
-                                .clicked()
-                            {
-                                push_click(actions);
-                                state.main_menu.lumenic_sub_tab = idx;
-                            }
-                        }
-                    })
-                    .align_center()
-                    .gap(8.0)
-                    .pb(2.0);
+                    let l_gen = crate::i18n::t("settings.lumenic.subtab.general");
+                    let l_col = crate::i18n::t("settingsux.lm.colors");
+                    let l_hud = crate::i18n::t("settings.lumenic.subtab.hud");
+                    let l_qm = crate::i18n::t("settingsux.lm.quick");
+                    let l_upd = crate::i18n::t("settingsux.lm.updates");
+                    let tabs = [
+                        (icons::SETTINGS, l_gen.as_ref(), None),
+                        (icons::STAR, l_col.as_ref(), None),
+                        (icons::BELL, l_hud.as_ref(), None),
+                        (icons::APPS, l_qm.as_ref(), None),
+                        (icons::RELOAD, l_upd.as_ref(), None),
+                    ];
+                    if let Some(i) = section_tab_row(
+                        ui,
+                        "mm_set_lumenic_sub_",
+                        &tabs,
+                        state.main_menu.lumenic_sub_tab,
+                        accent,
+                    ) {
+                        push_click(actions);
+                        state.main_menu.lumenic_sub_tab = i;
+                    }
                 } else if q.is_empty() && active_cat == "safety" {
-                    let av_count = state
-                        .host
-                        .cvr_settings
-                        .items
-                        .iter()
-                        .filter(|it| it.category == "safety" && it.sub_tab != "props")
-                        .count();
-                    let prop_count = state
-                        .host
-                        .cvr_settings
-                        .items
-                        .iter()
-                        .filter(|it| it.category == "safety" && it.sub_tab == "props")
-                        .count();
-                    ui.row(|ui| {
-                        for (idx, icon_p, lbl, cnt) in [
-                            (0usize, icons::AVATAR, "Avatar Filters", av_count),
-                            (1usize, icons::CUBE, "Prop Filters", prop_count),
-                        ] {
-                            let active = state.main_menu.safety_sub_tab == idx;
-                            let btn_id = format!("mm_set_safety_sub_{idx}");
-                            if ui
-                                .btn_with(&btn_id, |ui| {
-                                    ui.row(|ui| {
-                                        icons::icon(ui, icon_p, 14.0)
-                                            .fg(if active { accent } else { TEXT_MUTED });
-                                        ui.txt(lbl)
-                                            .sz(crate::theme::fs(12.0))
-                                            .semibold()
-                                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
-                                        let c_txt = format!("{cnt}");
-                                        ui.txt(&c_txt)
-                                            .sz(crate::theme::fs(10.0))
-                                            .fg(if active { accent } else { TEXT_DIM });
-                                    })
-                                    .center()
-                                    .gap(7.0)
-                                    .grow(1.0);
-                                })
-                                .grow(1.0)
-                                .px(12.0)
-                                .py(8.0)
-                                .bg(if active {
-                                    tint_alpha(accent, 48)
-                                } else {
-                                    card_inner_bg()
-                                })
-                                .hover_bg(tile_idle_hover())
-                                .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
-                                .bevel_rounded(7.0, 1.4)
-                                .clicked()
-                            {
-                                push_click(actions);
-                                state.main_menu.safety_sub_tab = idx;
+                    let (mut av_count, mut prop_count) = (0usize, 0usize);
+                    for it in &state.host.cvr_settings.items {
+                        if it.category.eq_ignore_ascii_case("safety") {
+                            if it.sub_tab == "props" {
+                                prop_count += 1;
+                            } else {
+                                av_count += 1;
                             }
                         }
-                    })
-                    .align_center()
-                    .gap(8.0)
-                    .pb(2.0);
-                } else if q.is_empty() && active_cat == "legal" {
-                    render_legal_sub_tabs(ui, state, accent, actions);
+                    }
+                    let l_av = crate::i18n::t("settingsux.safety.avatar");
+                    let l_pr = crate::i18n::t("settingsux.safety.props");
+                    let tabs = [
+                        (icons::AVATAR, l_av.as_ref(), Some(av_count)),
+                        (icons::CUBE, l_pr.as_ref(), Some(prop_count)),
+                    ];
+                    if let Some(i) = section_tab_row(
+                        ui,
+                        "mm_set_safety_sub_",
+                        &tabs,
+                        state.main_menu.safety_sub_tab,
+                        accent,
+                    ) {
+                        push_click(actions);
+                        state.main_menu.safety_sub_tab = i;
+                    }
+                } else if q.is_empty() && active_cat == "about" {
+                    render_about_tabs(ui, state, accent, actions);
                 }
 
                 let body_scroll_rect = ui.scroll("mm_set_body_scroll", |ui| {
-                    if q.is_empty() && active_cat == "lumenic" {
-                        if state.main_menu.lumenic_sub_tab == 2 {
-                            render_about_lumenic_section(ui, state, accent, actions);
-                        } else {
-                            render_lumenic_settings(
-                                ui,
-                                state,
-                                "",
-                                Some(state.main_menu.lumenic_sub_tab),
-                                accent,
-                                actions,
-                            );
-                        }
-                    } else if q.is_empty() && active_cat == "colors" {
-                        render_player_colors_section(ui, state, accent, actions);
-                    } else if q.is_empty() && active_cat == "support" {
-                        render_support_section(ui, state, accent, actions);
-                    } else if q.is_empty() && active_cat == "legal" {
-                        render_legal_section(ui, state, accent, actions);
-                    } else {
-                        let mut total_hits = 0usize;
-                        if !q.is_empty() {
-                            total_hits +=
-                                render_lumenic_settings(ui, state, &q, None, accent, actions);
-                            if "about lumenicmenu update version github issues discord whats new"
-                                .contains(&q)
-                                || q.contains("update")
-                                || q.contains("about")
-                                || q.contains("lumenic")
-                            {
-                                render_about_lumenic_section(ui, state, accent, actions);
-                                total_hits += 1;
-                            }
-                            if "player colors colorize menu primary secondary emission preset swatch"
-                                .contains(&q)
-                                || q.contains("color")
-                                || q.contains("colour")
-                            {
-                                render_player_colors_section(ui, state, accent, actions);
-                                total_hits += 1;
-                            }
-                            if "support help discord github patreon twitter logs bread bug issue"
-                                .contains(&q)
-                                || q.contains("support")
-                                || q.contains("bread")
-                                || q.contains("logs")
-                            {
-                                render_support_section(ui, state, accent, actions);
-                                total_hits += 1;
-                            }
-                        }
-
-                        let filtered: Vec<CvrSettingItem> = state
-                            .host
-                            .cvr_settings
-                            .items
-                            .iter()
-                            .filter(|it| {
-                                if q.is_empty() {
-                                    if it.category != active_cat {
-                                        return false;
-                                    }
-                                    if active_cat == "safety" {
-                                        let want_props = state.main_menu.safety_sub_tab == 1;
-                                        (it.sub_tab == "props") == want_props
-                                    } else {
-                                        true
-                                    }
+                    if q.is_empty() {
+                        match active_cat {
+                            "lumenic" => match state.main_menu.lumenic_sub_tab {
+                                LM_COLORS => render_player_colors_section(ui, state, accent, actions),
+                                LM_UPDATES => render_updates_section(ui, state, accent, actions),
+                                sub => {
+                                    render_lumenic_settings(
+                                        ui, state, "", Some(sub), accent, actions, &mut jump,
+                                    );
+                                }
+                            },
+                            "about" => {
+                                if state.main_menu.legal_sub_tab == 0 {
+                                    render_support_section(ui, state, accent, actions);
                                 } else {
-                                    it.label.to_ascii_lowercase().contains(&q)
-                                        || it.key.to_ascii_lowercase().contains(&q)
-                                        || it.category.to_ascii_lowercase().contains(&q)
+                                    render_legal_section(ui, state, accent, actions);
                                 }
-                            })
-                            .cloned()
-                            .collect();
-
-                        total_hits += filtered.len();
-
-                        // Group consecutive items into dedicated subcategory cards with larger headings
-                        let mut cur_group = String::new();
-                        let mut bucket: Vec<&CvrSettingItem> = Vec::new();
-                        let mut flush_bucket =
-                            |ui: &mut UiContext,
-                             state: &mut AppState,
-                             grp: &str,
-                             items: &mut Vec<&CvrSettingItem>| {
-                                if items.is_empty() {
-                                    return;
-                                }
-                                let title = if grp.is_empty() { "General" } else { grp };
-                                let count = items.len();
-                                render_subcat_card(
-                                    ui,
-                                    title,
-                                    Some(count),
-                                    accent,
-                                    |_| {},
-                                    |ui| {
-                                        for pair in items.chunks(2) {
-                                            ui.row(|ui| {
-                                                render_cvr_item(ui, state, pair[0], accent, actions);
-                                                if pair.len() > 1 {
-                                                    render_cvr_item(
-                                                        ui, state, pair[1], accent, actions,
-                                                    );
-                                                } else {
-                                                    ui.col(|_| {}).grow(1.0);
-                                                }
-                                            })
-                                            .align_center()
-                                            .gap(7.0);
+                            }
+                            cat => {
+                                let want_props = state.main_menu.safety_sub_tab == 1;
+                                let mut bucket: Vec<usize> = Vec::new();
+                                let mut cur_group: Option<usize> = None;
+                                for i in 0..state.host.cvr_settings.items.len() {
+                                    let it = &state.host.cvr_settings.items[i];
+                                    if !it.category.eq_ignore_ascii_case(cat) {
+                                        continue;
+                                    }
+                                    if cat == "safety" && (it.sub_tab == "props") != want_props {
+                                        continue;
+                                    }
+                                    let new_group = match cur_group {
+                                        Some(prev) => {
+                                            state.host.cvr_settings.items[prev].group != it.group
                                         }
-                                    },
-                                );
-                                items.clear();
-                            };
-
-                        for item in &filtered {
-                            if item.group != cur_group {
-                                flush_bucket(ui, state, &cur_group, &mut bucket);
-                                cur_group = item.group.clone();
-                            }
-                            bucket.push(item);
-                        }
-                        flush_bucket(ui, state, &cur_group, &mut bucket);
-
-                        if total_hits == 0 {
-                            if crate::widgets::empty_state(
-                                ui,
-                                icons::SEARCH,
-                                "No matching settings",
-                                if !q.is_empty() {
-                                    "Try a broader keyword or clear your search query."
+                                        None => false,
+                                    };
+                                    if new_group {
+                                        let title = bucket_title(state, &bucket);
+                                        render_cvr_bucket(
+                                            ui, state, &bucket, &title, None, &mut jump, accent,
+                                            actions,
+                                        );
+                                        bucket.clear();
+                                    }
+                                    cur_group = Some(i);
+                                    bucket.push(i);
+                                }
+                                if bucket.is_empty() {
+                                    render_settings_empty(ui, state, false, accent, actions);
                                 } else {
-                                    "No settings available in this category."
-                                },
-                                if !q.is_empty() {
-                                    Some(("mm_set_empty_clr", "Clear Search"))
-                                } else {
-                                    None
-                                },
-                                accent,
-                                actions,
-                            ) {
-                                state.main_menu.settings_search_input.set_text("");
+                                    let title = bucket_title(state, &bucket);
+                                    render_cvr_bucket(
+                                        ui, state, &bucket, &title, None, &mut jump, accent,
+                                        actions,
+                                    );
+                                }
                             }
                         }
+                    } else {
+                        render_search_results(ui, state, &q, accent, actions, &mut jump);
                     }
                 })
                 .grow(1.0)
@@ -1040,6 +1116,11 @@ pub fn render_settings_page(
                     accent,
                     actions,
                 );
+
+                if let Some(j) = jump {
+                    push_click(actions);
+                    apply_jump(state, j);
+                }
             })
             .grow(1.0)
             .h_frac(1.0)
@@ -1052,10 +1133,285 @@ pub fn render_settings_page(
         .w_frac(1.0)
         .grow(1.0)
         .gap(9.0);
+
+        let nav_after = (
+            state.main_menu.settings_tab,
+            state.main_menu.lumenic_sub_tab,
+            state.main_menu.safety_sub_tab,
+            state.main_menu.legal_sub_tab,
+        );
+        if nav_after != nav_before {
+            ui.scroll_to("mm_set_body_scroll", 0.0);
+        }
     })
     .w_frac(1.0)
     .grow(1.0)
     .gap(9.0);
+}
+
+fn bucket_title(state: &AppState, bucket: &[usize]) -> String {
+    let group = bucket
+        .first()
+        .map(|&i| state.host.cvr_settings.items[i].group.as_str())
+        .unwrap_or("");
+    if group.is_empty() {
+        crate::i18n::t("settings.tab.general").into_owned()
+    } else {
+        group.to_owned()
+    }
+}
+
+fn render_settings_empty(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    searching: bool,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let (title, body) = if searching {
+        (
+            crate::i18n::t("settingsux.empty.title"),
+            crate::i18n::t("settingsux.empty.search"),
+        )
+    } else {
+        (
+            crate::i18n::t("settingsux.empty.category"),
+            std::borrow::Cow::Borrowed(""),
+        )
+    };
+    let clear = crate::i18n::t("settingsux.empty.clear");
+    if crate::widgets::empty_state(
+        ui,
+        icons::SEARCH,
+        title.as_ref(),
+        body.as_ref(),
+        if searching {
+            Some(("mm_set_empty_clr", clear.as_ref()))
+        } else {
+            None
+        },
+        accent,
+        actions,
+    ) {
+        state.main_menu.settings_search_input.set_text("");
+    }
+}
+
+fn render_about_tabs(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let l_sup = crate::i18n::t("settingsux.about.support");
+    let mut tabs: [(&str, &str, Option<usize>); 5] = [(icons::MAIL, l_sup.as_ref(), None); 5];
+    for (i, (_, lbl, _)) in LEGAL_TABS.iter().enumerate() {
+        tabs[i + 1] = (if i == 0 { icons::SHIELD } else { "" }, lbl, None);
+    }
+    let cur = state.main_menu.legal_sub_tab.min(LEGAL_TABS.len());
+    if let Some(i) = section_tab_row(ui, "mm_set_legal_sub_", &tabs, cur, accent) {
+        push_click(actions);
+        state.main_menu.legal_sub_tab = i;
+    }
+    if cur > 0 {
+        let (active_id, _, active_url) = LEGAL_TABS[cur - 1];
+        ui.row(|ui| {
+            ui.txt("docs.chilloutvr.net")
+                .sz(crate::theme::fs(11.0))
+                .fg(TEXT_DIM)
+                .grow(1.0);
+            if ui
+                .tap_btn_with("mm_set_legal_refresh", |ui| {
+                    icons::icon(ui, icons::RELOAD, 13.5).fg(TEXT_PRIMARY);
+                })
+                .min_w(HIT)
+                .center()
+                .bg(tile_idle_bg())
+                .hover_bg(tile_idle_hover())
+                .bd(1.0, border_subtle())
+                .bevel_rounded(6.5, 1.3)
+                .clicked()
+            {
+                push_click(actions);
+                actions.push(UiAction::FetchLegalDoc {
+                    doc_id: String::from(active_id),
+                    force: true,
+                });
+            }
+            if ui
+                .tap_btn_with("mm_set_legal_browser", |ui| {
+                    ui.row(|ui| {
+                        icons::icon(ui, icons::WORLD, 13.0).fg(accent);
+                        ui.txt("Browser")
+                            .sz(crate::theme::fs(11.0))
+                            .semibold()
+                            .fg(TEXT_PRIMARY);
+                    })
+                    .center()
+                    .gap(5.0);
+                })
+                .px(10.0)
+                .py(7.5)
+                .min_h(HIT)
+                .bg(tile_idle_bg())
+                .hover_bg(tile_idle_hover())
+                .bd(1.0, border_subtle())
+                .bevel_rounded(6.5, 1.3)
+                .clicked()
+            {
+                push_click(actions);
+                actions.push(UiAction::OpenExternalUrl {
+                    url: String::from(active_url),
+                });
+            }
+        })
+        .align_center()
+        .gap(6.0);
+    }
+}
+
+fn render_search_results(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    q: &str,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+    jump: &mut Option<Jump>,
+) {
+    let mut hits = render_lumenic_settings(ui, state, q, None, accent, actions, jump);
+    let lm_root = crate::i18n::t("settings.tab.lumenic");
+
+    if search_matches_static(
+        q,
+        "player colors colorize menu primary secondary emission preset swatch",
+        &["color", "colour", "theme"],
+    ) {
+        hits += 1;
+        let crumb = format!("{lm_root} > {}", crate::i18n::t("settingsux.lm.colors"));
+        if search_crumb_row(ui, "mm_set_go_colors", &crumb, accent) {
+            *jump = Some(Jump { tab: 0, sub: LM_COLORS });
+        }
+        render_player_colors_section(ui, state, accent, actions);
+    }
+    if search_matches_static(
+        q,
+        "about lumenicmenu update version github issues discord whats new changelog",
+        &["update", "about", "lumenic", "changelog", "version"],
+    ) {
+        hits += 1;
+        let crumb = format!("{lm_root} > {}", crate::i18n::t("settingsux.lm.updates"));
+        if search_crumb_row(ui, "mm_set_go_updates", &crumb, accent) {
+            *jump = Some(Jump { tab: 0, sub: LM_UPDATES });
+        }
+        render_updates_section(ui, state, accent, actions);
+    }
+    let about_tab = find_tab("about").unwrap_or(0);
+    let about_root = crate::i18n::t("settingsux.tab.about");
+    if search_matches_static(
+        q,
+        "support help discord github patreon twitter logs bread bug issue",
+        &["support", "bread", "logs", "help"],
+    ) {
+        hits += 1;
+        let crumb = format!("{about_root} > {}", crate::i18n::t("settingsux.about.support"));
+        if search_crumb_row(ui, "mm_set_go_support", &crumb, accent) {
+            *jump = Some(Jump { tab: about_tab, sub: 0 });
+        }
+        render_support_section(ui, state, accent, actions);
+    }
+    if search_matches_static(
+        q,
+        "legal terms of service tos privacy policy behaviour content guidelines",
+        &["legal", "privacy", "terms", "tos", "guideline"],
+    ) {
+        hits += 1;
+        let crumb = format!("{about_root} > Legal");
+        if search_crumb_row(ui, "mm_set_go_legal", &crumb, accent) {
+            *jump = Some(Jump { tab: about_tab, sub: 1 });
+        }
+    }
+
+    // Game settings: walk the sidebar order so each category's cards stay together.
+    let mut bucket: Vec<usize> = Vec::new();
+    for (tab_idx, (cat, _, lbl_key, _)) in SETTINGS_TABS.iter().enumerate() {
+        let cat_lbl = crate::i18n::t(lbl_key);
+        let cat_match = contains_ci(cat, q) || contains_ci(cat_lbl.as_ref(), q);
+        for i in 0..state.host.cvr_settings.items.len() {
+            let it = &state.host.cvr_settings.items[i];
+            if !it.category.eq_ignore_ascii_case(cat) {
+                continue;
+            }
+            if !(cat_match
+                || contains_ci(&it.label, q)
+                || contains_ci(&it.key, q)
+                || contains_ci(&it.group, q))
+            {
+                continue;
+            }
+            if let Some(&prev) = bucket.last() {
+                let p = &state.host.cvr_settings.items[prev];
+                if p.group != it.group || p.sub_tab != it.sub_tab {
+                    hits += flush_search_bucket(
+                        ui, state, &mut bucket, tab_idx, cat_lbl.as_ref(), jump, accent, actions,
+                    );
+                }
+            }
+            bucket.push(i);
+        }
+        hits += flush_search_bucket(
+            ui, state, &mut bucket, tab_idx, cat_lbl.as_ref(), jump, accent, actions,
+        );
+    }
+
+    if hits == 0 {
+        render_settings_empty(ui, state, true, accent, actions);
+    }
+}
+
+/// ASCII case-insensitive substring test; `needle_lc` must already be lowercase.
+fn contains_ci(hay: &str, needle_lc: &str) -> bool {
+    let n = needle_lc.as_bytes();
+    n.is_empty()
+        || hay
+            .as_bytes()
+            .windows(n.len())
+            .any(|w| w.eq_ignore_ascii_case(n))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn flush_search_bucket(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    bucket: &mut Vec<usize>,
+    tab_idx: usize,
+    cat_lbl: &str,
+    jump: &mut Option<Jump>,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) -> usize {
+    let Some(&first_idx) = bucket.first() else {
+        return 0;
+    };
+    let first = &state.host.cvr_settings.items[first_idx];
+    let title = if first.group.is_empty() {
+        cat_lbl.to_owned()
+    } else {
+        format!("{cat_lbl} > {}", first.group)
+    };
+    let sub = usize::from(SETTINGS_TABS[tab_idx].0 == "safety" && first.sub_tab == "props");
+    let count = bucket.len();
+    render_cvr_bucket(
+        ui,
+        state,
+        bucket,
+        &title,
+        Some((format!("mm_set_go_cvr_{first_idx}"), Jump { tab: tab_idx, sub })),
+        jump,
+        accent,
+        actions,
+    );
+    bucket.clear();
+    count
 }
 
 fn render_lumenic_settings(
@@ -1065,10 +1421,13 @@ fn render_lumenic_settings(
     sub_tab: Option<usize>,
     accent: Color,
     actions: &mut Vec<UiAction>,
+    jump: &mut Option<Jump>,
 ) -> usize {
     let mut hits = 0usize;
-    let in_general = sub_tab.is_none() || sub_tab == Some(0);
-    let in_hud = sub_tab.is_none() || sub_tab == Some(1);
+    let search = sub_tab.is_none();
+    let in_general = search || sub_tab == Some(LM_GENERAL);
+    let in_hud = search || sub_tab == Some(LM_HUD);
+    let in_quick = search || sub_tab == Some(LM_QUICK);
     let m = |lbl: &str, extra: &str| {
         q.is_empty()
             || lbl.to_ascii_lowercase().contains(q)
@@ -1076,168 +1435,13 @@ fn render_lumenic_settings(
             || "lumenicmenu".contains(q)
     };
 
-    // --- LANGUAGE ---
-    let show_language = in_general
-        && m(
-            "Language",
-            "language locale translation kieli suomi english japanese chinese",
-        );
-    if show_language {
-        hits += 1;
-        if !state.main_menu.locale_picker_fonts_requested {
-            state.main_menu.locale_picker_fonts_requested = true;
-            actions.push(UiAction::EnsureLocalePickerFonts);
-        }
-        let active_code = crate::i18n::normalize_locale_code(&state.host.ui_language).to_owned();
-        let locales: Vec<crate::state::LocaleInfoDto> = if !state.host.available_locales.is_empty()
-        {
-            state.host.available_locales.clone()
-        } else {
-            crate::i18n::BUILTIN_LOCALES
-                .iter()
-                .map(|m| crate::state::LocaleInfoDto {
-                    code: m.code.to_owned(),
-                    native_name: m.native_name.to_owned(),
-                    english_name: m.english_name.to_owned(),
-                    native_validated: m.native_validated,
-                    is_custom: false,
-                })
-                .collect()
-        };
-        let lang_title = crate::i18n::t("settings.lumenic.language");
-        let mut reset_en_clicked = false;
-        let mut selected_code: Option<String> = None;
-        let mut hovered_draft_tip = false;
-        render_subcat_card(
-            ui,
-            lang_title.as_ref(),
-            None,
-            accent,
-            |ui| {
-                if !active_code.eq_ignore_ascii_case("en") {
-                    ui.push_id("mm_set_lm_lang_reset_en");
-                    if ui
-                        .btn("Reset to English")
-                        .sz(crate::theme::fs(10.0))
-                        .px(8.0)
-                        .py(3.0)
-                        .bg(card_inner_bg())
-                        .hover_bg(tile_idle_hover())
-                        .bd(1.0, border_subtle())
-                        .bevel_rounded(5.0, 1.2)
-                        .clicked()
-                    {
-                        reset_en_clicked = true;
-                    }
-                    ui.pop_id();
-                }
-            },
-            |ui| {
-                for pair in locales.chunks(2) {
-                    ui.row(|ui| {
-                        for loc in pair {
-                            let is_active = active_code.eq_ignore_ascii_case(&loc.code);
-                            let btn_id = format!("mm_set_lm_lang_{}", loc.code);
-                            let resp = ui
-                                .btn_with(&btn_id, |ui| {
-                                    ui.row(|ui| {
-                                        ui.col(|ui| {
-                                            ui.txt(&loc.native_name)
-                                                .sz(crate::theme::fs(11.5))
-                                                .bold()
-                                                .fg(TEXT_PRIMARY)
-                                                .ellipsis();
-                                            if loc.english_name != loc.native_name {
-                                                ui.txt(&loc.english_name)
-                                                    .sz(crate::theme::fs(9.5))
-                                                    .fg(TEXT_MUTED)
-                                                    .ellipsis();
-                                            }
-                                        })
-                                        .gap(1.0)
-                                        .grow(1.0);
-
-                                        if loc.is_custom {
-                                            let badge = crate::i18n::t("lang.custom_badge");
-                                            ui.txt(badge.as_ref())
-                                                .sz(crate::theme::fs(9.0))
-                                                .semibold()
-                                                .fg(accent)
-                                                .px(6.0)
-                                                .py(2.0)
-                                                .bg(tint_alpha(accent, 34))
-                                                .bd(1.0, border_subtle())
-                                                .r(4.0);
-                                        } else if !loc.native_validated {
-                                            let badge = crate::i18n::t("lang.draft_short");
-                                            ui.txt(badge.as_ref())
-                                                .sz(crate::theme::fs(9.0))
-                                                .semibold()
-                                                .fg(crate::theme::AMBER)
-                                                .px(6.0)
-                                                .py(2.0)
-                                                .bg(tint_alpha(crate::theme::AMBER, 34))
-                                                .bd(1.0, tint_alpha(crate::theme::AMBER, 110))
-                                                .r(4.0);
-                                        }
-                                    })
-                                    .align_center()
-                                    .gap(6.0)
-                                    .grow(1.0);
-                                })
-                                .grow(1.0)
-                                .px(10.0)
-                                .py(7.0)
-                                .bg(if is_active {
-                                    tint_alpha(accent, 52)
-                                } else {
-                                    tile_idle_bg()
-                                })
-                                .hover_bg(tile_idle_hover())
-                                .bd(if is_active { 1.5 } else { 1.0 }, border_subtle())
-                                .bevel_rounded(6.0, 1.3);
-                            if resp.hovered() && !loc.native_validated {
-                                hovered_draft_tip = true;
-                            }
-                            if resp.clicked() && !is_active {
-                                selected_code = Some(loc.code.clone());
-                            }
-                        }
-                        if pair.len() == 1 {
-                            ui.txt("").grow(1.0);
-                        }
-                    })
-                    .gap(6.0);
-                }
-
-                let hint = crate::i18n::tf("lang.custom_hint", &[("code", &active_code)]);
-                ui.txt(&hint)
-                    .sz(crate::theme::fs(9.5))
-                    .fg(TEXT_DIM)
-                    .ellipsis();
-            },
-        );
-        if hovered_draft_tip {
-            state.main_menu.hovered_tooltip = crate::i18n::t("lang.draft_badge").into_owned();
-        }
-        if reset_en_clicked {
-            selected_code = Some(String::from("en"));
-        }
-        if let Some(code) = selected_code {
-            push_click(actions);
-            state.host.ui_language = code.clone();
-            crate::i18n::set_active_locale(&code);
-            actions.push(UiAction::SetUiLanguage { code });
-        }
-    }
-
     // --- APPEARANCE & TYPOGRAPHY ---
     let show_text_size = in_general && m("Text Size", "font text size typography scale readability");
     let show_panel_opacity = in_general && m("Panel Opacity", "panel opacity transparency glass alpha");
     let show_cursor_glow = in_general && m("Cursor Glow", "cursor glow background shader hex");
     if show_text_size || show_panel_opacity || show_cursor_glow {
         let app_title = crate::i18n::t("settings.lumenic.appearance");
-        render_subcat_card(ui, app_title.as_ref(), None, accent, |_| {}, |ui| {
+        lm_card(ui, search, jump, LM_GENERAL, "appearance", app_title.as_ref(), accent, |_| {}, |ui| {
         if show_text_size {
         hits += 1;
         let cur_pct = (state.host.font_scale.clamp(0.5, 2.5) * 100.0).round() as i32;
@@ -1251,14 +1455,14 @@ fn render_lumenic_settings(
             for (pct, lbl) in [(75, "75%"), (100, "100%"), (125, "125%"), (150, "150%")] {
                 let active = (cur_pct - pct).abs() <= 2;
                 if ui
-                    .btn_with(&format!("mm_set_ts_{pct}"), |ui| {
+                    .tap_btn_with(&format!("mm_set_ts_{pct}"), |ui| {
                         ui.txt(lbl)
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .align(TextAlign::Center)
                             .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                             .grow(1.0);
-                    })
+                    }).min_h(32.0)
                     .grow(1.0)
                     .py(5.0)
                     .bg(if active {
@@ -1370,14 +1574,20 @@ fn render_lumenic_settings(
     if show_vr_menu_layout {
         hits += 1;
         let vr_title = crate::i18n::t("settings.lumenic.vr_scale_dist");
-        render_subcat_card(ui, vr_title.as_ref(), None, accent, |_| {}, |ui| {
+        lm_card(ui, search, jump, LM_GENERAL, "vr", vr_title.as_ref(), accent, |_| {}, |ui| {
             let vr_hint = crate::i18n::t("settings.lumenic.vr_scale_hint");
             ui.txt(vr_hint.as_ref())
-                .sz(crate::theme::fs(10.5))
+                .sz(crate::theme::fs(11.0))
                 .fg(TEXT_MUTED)
                 .wrap();
 
-            let mut render_vr_slider = |key: &str,
+            let (mm_scale, mm_dist, qm_scale) = (
+                state.host.vr_main_menu_scale,
+                state.host.vr_main_menu_distance,
+                state.host.vr_quick_menu_scale,
+            );
+            let mut render_vr_slider = |ui: &mut UiContext,
+                                        key: &str,
                                         widget_id: &str,
                                         label: &str,
                                         tooltip: &str,
@@ -1419,82 +1629,92 @@ fn render_lumenic_settings(
                             }
                         }
                     })
-                    .px(8.0)
-                    .py(6.0)
-                    .bg(card_inner_bg())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(6.0, 1.3);
+                    .grow(1.0);
                 if row_resp.hovered() {
                     state.main_menu.hovered_tooltip = String::from(tooltip);
                 }
                 emitted
             };
 
-            if let Some(v) = render_vr_slider(
-                "lm_vr_mm_scale",
-                "mm_set_lm_vr_mm_scale",
-                "VR Main Menu Scale",
-                "Scale multiplier for Main Menu and its Virtual Keyboard in VR (0.70x - 1.50x).",
-                state.host.vr_main_menu_scale,
-                70.0,
-                150.0,
-            ) {
-                actions.push(UiAction::SetVrMainMenuScale { value: v });
-            }
-
-            if let Some(v) = render_vr_slider(
-                "lm_vr_mm_dist",
-                "mm_set_lm_vr_mm_dist",
-                "VR Main Menu Distance",
-                "Distance multiplier for Main Menu and its Virtual Keyboard in VR (0.70x - 1.60x).",
-                state.host.vr_main_menu_distance,
-                70.0,
-                160.0,
-            ) {
-                actions.push(UiAction::SetVrMainMenuDistance { value: v });
-            }
-
-            if let Some(v) = render_vr_slider(
-                "lm_vr_qm_scale",
-                "mm_set_lm_vr_qm_scale",
-                "VR Quick Menu Scale",
-                "Scale multiplier for Quick Menu and its Virtual Keyboard in VR (0.70x - 1.50x).",
-                state.host.vr_quick_menu_scale,
-                70.0,
-                150.0,
-            ) {
-                actions.push(UiAction::SetVrQuickMenuScale { value: v });
-            }
-
+            let mut emit: [Option<UiAction>; 3] = [None, None, None];
             ui.row(|ui| {
-                ui.txt("").grow(1.0);
-                if ui
-                    .btn_with("mm_set_lm_vr_layout_reset", |ui| {
-                        ui.txt("Reset VR Menu Layout")
-                            .sz(crate::theme::fs(10.5))
-                            .semibold()
-                            .fg(TEXT_PRIMARY);
-                    })
-                    .px(10.0)
-                    .py(5.0)
-                    .bg(tile_idle_bg())
-                    .hover_bg(tile_idle_hover())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(6.0, 1.3)
-                    .clicked()
-                {
-                    push_click(actions);
-                    actions.push(UiAction::ResetVrMenuLayout);
+                if let Some(v) = render_vr_slider(
+                    ui,
+                    "lm_vr_mm_scale",
+                    "mm_set_lm_vr_mm_scale",
+                    "VR Main Menu Scale",
+                    "Scale multiplier for Main Menu and its Virtual Keyboard in VR (0.70x - 1.50x).",
+                    mm_scale,
+                    70.0,
+                    150.0,
+                ) {
+                    emit[0] = Some(UiAction::SetVrMainMenuScale { value: v });
                 }
-            });
+                if let Some(v) = render_vr_slider(
+                    ui,
+                    "lm_vr_mm_dist",
+                    "mm_set_lm_vr_mm_dist",
+                    "VR Main Menu Distance",
+                    "Distance multiplier for Main Menu and its Virtual Keyboard in VR (0.70x - 1.60x).",
+                    mm_dist,
+                    70.0,
+                    160.0,
+                ) {
+                    emit[1] = Some(UiAction::SetVrMainMenuDistance { value: v });
+                }
+            })
+            .gap(6.0);
+            ui.row(|ui| {
+                if let Some(v) = render_vr_slider(
+                    ui,
+                    "lm_vr_qm_scale",
+                    "mm_set_lm_vr_qm_scale",
+                    "VR Quick Menu Scale",
+                    "Scale multiplier for Quick Menu and its Virtual Keyboard in VR (0.70x - 1.50x).",
+                    qm_scale,
+                    70.0,
+                    150.0,
+                ) {
+                    emit[2] = Some(UiAction::SetVrQuickMenuScale { value: v });
+                }
+                ui.row(|ui| {
+                    if ui
+                        .tap_btn_with("mm_set_lm_vr_layout_reset", |ui| {
+                            ui.txt("Reset VR Menu Layout")
+                                .sz(crate::theme::fs(11.0))
+                                .semibold()
+                                .align(TextAlign::Center)
+                                .fg(TEXT_PRIMARY)
+                                .grow(1.0);
+                        })
+                        .grow(1.0)
+                        .px(10.0)
+                        .py(5.0)
+                        .min_h(HIT)
+                        .bg(tile_idle_bg())
+                        .hover_bg(tile_idle_hover())
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(6.0, 1.3)
+                        .clicked()
+                    {
+                        push_click(actions);
+                        actions.push(UiAction::ResetVrMenuLayout);
+                    }
+                })
+                .align_center()
+                .grow(1.0);
+            })
+            .gap(6.0);
+            actions.extend(emit.into_iter().flatten());
         });
     }
 
     // --- AUDIO ---
     let show_sound_pack = in_general && m("UI Sound Pack", "softsub glass vanilla audio");
-    let show_click_sounds = in_general && m("UI Click & Hover Sounds", "sound audio feedback");
+    let show_click_sounds = in_general && m("UI Click & Hover Sounds", "sound audio feedback click hover volume");
     if show_sound_pack || show_click_sounds {
-        render_subcat_card(ui, "Audio", None, accent, |_| {}, |ui| {
+        let snd_title = crate::i18n::t("settings.lumenic.audio_feedback");
+        lm_card(ui, search, jump, LM_GENERAL, "sounds", snd_title.as_ref(), accent, |_| {}, |ui| {
         if show_sound_pack {
             hits += 1;
             ui.row(|ui| {
@@ -1510,14 +1730,14 @@ fn render_lumenic_settings(
                 ] {
                     let active = state.host.ui_sound_pack.eq_ignore_ascii_case(pack);
                     if ui
-                        .btn_with(&format!("mm_set_sp_{pack}"), |ui| {
+                        .tap_btn_with(&format!("mm_set_sp_{pack}"), |ui| {
                             ui.txt(lbl)
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .align(TextAlign::Center)
                                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                 .grow(1.0);
-                        })
+                        }).min_h(32.0)
                         .grow(1.0)
                         .py(5.0)
                         .bg(if active {
@@ -1618,7 +1838,7 @@ fn render_lumenic_settings(
     let show_vr_scroll = in_general && m("VR Scroll Speed", "thumbstick stick scroll multiplier");
     if show_hz || show_desk_scroll || show_vr_scroll {
         let pi_lbl = crate::i18n::t("settings.lumenic.perf_input");
-        render_subcat_card(ui, pi_lbl.as_ref(), None, accent, |_| {}, |ui| {
+        lm_card(ui, search, jump, LM_GENERAL, "perf", pi_lbl.as_ref(), accent, |_| {}, |ui| {
 
         if show_hz {
             hits += 1;
@@ -1740,6 +1960,164 @@ fn render_lumenic_settings(
         });
     }
 
+    // --- LANGUAGE ---
+    let show_language = in_general
+        && m(
+            "Language",
+            "language locale translation kieli suomi english japanese chinese",
+        );
+    if show_language {
+        hits += 1;
+        if !state.main_menu.locale_picker_fonts_requested {
+            state.main_menu.locale_picker_fonts_requested = true;
+            actions.push(UiAction::EnsureLocalePickerFonts);
+        }
+        let active_code = crate::i18n::normalize_locale_code(&state.host.ui_language).to_owned();
+        let locales: Vec<crate::state::LocaleInfoDto> = if !state.host.available_locales.is_empty()
+        {
+            state.host.available_locales.clone()
+        } else {
+            crate::i18n::BUILTIN_LOCALES
+                .iter()
+                .map(|m| crate::state::LocaleInfoDto {
+                    code: m.code.to_owned(),
+                    native_name: m.native_name.to_owned(),
+                    english_name: m.english_name.to_owned(),
+                    native_validated: m.native_validated,
+                    is_custom: false,
+                })
+                .collect()
+        };
+        let lang_title = crate::i18n::t("settings.lumenic.language");
+        let mut reset_en_clicked = false;
+        let mut selected_code: Option<String> = None;
+        let mut hovered_draft_tip = false;
+        lm_card(
+            ui,
+            search,
+            jump,
+            LM_GENERAL,
+            "language",
+            lang_title.as_ref(),
+            accent,
+            |ui| {
+                if !active_code.eq_ignore_ascii_case("en") {
+                    ui.push_id("mm_set_lm_lang_reset_en");
+                    if ui
+                        .tap_btn("Reset to English").min_h(32.0)
+                        .sz(crate::theme::fs(11.0))
+                        .px(8.0)
+                        .py(3.0)
+                        .bg(card_inner_bg())
+                        .hover_bg(tile_idle_hover())
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(5.0, 1.2)
+                        .clicked()
+                    {
+                        reset_en_clicked = true;
+                    }
+                    ui.pop_id();
+                }
+            },
+            |ui| {
+                for pair in locales.chunks(2) {
+                    ui.row(|ui| {
+                        for loc in pair {
+                            let is_active = active_code.eq_ignore_ascii_case(&loc.code);
+                            let btn_id = format!("mm_set_lm_lang_{}", loc.code);
+                            let resp = ui
+                                .tap_btn_with(&btn_id, |ui| {
+                                    ui.row(|ui| {
+                                        ui.col(|ui| {
+                                            ui.txt(&loc.native_name)
+                                                .sz(crate::theme::fs(11.5))
+                                                .bold()
+                                                .fg(TEXT_PRIMARY)
+                                                .ellipsis();
+                                            if loc.english_name != loc.native_name {
+                                                ui.txt(&loc.english_name)
+                                                    .sz(crate::theme::fs(11.0))
+                                                    .fg(TEXT_MUTED)
+                                                    .ellipsis();
+                                            }
+                                        })
+                                        .gap(1.0)
+                                        .grow(1.0);
+
+                                        if loc.is_custom {
+                                            let badge = crate::i18n::t("lang.custom_badge");
+                                            ui.txt(badge.as_ref())
+                                                .sz(crate::theme::fs(11.0))
+                                                .semibold()
+                                                .fg(accent)
+                                                .px(6.0)
+                                                .py(2.0)
+                                                .bg(tint_alpha(accent, 34))
+                                                .bd(1.0, border_subtle())
+                                                .r(4.0);
+                                        } else if !loc.native_validated {
+                                            let badge = crate::i18n::t("lang.draft_short");
+                                            ui.txt(badge.as_ref())
+                                                .sz(crate::theme::fs(11.0))
+                                                .semibold()
+                                                .fg(crate::theme::AMBER)
+                                                .px(6.0)
+                                                .py(2.0)
+                                                .bg(tint_alpha(crate::theme::AMBER, 34))
+                                                .bd(1.0, tint_alpha(crate::theme::AMBER, 110))
+                                                .r(4.0);
+                                        }
+                                    })
+                                    .align_center()
+                                    .gap(6.0)
+                                    .grow(1.0);
+                                }).min_h(32.0)
+                                .grow(1.0)
+                                .px(10.0)
+                                .py(7.0)
+                                .bg(if is_active {
+                                    tint_alpha(accent, 52)
+                                } else {
+                                    tile_idle_bg()
+                                })
+                                .hover_bg(tile_idle_hover())
+                                .bd(if is_active { 1.5 } else { 1.0 }, border_subtle())
+                                .bevel_rounded(6.0, 1.3);
+                            if resp.hovered() && !loc.native_validated {
+                                hovered_draft_tip = true;
+                            }
+                            if resp.clicked() && !is_active {
+                                selected_code = Some(loc.code.clone());
+                            }
+                        }
+                        if pair.len() == 1 {
+                            ui.txt("").grow(1.0);
+                        }
+                    })
+                    .gap(6.0);
+                }
+
+                let hint = crate::i18n::tf("lang.custom_hint", &[("code", &active_code)]);
+                ui.txt(&hint)
+                    .sz(crate::theme::fs(11.0))
+                    .fg(TEXT_DIM)
+                    .ellipsis();
+            },
+        );
+        if hovered_draft_tip {
+            state.main_menu.hovered_tooltip = crate::i18n::t("lang.draft_badge").into_owned();
+        }
+        if reset_en_clicked {
+            selected_code = Some(String::from("en"));
+        }
+        if let Some(code) = selected_code {
+            push_click(actions);
+            state.host.ui_language = code.clone();
+            crate::i18n::set_active_locale(&code);
+            actions.push(UiAction::SetUiLanguage { code });
+        }
+    }
+
     // --- HUD LAYOUT (DESKTOP / VR AWARE) ---
     let is_vr = state.host.is_vr;
     let show_hud_spread = in_hud && m("HUD Horizontal Spread", "hud horizontal spread width inward outward vr desktop");
@@ -1762,17 +2140,20 @@ fn render_lumenic_settings(
         };
         let hud_title = crate::i18n::tf("settings.lumenic.hud_layout", &[("mode", mode_label.as_ref())]);
         let mut reset_all_clicked = false;
-        render_subcat_card(
+        lm_card(
             ui,
+            search,
+            jump,
+            LM_HUD,
+            "hud",
             &hud_title,
-            None,
             accent,
             |ui| {
                 ui.push_id("mm_set_lm_hud_reset_all");
                 let rst_all = crate::i18n::t("common.reset_all");
                 if ui
-                    .btn(rst_all.as_ref())
-                    .sz(crate::theme::fs(10.0))
+                    .tap_btn(rst_all.as_ref()).min_h(32.0)
+                    .sz(crate::theme::fs(11.0))
                     .px(8.0)
                     .py(3.0)
                     .bg(card_inner_bg())
@@ -1861,8 +2242,8 @@ fn render_lumenic_settings(
 
                     ui.push_id(&format!("{push_id}_rst"));
                     if ui
-                        .btn("Reset")
-                        .sz(crate::theme::fs(9.5).min(12.5))
+                        .tap_btn("Reset").min_h(32.0)
+                        .sz(crate::theme::fs(11.0))
                         .px(7.0)
                         .py(4.0)
                         .bg(card_inner_bg())
@@ -1898,30 +2279,42 @@ fn render_lumenic_settings(
     }
 
     // --- LOCAL HISTORY & USER DATA ---
-    let show_qm_icon_tabs = in_general
+    let show_qm_icon_tabs = in_quick
         && m(
             "Quick Menu Mod Tabs Icons Only",
             "quick menu qm mod tabs icon only compact tooltip",
         );
-    let show_qm_preset_confirm = in_general
+    let show_qm_preset_confirm = in_quick
         && m(
             "Quick Menu Outfit Preset Confirm",
             "quick menu qm outfit preset confirm preview auto apply sync",
         );
-    let show_recent = in_general
+    let show_quick_join_privacy = in_quick
+        && m(
+            "Quick Join Default Instance",
+            "quick join world instance privacy public friends invite region fallback",
+        );
+    let show_recent = in_quick
         && m(
             "Track Recent History",
             "recent categories history userdata visited seen spawned",
         );
-    let show_media = in_general
+    let show_media = in_quick
         && m(
             "Show Now Playing",
             "media now playing music spotify song helper exe metadata",
         );
     let show_clear =
-        in_general && m("Clear User Data", "clear reset history pinned pins userdata layouts");
-    if show_qm_icon_tabs || show_qm_preset_confirm || show_recent || show_media || show_clear {
-        render_subcat_card(ui, "Quick Menu & User Data", None, accent, |_| {}, |ui| {
+        in_quick && m("Clear User Data", "clear reset history pinned pins userdata layouts");
+    if show_qm_icon_tabs
+        || show_qm_preset_confirm
+        || show_quick_join_privacy
+        || show_recent
+        || show_media
+        || show_clear
+    {
+        let qm_title = crate::i18n::t("settings.lumenic.qm_user_data");
+        lm_card(ui, search, jump, LM_QUICK, "quick", qm_title.as_ref(), accent, |_| {}, |ui| {
 
         if show_qm_preset_confirm {
             hits += 1;
@@ -1944,14 +2337,14 @@ fn render_lumenic_settings(
                             mode_id == "sync"
                         };
                         if ui
-                            .btn_with(&format!("mm_set_lm_qm_preset_{mode_id}"), |ui| {
+                            .tap_btn_with(&format!("mm_set_lm_qm_preset_{mode_id}"), |ui| {
                                 ui.txt(lbl)
-                                    .sz(crate::theme::fs(10.0))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .align(TextAlign::Center)
                                     .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                     .grow(1.0);
-                            })
+                            }).min_h(32.0)
                             .grow(1.0)
                             .py(5.0)
                             .bg(if active {
@@ -1982,6 +2375,75 @@ fn render_lumenic_settings(
                 state.main_menu.hovered_tooltip = String::from(
                     "Sync Main: follows Main Menu's Auto Apply Changes setting. Force On: always preview in 3D and require Confirm. Force Off: apply outfit presets immediately.",
                 );
+            }
+        }
+
+        if show_quick_join_privacy {
+            hits += 1;
+            let cur_priv = state.host.quick_join_privacy.as_str();
+            let qj_lbl = crate::i18n::t("settings.lumenic.quick_join_privacy");
+            let mut row_resp = ui
+                .row(|ui| {
+                    ui.txt(qj_lbl.as_ref())
+                        .sz(crate::theme::fs(11.0))
+                        .semibold()
+                        .fg(crate::theme::text_primary())
+                        .min_w(140.0);
+                    for (priv_id, lbl) in [
+                        ("Public", "Public"),
+                        ("FriendsOfFriends", "Friends+"),
+                        ("Friends", "Friends"),
+                        ("EveryoneCanInvite", "Invite+"),
+                        ("OwnerMustInvite", "Invite"),
+                    ] {
+                        let active = if matches!(
+                            cur_priv,
+                            "Public" | "FriendsOfFriends" | "Friends" | "EveryoneCanInvite" | "OwnerMustInvite"
+                        ) {
+                            cur_priv == priv_id
+                        } else {
+                            priv_id == "Public"
+                        };
+                        if ui
+                            .tap_btn_with(&format!("mm_set_lm_qj_priv_{priv_id}"), |ui| {
+                                ui.txt(lbl)
+                                    .sz(crate::theme::fs(11.0))
+                                    .semibold()
+                                    .align(TextAlign::Center)
+                                    .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
+                                    .grow(1.0);
+                            })
+                            .center()
+                            .min_h(32.0)
+                            .grow(1.0)
+                            .py(5.0)
+                            .bg(if active {
+                                tint_alpha(accent, 52)
+                            } else {
+                                tile_idle_bg()
+                            })
+                            .hover_bg(tile_idle_hover())
+                            .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
+                            .bevel_rounded(5.0, 1.3)
+                            .clicked()
+                        {
+                            push_click(actions);
+                            actions.push(UiAction::SetQuickJoinPrivacy {
+                                privacy: String::from(priv_id),
+                            });
+                        }
+                    }
+                })
+                .align_center()
+                .px(8.0)
+                .py(6.0)
+                .gap(5.0)
+                .bg(card_inner_bg())
+                .bd(1.0, border_subtle())
+                .bevel_rounded(6.0, 1.3);
+            if row_resp.hovered() {
+                state.main_menu.hovered_tooltip =
+                    crate::i18n::t("settings.lumenic.quick_join_privacy_tip").into_owned();
             }
         }
 
@@ -2091,14 +2553,14 @@ fn render_lumenic_settings(
                     };
                     let btn_col = if fb.is_some() { EMERALD } else { col };
                     let resp = ui
-                        .btn_with(btn_id, |ui| {
+                        .tap_btn_with(btn_id, |ui| {
                             ui.txt(lbl)
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .align(TextAlign::Center)
                                 .fg(if holding { TEXT_PRIMARY } else { btn_col })
                                 .grow(1.0);
-                        })
+                        }).min_h(32.0)
                         .grow(1.0)
                         .py(7.0)
                         .bg(if fb.is_some() {
@@ -2139,15 +2601,15 @@ fn render_lumenic_settings(
 
             ui.row(|ui| {
                 if ui
-                    .btn_with("mm_set_lm_replay_ob", |ui| {
+                    .tap_btn_with("mm_set_lm_replay_ob", |ui| {
                         let lbl = crate::i18n::t("onboarding.replay_btn");
                         ui.txt(lbl.as_ref())
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .align(TextAlign::Center)
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
-                    })
+                    }).min_h(32.0)
                     .grow(1.0)
                     .py(7.0)
                     .bg(tile_idle_bg())
@@ -2161,15 +2623,15 @@ fn render_lumenic_settings(
                 }
 
                 if ui
-                    .btn_with("mm_set_lm_start_tour", |ui| {
+                    .tap_btn_with("mm_set_lm_start_tour", |ui| {
                         let lbl = crate::i18n::t("onboarding.offer.start");
                         ui.txt(lbl.as_ref())
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .align(TextAlign::Center)
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
-                    })
+                    }).min_h(32.0)
                     .grow(1.0)
                     .py(7.0)
                     .bg(tint_alpha(accent, 34))
@@ -2184,6 +2646,52 @@ fn render_lumenic_settings(
             })
             .gap(6.0);
         }
+        });
+    }
+
+    let show_mods = in_general
+        && state.host.uix_available
+        && m("Mod Settings", "mod settings uix other mods extensions bridge");
+    if show_mods {
+        hits += 1;
+        let ms_title = crate::i18n::t("settings.mod_settings");
+        lm_card(ui, search, jump, LM_GENERAL, "mods", ms_title.as_ref(), accent, |_| {}, |ui| {
+            let hint = crate::i18n::t("settingsux.mod_settings_hint");
+            ui.txt(hint.as_ref())
+                .sz(crate::theme::fs(11.0))
+                .fg(TEXT_MUTED)
+                .wrap();
+            let open_lbl = crate::i18n::t("settingsux.open_mod_settings");
+            if ui
+                .tap_btn_with("mm_set_jump_mods", |ui| {
+                    ui.row(|ui| {
+                        icons::icon(ui, icons::PUZZLE, 14.0).fg(accent);
+                        ui.txt(open_lbl.as_ref())
+                            .sz(crate::theme::fs(11.0))
+                            .semibold()
+                            .fg(TEXT_PRIMARY);
+                        icons::icon(ui, icons::CHEVRON_RIGHT, 13.0).fg(TEXT_DIM);
+                    })
+                    .center()
+                    .gap(7.0)
+                    .grow(1.0);
+                })
+                .w_frac(1.0)
+                .px(10.0)
+                .py(6.0)
+                .min_h(HIT)
+                .bg(tile_idle_bg())
+                .hover_bg(tile_idle_hover())
+                .bd(1.0, border_subtle())
+                .bevel_rounded(6.0, 1.3)
+                .clicked()
+            {
+                push_click(actions);
+                crate::main_menu::push_nav_history(state);
+                state.main_menu.active_tab = String::from("modSettings");
+                crate::main_menu::close_all_detail_overlays(actions);
+                actions.push(UiAction::RefreshUixSettings);
+            }
         });
     }
 
@@ -2220,10 +2728,10 @@ fn render_player_colors_section(
         ui.row(|ui| {
             ui.txt("").w(14.0).h(14.0).bg(p1).bd(1.0, TEXT_PRIMARY).r(3.0);
             let p1_lbl = crate::i18n::t("settings.colors.primary");
-            ui.txt(p1_lbl.as_ref()).sz(crate::theme::fs(10.0)).fg(TEXT_MUTED);
+            ui.txt(p1_lbl.as_ref()).sz(crate::theme::fs(11.0)).fg(TEXT_MUTED);
             ui.txt("").w(14.0).h(14.0).bg(p2).bd(1.0, TEXT_PRIMARY).r(3.0);
             let p2_lbl = crate::i18n::t("settings.colors.secondary");
-            ui.txt(p2_lbl.as_ref()).sz(crate::theme::fs(10.0)).fg(TEXT_MUTED);
+            ui.txt(p2_lbl.as_ref()).sz(crate::theme::fs(11.0)).fg(TEXT_MUTED);
         })
         .align_center()
         .gap(5.0)
@@ -2288,7 +2796,7 @@ fn render_player_colors_section(
                         && pr.g2 == state.host.accent2_g
                         && pr.b2 == state.host.accent2_b;
                     if ui
-                        .btn_with(&format!("mm_pc_preset_{}", pr.id), |ui| {
+                        .tap_btn_with(&format!("mm_pc_preset_{}", pr.id), |ui| {
                             ui.row(|ui| {
                                 ui.row(|ui| {
                                     ui.txt("").w(12.0).h(18.0).bg(c1).r(3.0);
@@ -2296,7 +2804,7 @@ fn render_player_colors_section(
                                 })
                                 .gap(2.0);
                                 ui.txt(&pr.name)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_PRIMARY)
                                     .ellipsis()
@@ -2305,7 +2813,7 @@ fn render_player_colors_section(
                             .align_center()
                             .gap(6.0)
                             .grow(1.0);
-                        })
+                        }).min_h(32.0)
                         .grow(1.0)
                         .px(7.0)
                         .py(6.0)
@@ -2364,11 +2872,11 @@ fn render_player_colors_section(
                         let col = Color::rgb(sw.r, sw.g, sw.b);
                         let active = sw.r == cur_r && sw.g == cur_g && sw.b == cur_b;
                         let resp = ui
-                            .btn_with(&format!("{prefix}_{}", sw.id), |ui| {
+                            .tap_btn_with(&format!("{prefix}_{}", sw.id), |ui| {
                                 ui.txt("").h(22.0);
-                            })
+                            }).min_h(32.0)
                             .grow(1.0)
-                            .h(26.0)
+                            .h(32.0)
                             .bg(col)
                             .hover_bg(col)
                             .bd(
@@ -2402,7 +2910,7 @@ fn render_player_colors_section(
     }
 }
 
-fn render_about_lumenic_section(
+fn render_updates_section(
     ui: &mut UiContext,
     state: &mut AppState,
     accent: Color,
@@ -2427,7 +2935,7 @@ fn render_about_lumenic_section(
 
         ui.row(|ui| {
             if ui
-                .btn_with("mm_sup_lm_gh", |ui| {
+                .tap_btn_with("mm_sup_lm_gh", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::WORLD, 13.0).fg(accent);
                         ui.txt("GitHub: LensError/Lumenic-CVR-Menu")
@@ -2438,7 +2946,7 @@ fn render_about_lumenic_section(
                     .center()
                     .gap(5.0)
                     .grow(1.0);
-                })
+                }).min_h(32.0)
                 .grow(1.0)
                 .py(7.5)
                 .bg(tint_alpha(accent, 42))
@@ -2454,7 +2962,7 @@ fn render_about_lumenic_section(
             }
 
             if ui
-                .btn_with("mm_sup_lm_issues", |ui| {
+                .tap_btn_with("mm_sup_lm_issues", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::MAIL, 13.0).fg(crate::theme::AMBER);
                         ui.txt("Report Mod Issue / Feature Request")
@@ -2465,7 +2973,7 @@ fn render_about_lumenic_section(
                     .center()
                     .gap(5.0)
                     .grow(1.0);
-                })
+                }).min_h(32.0)
                 .grow(1.0)
                 .py(7.5)
                 .bg(tile_idle_bg())
@@ -2515,7 +3023,7 @@ fn render_about_lumenic_section(
                     .semibold()
                     .fg(TEXT_PRIMARY);
                 ui.txt(&status_label)
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(status_color)
                     .wrap();
             })
@@ -2523,12 +3031,12 @@ fn render_about_lumenic_section(
             .gap(2.0);
 
             if ui
-                .btn_with("mm_sup_whats_new", |ui| {
+                .tap_btn_with("mm_sup_whats_new", |ui| {
                     ui.txt("What's New")
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .fg(TEXT_PRIMARY);
-                })
+                }).min_h(32.0)
                 .px(10.0)
                 .py(7.0)
                 .bg(tile_idle_bg())
@@ -2543,12 +3051,12 @@ fn render_about_lumenic_section(
 
             if upd.status == "update_available"
                 && ui
-                    .btn_with("mm_sup_view_upd", |ui| {
+                    .tap_btn_with("mm_sup_view_upd", |ui| {
                         ui.txt("View Update")
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .fg(TEXT_PRIMARY);
-                    })
+                    }).min_h(32.0)
                     .px(10.0)
                     .py(7.0)
                     .bg(tint_alpha(crate::theme::EMERALD, 50))
@@ -2562,16 +3070,16 @@ fn render_about_lumenic_section(
             }
 
             if ui
-                .btn_with("mm_sup_check_upd", |ui| {
+                .tap_btn_with("mm_sup_check_upd", |ui| {
                     ui.txt(if upd.status == "checking" {
                         "Checking..."
                     } else {
                         "Check for Updates"
                     })
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .semibold()
                     .fg(TEXT_PRIMARY);
-                })
+                }).min_h(32.0)
                 .px(10.0)
                 .py(7.0)
                 .bg(tint_alpha(accent, 42))
@@ -2593,29 +3101,6 @@ fn render_about_lumenic_section(
     .bg(card_inner_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(8.5, 1.5);
-
-    // --- MODDED CLIENT DISCLAIMER ---
-    ui.col(|ui| {
-        ui.row(|ui| {
-            icons::icon(ui, icons::BELL, 15.0).fg(crate::theme::AMBER);
-            ui.txt("IMPORTANT - Read Before Reporting Bugs to ChilloutVR")
-                .sz(crate::theme::fs(12.0))
-                .bold()
-                .fg(crate::theme::AMBER);
-        })
-        .align_center()
-        .gap(6.0);
-
-        ui.txt("If you notice ANY bug even remotely related to the UI, menus, input, or rendering, you MUST completely UNINSTALL LumenicMenu (remove LumenicMenu.dll from Mods/ and restart the game - do NOT just toggle it off) and reproduce the issue on a clean vanilla client before reporting anything to ChilloutVR or the CVR team.")
-            .sz(crate::theme::fs(11.0))
-            .fg(TEXT_PRIMARY)
-            .wrap();
-    })
-    .p(11.0)
-    .gap(6.0)
-    .bg(tint_alpha(crate::theme::AMBER, 26))
-    .bd(1.5, tint_alpha(crate::theme::AMBER, 175))
-    .bevel_rounded(8.5, 1.5);
 }
 
 fn render_support_section(
@@ -2624,6 +3109,43 @@ fn render_support_section(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    let lm_hint = crate::i18n::t("settingsux.lm_updates_hint");
+    let lm_btn = crate::i18n::t("settingsux.lm_updates_btn");
+    let mut open_updates = false;
+    ui.row(|ui| {
+        icons::icon(ui, icons::BOLT, 14.5).fg(accent);
+        ui.txt(lm_hint.as_ref())
+            .sz(crate::theme::fs(11.0))
+            .fg(TEXT_MUTED)
+            .wrap()
+            .grow(1.0);
+        open_updates = ui
+            .tap_btn_with("mm_sup_open_lm_updates", |ui| {
+                ui.txt(lm_btn.as_ref())
+                    .sz(crate::theme::fs(11.0))
+                    .semibold()
+                    .fg(TEXT_PRIMARY);
+            })
+            .px(10.0)
+            .py(6.0)
+            .min_h(HIT)
+            .bg(tint_alpha(accent, 42))
+            .hover_bg(tint_alpha(accent, 75))
+            .bd(1.0, border_subtle())
+            .bevel_rounded(6.5, 1.3)
+            .clicked();
+    })
+    .align_center()
+    .gap(8.0)
+    .p(11.0)
+    .bg(card_inner_bg())
+    .bd(1.0, border_subtle())
+    .bevel_rounded(8.5, 1.5);
+    if open_updates {
+        push_click(actions);
+        open_lumenic_section(state, "updates");
+    }
+
     // --- BIG MODDED CLIENT DISCLAIMER ---
     ui.col(|ui| {
         ui.row(|ui| {
@@ -2661,7 +3183,7 @@ fn render_support_section(
         // 2x2 Contact Grid
         ui.row(|ui| {
             if ui
-                .btn_with("mm_sup_cvr_discord", |ui| {
+                .tap_btn_with("mm_sup_cvr_discord", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::PLAYERS, 13.5).fg(accent);
                         ui.txt("discord.gg/ChilloutVR")
@@ -2672,7 +3194,7 @@ fn render_support_section(
                     .center()
                     .gap(6.0)
                     .grow(1.0);
-                })
+                }).min_h(32.0)
                 .grow(1.0)
                 .py(8.0)
                 .bg(tile_idle_bg())
@@ -2688,7 +3210,7 @@ fn render_support_section(
             }
 
             let email_resp = ui
-                .btn_with("mm_sup_cvr_email", |ui| {
+                .tap_btn_with("mm_sup_cvr_email", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::MAIL, 13.5).fg(TEXT_MUTED);
                         ui.txt("team@chilloutvr.net")
@@ -2699,7 +3221,7 @@ fn render_support_section(
                     .center()
                     .gap(6.0)
                     .grow(1.0);
-                })
+                }).min_h(32.0)
                 .grow(1.0)
                 .py(8.0)
                 .bg(tile_idle_bg())
@@ -2721,7 +3243,7 @@ fn render_support_section(
 
         ui.row(|ui| {
             if ui
-                .btn_with("mm_sup_cvr_patreon", |ui| {
+                .tap_btn_with("mm_sup_cvr_patreon", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::STAR, 13.5).fg(crate::theme::AMBER);
                         ui.txt("ChilloutVR Patreon")
@@ -2732,7 +3254,7 @@ fn render_support_section(
                     .center()
                     .gap(6.0)
                     .grow(1.0);
-                })
+                }).min_h(32.0)
                 .grow(1.0)
                 .py(8.0)
                 .bg(tile_idle_bg())
@@ -2748,7 +3270,7 @@ fn render_support_section(
             }
 
             if ui
-                .btn_with("mm_sup_cvr_twitter", |ui| {
+                .tap_btn_with("mm_sup_cvr_twitter", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::WORLD, 13.5).fg(TEXT_MUTED);
                         ui.txt("@ChilloutVR")
@@ -2759,7 +3281,7 @@ fn render_support_section(
                     .center()
                     .gap(6.0)
                     .grow(1.0);
-                })
+                }).min_h(32.0)
                 .grow(1.0)
                 .py(8.0)
                 .bg(tile_idle_bg())
@@ -2783,7 +3305,7 @@ fn render_support_section(
             .pt(4.0);
 
         if ui
-            .btn_with("mm_sup_cvr_gh", |ui| {
+            .tap_btn_with("mm_sup_cvr_gh", |ui| {
                 ui.row(|ui| {
                     icons::icon(ui, icons::WORLD, 13.5).fg(TEXT_PRIMARY);
                     ui.txt("GitHub: ChilloutVR-Team/ChilloutVR")
@@ -2794,7 +3316,7 @@ fn render_support_section(
                 .center()
                 .gap(6.0)
                 .grow(1.0);
-            })
+            }).min_h(32.0)
             .w_frac(1.0)
             .py(8.0)
             .bg(tile_idle_bg())
@@ -2812,14 +3334,14 @@ fn render_support_section(
         // Utilities row: Open Logs Folder + Eat Bread
         ui.row(|ui| {
             if ui
-                .btn_with("mm_sup_logs", |ui| {
+                .tap_btn_with("mm_sup_logs", |ui| {
                     ui.txt("Open Logs Folder")
                         .sz(crate::theme::fs(11.0))
                         .semibold()
                         .align(TextAlign::Center)
                         .fg(TEXT_PRIMARY)
                         .grow(1.0);
-                })
+                }).min_h(32.0)
                 .grow(1.0)
                 .py(7.5)
                 .bg(tile_idle_bg())
@@ -2833,14 +3355,14 @@ fn render_support_section(
             }
 
             let bread_resp = ui
-                .btn_with("mm_sup_bread", |ui| {
+                .tap_btn_with("mm_sup_bread", |ui| {
                     ui.txt("Eat Bread")
                         .sz(crate::theme::fs(11.0))
                         .semibold()
                         .align(TextAlign::Center)
                         .fg(TEXT_PRIMARY)
                         .grow(1.0);
-                })
+                }).min_h(32.0)
                 .grow(1.0)
                 .py(7.5)
                 .bg(tile_idle_bg())
@@ -2888,104 +3410,13 @@ const LEGAL_TABS: [(&str, &str, &str); 4] = [
     ),
 ];
 
-fn render_legal_sub_tabs(
-    ui: &mut UiContext,
-    state: &mut AppState,
-    accent: Color,
-    actions: &mut Vec<UiAction>,
-) {
-    let active_idx = state.main_menu.legal_sub_tab.min(LEGAL_TABS.len() - 1);
-    let (active_id, _, active_url) = LEGAL_TABS[active_idx];
-
-    ui.row(|ui| {
-        for (idx, (_, lbl, _)) in LEGAL_TABS.iter().enumerate() {
-            let active = active_idx == idx;
-            let btn_id = format!("mm_set_legal_sub_{idx}");
-            if ui
-                .btn_with(&btn_id, |ui| {
-                    ui.txt(lbl)
-                        .sz(crate::theme::fs(11.5))
-                        .semibold()
-                        .align(TextAlign::Center)
-                        .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                        .ellipsis()
-                        .grow(1.0);
-                })
-                .grow(1.0)
-                .px(8.0)
-                .py(7.5)
-                .bg(if active {
-                    tint_alpha(accent, 48)
-                } else {
-                    card_inner_bg()
-                })
-                .hover_bg(tile_idle_hover())
-                .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
-                .bevel_rounded(6.5, 1.3)
-                .clicked()
-            {
-                push_click(actions);
-                state.main_menu.legal_sub_tab = idx;
-            }
-        }
-
-        if ui
-            .btn_with("mm_set_legal_refresh", |ui| {
-                icons::icon(ui, icons::RELOAD, 13.5).fg(TEXT_PRIMARY);
-            })
-            .px(9.0)
-            .py(7.5)
-            .bg(tile_idle_bg())
-            .hover_bg(tile_idle_hover())
-            .bd(1.0, border_subtle())
-            .bevel_rounded(6.5, 1.3)
-            .clicked()
-        {
-            push_click(actions);
-            actions.push(UiAction::FetchLegalDoc {
-                doc_id: String::from(active_id),
-                force: true,
-            });
-        }
-
-        if ui
-            .btn_with("mm_set_legal_browser", |ui| {
-                ui.row(|ui| {
-                    icons::icon(ui, icons::WORLD, 13.0).fg(accent);
-                    ui.txt("Browser")
-                        .sz(crate::theme::fs(10.5))
-                        .semibold()
-                        .fg(TEXT_PRIMARY);
-                })
-                .center()
-                .gap(5.0);
-            })
-            .px(10.0)
-            .py(7.5)
-            .bg(tile_idle_bg())
-            .hover_bg(tile_idle_hover())
-            .bd(1.0, border_subtle())
-            .bevel_rounded(6.5, 1.3)
-            .clicked()
-        {
-            push_click(actions);
-            actions.push(UiAction::OpenExternalUrl {
-                url: String::from(active_url),
-            });
-        }
-    })
-    .align_center()
-    .gap(6.0)
-    .pb(2.0);
-}
-
 fn render_legal_section(
     ui: &mut UiContext,
     state: &mut AppState,
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    let active_idx = state.main_menu.legal_sub_tab.min(LEGAL_TABS.len() - 1);
+    let active_idx = state.main_menu.legal_sub_tab.saturating_sub(1).min(LEGAL_TABS.len() - 1);
     let (active_id, active_title, active_url) = LEGAL_TABS[active_idx];
 
     let doc = state
@@ -3030,7 +3461,7 @@ fn render_legal_section(
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
                         ui.txt("docs.chilloutvr.net")
-                            .sz(crate::theme::fs(10.0))
+                            .sz(crate::theme::fs(11.0))
                             .fg(TEXT_DIM);
                     })
                     .align_center()
@@ -3113,12 +3544,12 @@ fn render_legal_section(
                     .wrap();
                 ui.row(|ui| {
                     if ui
-                        .btn_with("mm_set_legal_retry", |ui| {
+                        .tap_btn_with("mm_set_legal_retry", |ui| {
                             ui.txt("Retry")
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_PRIMARY);
-                        })
+                        }).min_h(32.0)
                         .px(14.0)
                         .py(7.0)
                         .bg(tint_alpha(accent, 48))
@@ -3134,12 +3565,12 @@ fn render_legal_section(
                         });
                     }
                     if ui
-                        .btn_with("mm_set_legal_err_open", |ui| {
+                        .tap_btn_with("mm_set_legal_err_open", |ui| {
                             ui.txt("Open in Browser")
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_PRIMARY);
-                        })
+                        }).min_h(32.0)
                         .px(14.0)
                         .py(7.0)
                         .bg(tile_idle_bg())
@@ -3172,7 +3603,7 @@ fn render_legal_section(
                     .semibold()
                     .fg(TEXT_PRIMARY);
                 ui.txt("Fetching latest document from docs.chilloutvr.net")
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED);
             })
             .center()
@@ -3269,7 +3700,7 @@ pub fn render_first_use_disclaimer_modal(
 
                         ui.row(|ui| {
                             if ui
-                                .btn_with(&format!("{prefix}_disc_gh"), |ui| {
+                                .tap_btn_with(&format!("{prefix}_disc_gh"), |ui| {
                                     ui.row(|ui| {
                                         icons::icon(ui, icons::WORLD, 13.0).fg(accent);
                                         ui.txt("Open GitHub")
@@ -3298,7 +3729,7 @@ pub fn render_first_use_disclaimer_modal(
                             }
 
                             if ui
-                                .btn_with(&format!("{prefix}_disc_ok"), |ui| {
+                                .tap_btn_with(&format!("{prefix}_disc_ok"), |ui| {
                                     ui.txt("I Understand")
                                         .sz(crate::theme::fs(12.0))
                                         .bold()
@@ -3360,6 +3791,9 @@ pub fn render_whats_new_modal(
         state.host.whats_new_notes.as_str()
     };
 
+    let mut start_tour = false;
+    let mut dismiss_whats_new = false;
+
     ui.zstack(|ui| {
         let _ = crate::theme::modal_scrim(
             ui,
@@ -3398,7 +3832,7 @@ pub fn render_whats_new_modal(
 
                         ui.row(|ui| {
                             if ui
-                                .btn_with(&format!("{prefix}_wn_gh"), |ui| {
+                                .tap_btn_with(&format!("{prefix}_wn_gh"), |ui| {
                                     ui.txt("GitHub Releases")
                                         .sz(crate::theme::fs(11.5))
                                         .semibold()
@@ -3406,6 +3840,7 @@ pub fn render_whats_new_modal(
                                         .fg(TEXT_PRIMARY)
                                         .grow(1.0);
                                 })
+                                .center()
                                 .grow(1.0)
                                 .py(8.5)
                                 .bg(tile_idle_bg())
@@ -3421,7 +3856,35 @@ pub fn render_whats_new_modal(
                             }
 
                             if ui
-                                .btn_with(&format!("{prefix}_wn_ok"), |ui| {
+                                .tap_btn_with(&format!("{prefix}_wn_tour"), |ui| {
+                                    ui.row(|ui| {
+                                        icons::icon(ui, icons::COMPASS, 13.5).fg(accent);
+                                        let tour_lbl = crate::i18n::t("settings.modal.retake_tour");
+                                        ui.txt(tour_lbl.as_ref())
+                                            .sz(crate::theme::fs(11.5))
+                                            .semibold()
+                                            .align(TextAlign::Center)
+                                            .fg(TEXT_PRIMARY);
+                                    })
+                                    .center()
+                                    .gap(5.0);
+                                })
+                                .center()
+                                .grow(1.0)
+                                .py(8.5)
+                                .bg(tint_alpha(accent, 34))
+                                .hover_bg(tint_alpha(accent, 62))
+                                .bd(1.0, tint_alpha(accent, 140))
+                                .bevel_rounded(6.5, 1.3)
+                                .clicked()
+                            {
+                                push_click(actions);
+                                dismiss_whats_new = true;
+                                start_tour = true;
+                            }
+
+                            if ui
+                                .tap_btn_with(&format!("{prefix}_wn_ok"), |ui| {
                                     ui.txt("Got It")
                                         .sz(crate::theme::fs(11.5))
                                         .bold()
@@ -3429,6 +3892,7 @@ pub fn render_whats_new_modal(
                                         .fg(TEXT_PRIMARY)
                                         .grow(1.0);
                                 })
+                                .center()
                                 .grow(1.0)
                                 .py(8.5)
                                 .bg(tint_alpha(accent, 65))
@@ -3438,8 +3902,7 @@ pub fn render_whats_new_modal(
                                 .clicked()
                             {
                                 push_click(actions);
-                                state.host.show_whats_new = false;
-                                actions.push(UiAction::DismissWhatsNew);
+                                dismiss_whats_new = true;
                             }
                         })
                         .gap(8.0);
@@ -3462,6 +3925,19 @@ pub fn render_whats_new_modal(
     })
     .w_frac(1.0)
     .h_frac(1.0);
+
+    if dismiss_whats_new {
+        state.host.show_whats_new = false;
+        actions.push(UiAction::DismissWhatsNew);
+    }
+    if start_tour {
+        crate::onboarding::start_guided_tour(state);
+        if prefix == "qm" {
+            actions.push(UiAction::SwitchTourSurface {
+                surface: String::from("main"),
+            });
+        }
+    }
 }
 
 pub fn render_mod_update_modal(
@@ -3544,7 +4020,7 @@ pub fn render_mod_update_modal(
 
                         ui.row(|ui| {
                             if ui
-                                .btn_with(&format!("{prefix}_upd_page"), |ui| {
+                                .tap_btn_with(&format!("{prefix}_upd_page"), |ui| {
                                     ui.txt("Open Release Page")
                                         .sz(crate::theme::fs(11.5))
                                         .bold()
@@ -3570,7 +4046,7 @@ pub fn render_mod_update_modal(
 
                         ui.row(|ui| {
                             if ui
-                                .btn_with(&format!("{prefix}_upd_skip"), |ui| {
+                                .tap_btn_with(&format!("{prefix}_upd_skip"), |ui| {
                                     ui.txt("Skip This Version")
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
@@ -3594,7 +4070,7 @@ pub fn render_mod_update_modal(
                             }
 
                             if ui
-                                .btn_with(&format!("{prefix}_upd_later"), |ui| {
+                                .tap_btn_with(&format!("{prefix}_upd_later"), |ui| {
                                     ui.txt("Remind Later")
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
@@ -3696,7 +4172,7 @@ pub fn render_system_alert_modal(
                         ui.row(|ui| {
                             if is_confirm {
                                 if ui
-                                    .btn_with(&format!("{prefix}_sys_cancel"), |ui| {
+                                    .tap_btn_with(&format!("{prefix}_sys_cancel"), |ui| {
                                         ui.txt("Cancel")
                                             .sz(crate::theme::fs(11.5))
                                             .semibold()
@@ -3721,7 +4197,7 @@ pub fn render_system_alert_modal(
                                 }
 
                                 if ui
-                                    .btn_with(&format!("{prefix}_sys_confirm"), |ui| {
+                                    .tap_btn_with(&format!("{prefix}_sys_confirm"), |ui| {
                                         ui.txt("Confirm")
                                             .sz(crate::theme::fs(11.5))
                                             .bold()
@@ -3745,7 +4221,7 @@ pub fn render_system_alert_modal(
                                     });
                                 }
                             } else if ui
-                                .btn_with(&format!("{prefix}_sys_ok"), |ui| {
+                                .tap_btn_with(&format!("{prefix}_sys_ok"), |ui| {
                                     ui.txt("OK")
                                         .sz(crate::theme::fs(11.5))
                                         .bold()
@@ -3824,7 +4300,7 @@ pub fn render_dropdown_modal(
                                 .grow(1.0)
                                 .wrap();
                             if ui
-                                .btn_with(&format!("{prefix}_dd_close"), |ui| {
+                                .tap_btn_with(&format!("{prefix}_dd_close"), |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                 })
                                 .p(5.0)
@@ -3846,7 +4322,7 @@ pub fn render_dropdown_modal(
                         ui.scroll(&format!("{prefix}_dd_scroll"), |ui| {
                             for (idx, opt) in dropdown.options.iter().enumerate() {
                                 if ui
-                                    .btn_with(&format!("{prefix}_dd_opt_{idx}"), |ui| {
+                                    .tap_btn_with(&format!("{prefix}_dd_opt_{idx}"), |ui| {
                                         ui.row(|ui| {
                                             ui.txt(&opt.label)
                                                 .sz(crate::theme::fs(11.5))

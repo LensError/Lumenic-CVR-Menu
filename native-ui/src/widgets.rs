@@ -8,6 +8,37 @@ use crate::theme::{
     tint_alpha, AMBER, BG_GLOW_FRAG, EMERALD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, TILE_DISABLED_BG,
 };
 
+/// Minimum hit target (logical px, both axes) for every clickable control; sized for VR laser pointing.
+pub const MIN_HIT: f32 = 32.0;
+
+/// Button constructors that guarantee the `MIN_HIT` floor. All clickable buttons in the UI go through these.
+pub trait TapExt {
+    fn tap_btn_with<F: FnOnce(&mut UiContext)>(
+        &mut self,
+        id_label: &str,
+        f: F,
+    ) -> lumenic::ButtonResponse<'_>;
+    fn tap_btn(&mut self, label: &str) -> lumenic::ButtonResponse<'_>;
+}
+
+impl TapExt for UiContext {
+    fn tap_btn_with<F: FnOnce(&mut UiContext)>(
+        &mut self,
+        id_label: &str,
+        f: F,
+    ) -> lumenic::ButtonResponse<'_> {
+        self.btn_with(id_label, f).min_w(MIN_HIT).min_h(MIN_HIT)
+    }
+
+    fn tap_btn(&mut self, label: &str) -> lumenic::ButtonResponse<'_> {
+        self.btn(label).min_w(MIN_HIT).min_h(MIN_HIT)
+    }
+}
+
+/// Slider track height. The slider widget is its track plus 8px, which is also its hit area,
+/// so this makes the whole slider meet `MIN_HIT`.
+pub const SLIDER_TRACK_H: f32 = MIN_HIT - 8.0;
+
 pub struct SliderResult {
     pub changed: bool,
     pub hovered: bool,
@@ -119,7 +150,7 @@ pub fn render_slider_track(
             .no_bg()
             .borderless()
             .no_focus_ring()
-            .track_h(14.0)
+            .track_h(SLIDER_TRACK_H)
             .track_bg(tile_idle_bg())
             .track_bd(1.0, border_subtle())
             .enabled(enabled)
@@ -151,7 +182,7 @@ pub fn render_slider_track(
             if fine_tune {
                 let can_dec = enabled && (*value > min_v + 1e-5);
                 let dec_btn = ui
-                    .btn_with("__ft_dec", |ui| {
+                    .tap_btn_with("__ft_dec", |ui| {
                         crate::icons::icon(ui, "remove", 13.0)
                             .fg(if can_dec { TEXT_PRIMARY } else { TEXT_DIM });
                     })
@@ -182,7 +213,7 @@ pub fn render_slider_track(
                 .no_bg()
                 .borderless()
                 .no_focus_ring()
-                .track_h(14.0)
+                .track_h(SLIDER_TRACK_H)
                 .track_bg(tile_idle_bg())
                 .track_bd(1.0, border_subtle())
                 .enabled(enabled)
@@ -193,7 +224,7 @@ pub fn render_slider_track(
             if fine_tune {
                 let can_inc = enabled && (*value < max_v - 1e-5);
                 let inc_btn = ui
-                    .btn_with("__ft_inc", |ui| {
+                    .tap_btn_with("__ft_inc", |ui| {
                         crate::icons::icon(ui, "add", 13.0)
                             .fg(if can_inc { TEXT_PRIMARY } else { TEXT_DIM });
                     })
@@ -219,7 +250,7 @@ pub fn render_slider_track(
 
             if randomize {
                 let rnd_btn = ui
-                    .btn_with("__ft_rnd", |ui| {
+                    .tap_btn_with("__ft_rnd", |ui| {
                         crate::icons::icon(ui, "casino", 13.0)
                             .fg(if enabled { accent } else { TEXT_DIM });
                     })
@@ -277,7 +308,7 @@ pub fn styled_slider(
                 .grow(1.0);
             if !value_text.is_empty() {
                 ui.txt(value_text)
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .medium()
                     .fg(if enabled { accent } else { TEXT_DIM });
             }
@@ -460,7 +491,7 @@ pub fn privacy_badge_color(privacy: &str, accent: Color) -> Color {
 /// Standard accent "Retry" button for failed detail loads.
 pub fn retry_btn(ui: &mut UiContext, id: &str, accent: Color) -> bool {
     let label = crate::i18n::t("common.retry");
-    ui.btn_with(id, |ui| {
+    ui.tap_btn_with(id, |ui| {
         ui.txt(label.as_ref())
             .sz(crate::theme::fs(11.0))
             .bold()
@@ -480,15 +511,17 @@ pub fn info_stat_row(ui: &mut UiContext, label: &str, value: &str, value_col: Co
     ui.row(|ui| {
         ui.txt(label)
             .sz(crate::theme::fs(11.5))
-            .fg(TEXT_MUTED)
-            .grow(1.0);
+            .fg(TEXT_MUTED);
         ui.txt(value)
             .sz(crate::theme::fs(11.5))
             .semibold()
             .align(TextAlign::Right)
-            .fg(value_col);
+            .fg(value_col)
+            .wrap()
+            .grow(1.0);
     })
     .align_center()
+    .gap(10.0)
     .px(px_pad)
     .py(6.0)
     .bg(card_inner_bg())
@@ -533,9 +566,9 @@ pub fn render_create_instance_form(
             for &(val, lbl) in row_items {
                 let active = privacy.as_str() == val;
                 if ui
-                    .btn_with(&format!("{id_prefix}_priv_{val}"), |ui| {
+                    .tap_btn_with(&format!("{id_prefix}_priv_{val}"), |ui| {
                         ui.txt(lbl)
-                            .sz(crate::theme::fs(10.0))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .align(TextAlign::Center)
                             .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
@@ -571,7 +604,7 @@ pub fn render_create_instance_form(
         }
         if my_groups.is_empty() {
             ui.txt("You are not in any groups.")
-                .sz(crate::theme::fs(10.5))
+                .sz(crate::theme::fs(11.0))
                 .fg(AMBER);
         } else {
             ui.hscroll(&format!("{id_prefix}_grp_pick"), |ui| {
@@ -583,9 +616,9 @@ pub fn render_create_instance_form(
                         format!("[{}] {}", g.tag, g.name)
                     };
                     if ui
-                        .btn_with(&format!("{id_prefix}_g_{}", g.id), |ui| {
+                        .tap_btn_with(&format!("{id_prefix}_g_{}", g.id), |ui| {
                             ui.txt(&lbl)
-                                .sz(crate::theme::fs(10.0))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
                         })
@@ -622,16 +655,16 @@ pub fn render_create_instance_form(
     }
 
     ui.txt("Region")
-        .sz(crate::theme::fs(10.5))
+        .sz(crate::theme::fs(11.0))
         .semibold()
         .fg(TEXT_MUTED);
     ui.row(|ui| {
         for (val, lbl) in [("Eu", "EU"), ("Us", "US"), ("As", "Asia")] {
             let active = region.as_str() == val;
             if ui
-                .btn_with(&format!("{id_prefix}_reg_{val}"), |ui| {
+                .tap_btn_with(&format!("{id_prefix}_reg_{val}"), |ui| {
                     ui.txt(lbl)
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .align(TextAlign::Center)
                         .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
@@ -669,7 +702,7 @@ pub fn render_create_instance_form(
 
     if !error_text.is_empty() {
         ui.txt(error_text)
-            .sz(crate::theme::fs(10.5))
+            .sz(crate::theme::fs(11.0))
             .fg(AMBER)
             .wrap();
     }
@@ -685,7 +718,7 @@ pub fn render_create_instance_form(
             ("portal", "Create & Drop Portal", accent, true),
         ] {
             if ui
-                .btn_with(&format!("{id_prefix}_{btn_suffix}"), |ui| {
+                .tap_btn_with(&format!("{id_prefix}_{btn_suffix}"), |ui| {
                     ui.txt(if creating { "Creating..." } else { idle_lbl })
                         .sz(crate::theme::fs(11.0))
                         .bold()
@@ -875,7 +908,7 @@ pub fn copy_id_btn(
     let lbl = gestures.feedback_label(id).unwrap_or("Copy ID");
     let col = if copied { EMERALD } else { accent };
     if ui
-        .btn_with(id, |ui| {
+        .tap_btn_with(id, |ui| {
             ui.row(|ui| {
                 crate::icons::icon(
                     ui,
@@ -888,7 +921,7 @@ pub fn copy_id_btn(
                 )
                 .fg(col);
                 ui.txt(lbl)
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .semibold()
                     .fg(if copied { TEXT_PRIMARY } else { TEXT_MUTED });
             })
@@ -937,7 +970,7 @@ pub fn search_clear_btn(
         return false;
     }
     if ui
-        .btn_with(id, |ui| {
+        .tap_btn_with(id, |ui| {
             crate::icons::icon(ui, crate::icons::CLOSE, 13.0).fg(TEXT_MUTED);
         })
         .px(6.0)
@@ -974,7 +1007,7 @@ pub fn scroll_to_top_overlay(
     let btn_sz = 32.0_f32;
     ui.overlay(|ui| {
         if ui
-            .btn_with(btn_id, |ui| {
+            .tap_btn_with(btn_id, |ui| {
                 crate::icons::icon(ui, "keyboard_arrow_up", 18.0).fg(accent);
             })
             .pos(r.x + r.w - btn_sz - 10.0, r.y + r.h - btn_sz - 10.0)
@@ -1021,7 +1054,7 @@ pub fn empty_state(
         }
         if let Some((btn_id, btn_lbl)) = action_btn {
             if ui
-                .btn_with(btn_id, |ui| {
+                .tap_btn_with(btn_id, |ui| {
                     ui.txt(btn_lbl)
                         .sz(crate::theme::fs(11.0))
                         .semibold()
@@ -1084,9 +1117,415 @@ pub fn shimmer_card_grid(ui: &mut UiContext, cols: usize, rows: usize, card_h: f
     .gap(8.0);
 }
 
+pub(crate) fn is_leap_year(y: i32) -> bool {
+    (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0)
+}
+
+pub(crate) fn days_in_month(y: i32, m: u8) -> u8 {
+    match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if is_leap_year(y) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 30,
+    }
+}
+
+/// Returns Monday = 0 .. Sunday = 6 (Sakamoto's algorithm).
+pub(crate) fn weekday_mon0(year: i32, month: u8, day: u8) -> usize {
+    const T: [i32; 12] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+    let m = month.clamp(1, 12) as usize;
+    let y = if m < 3 { year - 1 } else { year };
+    let sun0 = (y + y / 4 - y / 100 + y / 400 + T[m - 1] + day as i32).rem_euclid(7) as usize;
+    (sun0 + 6) % 7
+}
+
+pub(crate) fn parse_iso_date(date_text: &str) -> (i32, u8, u8) {
+    let mut parts = date_text.trim().split('-');
+    if let (Some(ys), Some(ms), Some(ds)) = (parts.next(), parts.next(), parts.next()) {
+        if let (Ok(y), Ok(m), Ok(d)) = (ys.parse::<i32>(), ms.parse::<u8>(), ds.parse::<u8>()) {
+            if (1970..=2200).contains(&y) && (1..=12).contains(&m) {
+                let clamped_d = d.clamp(1, days_in_month(y, m));
+                return (y, m, clamped_d);
+            }
+        }
+    }
+    (2026, 12, 21)
+}
+
+const MONTH_NAMES: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+const WEEKDAY_LONG: [&str; 7] = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+];
+
+const WEEKDAY_SHORT: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/// Shared Clock & full monthly Calendar popout modal for Main Menu and Quick Menu.
+/// Returns `true` to remain open, `false` when dismissed.
+#[allow(clippy::too_many_arguments)]
+pub fn render_calendar_modal(
+    ui: &mut UiContext,
+    clock_text: &str,
+    date_text: &str,
+    view_year: &mut i32,
+    view_month: &mut u8,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+    prefix: &str,
+) -> bool {
+    let (today_y, today_m, today_d) = parse_iso_date(date_text);
+    if *view_year < 1970 || *view_year > 2200 || !(1..=12).contains(view_month) {
+        *view_year = today_y;
+        *view_month = today_m;
+    }
+
+    let vy = *view_year;
+    let vm = *view_month;
+    let is_current_month = vy == today_y && vm == today_m;
+
+    let clock_disp = if clock_text.is_empty() {
+        "--:--"
+    } else {
+        clock_text
+    };
+    let today_wd = WEEKDAY_LONG[weekday_mon0(today_y, today_m, today_d)];
+    let today_month_name = MONTH_NAMES[(today_m - 1) as usize];
+    let full_date_disp = format!("{today_wd}, {today_month_name} {today_d}, {today_y}");
+    let view_month_title = format!("{} {}", MONTH_NAMES[(vm - 1) as usize], vy);
+
+    let first_wd = weekday_mon0(vy, vm, 1);
+    let cur_days = days_in_month(vy, vm);
+    let (prev_y, prev_m) = if vm == 1 { (vy - 1, 12) } else { (vy, vm - 1) };
+    let prev_days = days_in_month(prev_y, prev_m);
+
+    // 6x7 grid so modal height never jumps between months.
+    let mut cells: [(u8, bool, bool); 42] = [(0, false, false); 42];
+    for (idx, cell) in cells.iter_mut().enumerate() {
+        if idx < first_wd {
+            let day = prev_days - (first_wd - 1 - idx) as u8;
+            *cell = (day, false, false);
+        } else {
+            let offset = (idx - first_wd) as u8;
+            if offset < cur_days {
+                let day = offset + 1;
+                let is_today = is_current_month && day == today_d;
+                *cell = (day, true, is_today);
+            } else {
+                let day = offset - cur_days + 1;
+                *cell = (day, false, false);
+            }
+        }
+    }
+
+    let mut close = false;
+    let mut nav_delta: i32 = 0;
+    let mut jump_today = false;
+    let card_w = if prefix == "qm" { 424.0 } else { 448.0 };
+
+    ui.zstack(|ui| {
+        if crate::theme::modal_scrim(
+            ui,
+            &format!("{prefix}_cal_scrim_fx"),
+            &format!("{prefix}_cal_scrim_hit"),
+        ) {
+            close = true;
+        }
+
+        ui.col(|ui| {
+            ui.col(|_| {}).grow(1.0);
+            ui.row(|ui| {
+                ui.col(|_| {}).grow(1.0);
+                let mut card = ui
+                    .col(|ui| {
+                        // Hero clock + full date header
+                        ui.row(|ui| {
+                            ui.col(|ui| {
+                                ui.txt(clock_disp)
+                                    .sz(crate::theme::fs(28.0))
+                                    .bold()
+                                    .fg(TEXT_PRIMARY);
+                                ui.txt(&full_date_disp)
+                                    .sz(crate::theme::fs(12.0))
+                                    .semibold()
+                                    .fg(accent);
+                            })
+                            .gap(2.0)
+                            .grow(1.0);
+
+                            if ui
+                                .tap_btn_with(&format!("{prefix}_cal_close"), |ui| {
+                                    crate::icons::icon(ui, crate::icons::CLOSE, 14.0).fg(TEXT_MUTED);
+                                })
+                                .center()
+                                .w(MIN_HIT)
+                                .h(MIN_HIT)
+                                .bg(tile_idle_bg())
+                                .hover_bg(tile_idle_hover())
+                                .bd(1.0, border_subtle())
+                                .bevel_rounded(7.0, 1.3)
+                                .clicked()
+                            {
+                                close = true;
+                            }
+                        })
+                        .align_center()
+                        .w_frac(1.0)
+                        .px(12.0)
+                        .py(10.0)
+                        .gap(10.0)
+                        .bg(card_inner_bg())
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(9.0, 1.4);
+
+                        // Month switcher bar
+                        ui.row(|ui| {
+                            if ui
+                                .tap_btn_with(&format!("{prefix}_cal_prev"), |ui| {
+                                    crate::icons::icon(ui, crate::icons::BACK, 16.0).fg(TEXT_PRIMARY);
+                                })
+                                .center()
+                                .w(MIN_HIT)
+                                .h(MIN_HIT)
+                                .bg(tile_idle_bg())
+                                .hover_bg(tile_idle_hover())
+                                .bd(1.0, border_subtle())
+                                .bevel_rounded(7.0, 1.3)
+                                .clicked()
+                            {
+                                nav_delta = -1;
+                            }
+
+                            ui.txt(&view_month_title)
+                                .sz(crate::theme::fs(13.5))
+                                .bold()
+                                .align(TextAlign::Center)
+                                .fg(TEXT_PRIMARY)
+                                .grow(1.0);
+
+                            if !is_current_month {
+                                let today_lbl = crate::i18n::t("clock.today");
+                                if ui
+                                    .tap_btn_with(&format!("{prefix}_cal_today"), |ui| {
+                                        ui.txt(today_lbl.as_ref())
+                                            .sz(crate::theme::fs(11.0))
+                                            .semibold()
+                                            .fg(accent);
+                                    })
+                                    .center()
+                                    .min_h(MIN_HIT)
+                                    .px(10.0)
+                                    .bg(tint_alpha(accent, 34))
+                                    .hover_bg(tint_alpha(accent, 60))
+                                    .bd(1.0, tint_alpha(accent, 140))
+                                    .bevel_rounded(7.0, 1.3)
+                                    .clicked()
+                                {
+                                    jump_today = true;
+                                }
+                            }
+
+                            if ui
+                                .tap_btn_with(&format!("{prefix}_cal_next"), |ui| {
+                                    crate::icons::icon(ui, crate::icons::CHEVRON_RIGHT, 16.0)
+                                        .fg(TEXT_PRIMARY);
+                                })
+                                .center()
+                                .w(MIN_HIT)
+                                .h(MIN_HIT)
+                                .bg(tile_idle_bg())
+                                .hover_bg(tile_idle_hover())
+                                .bd(1.0, border_subtle())
+                                .bevel_rounded(7.0, 1.3)
+                                .clicked()
+                            {
+                                nav_delta = 1;
+                            }
+                        })
+                        .align_center()
+                        .w_frac(1.0)
+                        .gap(6.0);
+
+                        // Calendar grid card
+                        ui.col(|ui| {
+                            // Weekday headers
+                            ui.row(|ui| {
+                                for (col_idx, wd) in WEEKDAY_SHORT.iter().enumerate() {
+                                    let is_weekend = col_idx >= 5;
+                                    ui.txt(wd)
+                                        .sz(crate::theme::fs(11.0))
+                                        .semibold()
+                                        .align(TextAlign::Center)
+                                        .fg(if is_weekend {
+                                            tint_alpha(accent, 210)
+                                        } else {
+                                            TEXT_MUTED
+                                        })
+                                        .grow(1.0);
+                                }
+                            })
+                            .w_frac(1.0)
+                            .gap(4.0)
+                            .pb(2.0);
+
+                            // 6 week rows
+                            for week in 0..6 {
+                                ui.row(|ui| {
+                                    for col_idx in 0..7 {
+                                        let (day, in_month, is_today) = cells[week * 7 + col_idx];
+                                        let is_weekend = col_idx >= 5;
+                                        let day_str = day.to_string();
+                                        let (bg, bd, bd_w, fg) = if is_today {
+                                            (
+                                                tint_alpha(accent, 56),
+                                                tint_alpha(accent, 215),
+                                                1.5,
+                                                TEXT_PRIMARY,
+                                            )
+                                        } else if in_month {
+                                            (
+                                                if is_weekend {
+                                                    Color::rgba(36, 38, 44, 185)
+                                                } else {
+                                                    tile_idle_bg()
+                                                },
+                                                border_subtle(),
+                                                1.0,
+                                                TEXT_PRIMARY,
+                                            )
+                                        } else {
+                                            (
+                                                Color::rgba(18, 20, 24, 120),
+                                                Color::rgba(148, 163, 184, 24),
+                                                1.0,
+                                                TEXT_DIM,
+                                            )
+                                        };
+                                        ui.col(|ui| {
+                                            let mut t = ui
+                                                .txt(&day_str)
+                                                .sz(crate::theme::fs(12.0))
+                                                .align(TextAlign::Center)
+                                                .fg(fg);
+                                            if is_today {
+                                                t = t.bold();
+                                            } else if in_month {
+                                                t = t.semibold();
+                                            }
+                                            let _ = t;
+                                        })
+                                        .center()
+                                        .grow(1.0)
+                                        .h(crate::theme::text_box(36.0))
+                                        .bg(bg)
+                                        .bd(bd_w, bd)
+                                        .bevel_rounded(6.5, 1.2);
+                                    }
+                                })
+                                .w_frac(1.0)
+                                .gap(4.0);
+                            }
+                        })
+                        .w_frac(1.0)
+                        .p(8.0)
+                        .gap(4.0)
+                        .bg(card_inner_bg())
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(9.0, 1.4);
+                    })
+                    .w(card_w)
+                    .p(16.0)
+                    .gap(10.0)
+                    .bg(Color::rgba(24, 24, 24, 250))
+                    .bd(1.5, border_subtle())
+                    .bevel_rounded(12.0, 2.0)
+                    .shadow(22.0, Color::rgba(0, 0, 0, 200));
+                let _ = card.hovered();
+                ui.col(|_| {}).grow(1.0);
+            })
+            .w_frac(1.0);
+            ui.col(|_| {}).grow(1.0);
+        })
+        .w_frac(1.0)
+        .h_frac(1.0);
+    })
+    .w_frac(1.0)
+    .h_frac(1.0);
+
+    if nav_delta < 0 {
+        push_click(actions);
+        if *view_month == 1 {
+            *view_year = (*view_year - 1).max(1970);
+            *view_month = 12;
+        } else {
+            *view_month -= 1;
+        }
+    } else if nav_delta > 0 {
+        push_click(actions);
+        if *view_month == 12 {
+            *view_year = (*view_year + 1).min(2200);
+            *view_month = 1;
+        } else {
+            *view_month += 1;
+        }
+    } else if jump_today {
+        push_click(actions);
+        *view_year = today_y;
+        *view_month = today_m;
+    }
+
+    if close {
+        push_click(actions);
+        false
+    } else {
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{effective_fine_tune_step, step_slider_value};
+    use super::{
+        days_in_month, effective_fine_tune_step, is_leap_year, parse_iso_date, step_slider_value,
+        weekday_mon0,
+    };
+
+    #[test]
+    fn calendar_math_handles_leap_years_and_weekdays() {
+        assert!(is_leap_year(2024));
+        assert!(is_leap_year(2000));
+        assert!(!is_leap_year(1900));
+        assert!(!is_leap_year(2026));
+        assert_eq!(days_in_month(2024, 2), 29);
+        assert_eq!(days_in_month(2026, 2), 28);
+        assert_eq!(parse_iso_date("2026-12-21"), (2026, 12, 21));
+        // 2026-12-21 is Monday (0), 2024-02-29 is Thursday (3).
+        assert_eq!(weekday_mon0(2026, 12, 21), 0);
+        assert_eq!(weekday_mon0(2024, 2, 29), 3);
+    }
 
     #[test]
     fn fine_tune_auto_detects_small_vs_large_ranges() {

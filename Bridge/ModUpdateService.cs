@@ -25,12 +25,11 @@ internal sealed class ModUpdateService
 {
     public const string BundledChangelog =
         "What's New in LumenicMenu v" + LumenicMenuMod.ModVersion + ":\n\n" +
-        "- Guided Onboarding & Interactive Tour: First-time setup lets you pick your language, adjust text size, opacity, colors, and click sounds with live preview, and take a quick interactive tour across both Main Menu and Quick Menu. Replay anytime in Settings -> LumenicMenu.\n" +
-        "- Multi-Language Support (Work in Progress): Choose between English, Suomi (Finnish), Japanese, and Simplified Chinese, or add custom .json language packs in UserData/LumenicMenu/locales/. Note: LumenicMenu is not yet 100% translated and some parts may still appear in English.\n" +
-        "- UI Click Volume: Adjust the volume of menu hover and click sounds in Settings -> LumenicMenu and during onboarding.\n" +
-        "- Hold-to-Confirm Safety Shortcuts: Hold Exit to disconnect (or tap twice to quit), hold Props for Prop Delete Mode, and hold Go Home, Leave Group, or destructive actions so you never trigger them by accident.\n" +
-        "- Join & Leave Groups + Quick Audio Mute: Join or leave groups directly from Group Detail pages, and mute/restore Master, Player Voices, and Video Player channels in one tap.\n" +
-        "- Smoother Browsing & VR Controls: Unread counter on Messages, inline search clear buttons, scroll-to-top buttons, smoother VR drag-scrolling, and fixes for Mowods mod settings and wrapped tile labels.";
+        "- Fresh Layout: Taller menus, folder tabs for pages and mods, and a compact top bar with search, mute, FPS/ping, and clock.\n" +
+        "- Better Home Dashboard: Friend and world pictures, Now Playing with album art and progress bar, and notifications that resize to fit.\n" +
+        "- Quick Menu Audio Tab: Control all volume sliders, Focus Mode, and voice settings right in the Quick Menu.\n" +
+        "- World Quick Join & Square Cards: 5 square cards per row, plus a Quick Join button on worlds (fallback privacy in Settings -> LumenicMenu).\n" +
+        "- Content & Mod Polish: Custom categories, direct sharing, content warning tags, and cleaner UILib and extension layouts.";
 
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/LensError/Lumenic-CVR-Menu/releases/latest";
     private const string DefaultReleasePageUrl = "https://github.com/LensError/Lumenic-CVR-Menu/releases/latest";

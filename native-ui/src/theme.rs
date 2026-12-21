@@ -367,12 +367,23 @@ pub fn with_style_override<R>(ov: Option<&ExtStyleOverride>, f: impl FnOnce() ->
     f()
 }
 
+/// Smallest text size (logical px at 100% font scale). `fs` enforces it for every label.
+pub const MIN_TEXT_PX: f32 = 11.0;
+
+/// Scales a text size by the user's font scale. The base is floored at `MIN_TEXT_PX` so no label is
+/// ever authored smaller than that at 100%.
 #[inline]
 pub fn fs(base: f32) -> f32 {
     ACTIVE_THEME.with(|t| {
         let th = t.get();
-        (base * th.font_scale * th.body_scale).clamp(6.0, 64.0)
+        (base.max(MIN_TEXT_PX) * th.font_scale * th.body_scale).clamp(6.0, 64.0)
     })
+}
+
+/// Current user font scale (1.0 = 100%).
+#[inline]
+pub fn font_scale() -> f32 {
+    ACTIVE_THEME.with(|t| t.get().font_scale)
 }
 
 /// Scales fixed container heights/widths (notifications, clock, tabs, pills) proportionally

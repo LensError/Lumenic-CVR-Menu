@@ -67,6 +67,9 @@ internal static class ContentActions
             obj.Value<string>("group_id") ?? string.Empty,
             obj.Value<bool?>("drop_portal") ?? false);
 
+        map["ContentQuickJoinWorld"] = (obj, mod) => mod.Content?.QuickJoinWorld(
+            obj.Value<string>("world_id") ?? string.Empty);
+
         map["SetInstanceDefaults"] = (obj, mod) =>
         {
             Settings.SetInstanceDefaults(

@@ -14,23 +14,21 @@ pub fn commit_virtual_keyboard(
         "mm_search_input" | "mm_srch_page_input" => {
             state.main_menu.search_input = TextEditState::with_text(text);
             let trimmed = text.trim();
-            if !trimmed.is_empty() {
+            let filters_page =
+                field_id == "mm_search_input" && crate::main_menu::page_filter_active(state);
+            if !trimmed.is_empty() && !filters_page {
                 if state.main_menu.active_tab != "search" {
                     crate::main_menu::push_nav_history(state);
                 }
                 state.main_menu.active_tab = String::from("search");
+                state.main_menu.search_scope_tab = String::from("search");
+                state.main_menu.search_everywhere = false;
                 state.main_menu.search_filter_kind = String::from("all");
                 crate::main_menu::close_all_detail_overlays(actions);
                 actions.push(UiAction::ContentGlobalSearch {
                     query: String::from(trimmed),
                 });
             }
-        }
-        "mm_cb_filter" => {
-            state.main_menu.browser_local_filter = TextEditState::with_text(text);
-        }
-        "mm_fr_search" => {
-            state.main_menu.friends_search_input = TextEditState::with_text(text);
         }
         "mm_share_filter" => {
             state.main_menu.share_filter_input = TextEditState::with_text(text);

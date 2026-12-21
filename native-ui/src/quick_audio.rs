@@ -1,5 +1,6 @@
 //! Quick Menu audio: the Home "Quick Audio" card and the full Audio tab (mixer + focus mode).
 
+use crate::widgets::TapExt;
 use lumenic::{Color, UiContext};
 
 use crate::icons;
@@ -128,12 +129,12 @@ fn channel_row(
     } else {
         format!("{before}%")
     };
-    let btn = if roomy { 38.0 } else { 24.0 };
-    let icon_sz = if roomy { 19.0 } else { 14.0 };
+    let btn = if roomy { 38.0 } else { 32.0 };
+    let icon_sz = if roomy { 19.0 } else { 16.0 };
 
     ui.row(|ui| {
         let mute_btn = ui
-            .btn_with(&format!("{}_mute", ch.id), |ui| {
+            .tap_btn_with(&format!("{}_mute", ch.id), |ui| {
                 icons::icon(ui, if muted { icons::VOLUME_OFF } else { ch.icon }, icon_sz)
                     .fg(if muted { RED } else { accent });
             })
@@ -299,7 +300,7 @@ fn toggle_row(
     } else {
         crate::i18n::t("common.off")
     };
-    ui.btn_with(id, |ui| {
+    ui.tap_btn_with(id, |ui| {
         ui.row(|ui| {
             icons::icon(ui, icon, 18.0).fg(if active { accent } else { TEXT_MUTED });
             ui.col(|ui| {
@@ -309,14 +310,14 @@ fn toggle_row(
                     .fg(TEXT_PRIMARY)
                     .ellipsis();
                 ui.txt(desc)
-                    .sz(crate::theme::fs(9.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED)
                     .wrap();
             })
             .gap(1.5)
             .grow(1.0);
             ui.txt(chip.as_ref())
-                .sz(crate::theme::fs(10.0))
+                .sz(crate::theme::fs(11.0))
                 .bold()
                 .fg(if active { EMERALD } else { TEXT_MUTED })
                 .px(9.0)

@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{Color, ImageFit, TextAlign, UiContext};
 
 use crate::icons;
@@ -7,7 +8,7 @@ use crate::theme::{
     SHADOW_CARD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 
-use super::render_group_detail_view;
+use super::{render_group_detail_view, ButtonTip};
 
 fn render_user_content_tab(
     ui: &mut UiContext,
@@ -37,12 +38,12 @@ fn render_user_content_tab(
             ] {
                 let active = selected == idx;
                 if ui
-                    .btn_with(&format!("mm_ud_content_{idx}"), |ui| {
+                    .tap_btn_with(&format!("mm_ud_content_{idx}"), |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icon, 12.5)
                                 .fg(if active { accent } else { TEXT_DIM });
                             ui.txt(label)
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
                         })
@@ -50,6 +51,7 @@ fn render_user_content_tab(
                         .gap(5.0)
                         .grow(1.0);
                     })
+                    .min_h(super::tap_h())
                     .grow(1.0)
                     .py(6.0)
                     .bg(if active {
@@ -79,12 +81,13 @@ fn render_user_content_tab(
                         .fg(AMBER)
                         .wrap();
                     if ui
-                        .btn_with("mm_ud_content_retry", |ui| {
+                        .tap_btn_with("mm_ud_content_retry", |ui| {
                             ui.txt("Retry")
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_PRIMARY);
                         })
+                        .min_h(super::tap_h())
                         .px(14.0)
                         .py(6.0)
                         .bg(tint_alpha(accent, 48))
@@ -128,7 +131,7 @@ fn render_user_content_tab(
                         ui.row(|ui| {
                             for item in chunk {
                                 if ui
-                                    .btn_with(&format!("mm_udc_{kind}_{}", item.id), |ui| {
+                                    .tap_btn_with(&format!("mm_udc_{kind}_{}", item.id), |ui| {
                                         ui.col(|ui| {
                                             if let Some(tex) =
                                                 state.main_textures.get(&item.image_key)
@@ -160,6 +163,7 @@ fn render_user_content_tab(
                                         .gap(6.0)
                                         .grow(1.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .grow(1.0)
                                     .p(7.0)
                                     .bg(card_inner_bg())
@@ -229,7 +233,7 @@ pub fn render_user_detail_view(
         // Header bar with Back button, User name, Rank pill, and profile section sub-tabs
         ui.row(|ui| {
             if ui
-                .btn_with("mm_ud_back", |ui| {
+                .tap_btn_with("mm_ud_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
                         let b = crate::i18n::t("common.back");
@@ -238,6 +242,7 @@ pub fn render_user_detail_view(
                     .center()
                     .gap(4.0);
                 })
+                .min_h(super::tap_h())
                 .px(11.0)
                 .py(6.0)
                 .bg(tile_idle_bg())
@@ -332,7 +337,7 @@ pub fn render_user_detail_view(
                 ] {
                     let active = state.main_menu.user_detail_tab == tab_idx;
                     if ui
-                        .btn_with(&format!("mm_ud_subtab_{tab_idx}"), |ui| {
+                        .tap_btn_with(&format!("mm_ud_subtab_{tab_idx}"), |ui| {
                             ui.row(|ui| {
                                 icons::icon(ui, ic, 12.5)
                                     .fg(if active { accent } else { TEXT_DIM });
@@ -345,6 +350,7 @@ pub fn render_user_detail_view(
                             .gap(5.0)
                             .grow(1.0);
                         })
+                        .min_h(super::tap_h())
                         .grow(1.0)
                         .px(10.0)
                         .py(6.0)
@@ -428,7 +434,7 @@ pub fn render_user_detail_view(
                                                     .grow(1.0);
                                                 if b.featured {
                                                     ui.txt("FEATURED")
-                                                        .sz(crate::theme::fs(9.0))
+                                                        .sz(crate::theme::fs(11.0))
                                                         .bold()
                                                         .fg(EMERALD)
                                                         .bg(tint_alpha(EMERALD, 32))
@@ -442,7 +448,7 @@ pub fn render_user_detail_view(
 
                                             if !b.description.is_empty() {
                                                 ui.txt(&b.description)
-                                                    .sz(crate::theme::fs(10.5))
+                                                    .sz(crate::theme::fs(11.0))
                                                     .fg(TEXT_MUTED)
                                                     .wrap();
                                             }
@@ -457,9 +463,9 @@ pub fn render_user_detail_view(
                                                 "Feature"
                                             };
                                             if ui
-                                                .btn_with(&format!("mm_ud_feat_b_{}", b.id), |ui| {
+                                                .tap_btn_with(&format!("mm_ud_feat_b_{}", b.id), |ui| {
                                                     ui.txt(btn_lbl)
-                                                        .sz(crate::theme::fs(10.5))
+                                                        .sz(crate::theme::fs(11.0))
                                                         .semibold()
                                                         .fg(if b.featured {
                                                             TEXT_MUTED
@@ -467,6 +473,7 @@ pub fn render_user_detail_view(
                                                             TEXT_PRIMARY
                                                         });
                                                 })
+                                                .min_h(super::tap_h())
                                                 .px(10.0)
                                                 .py(5.5)
                                                 .bg(if b.featured {
@@ -542,7 +549,7 @@ pub fn render_user_detail_view(
                                     };
                                     ui.row(|ui| {
                                         let card_clicked = ui
-                                            .btn_with(&format!("mm_ud_open_g_{}", g.id), |ui| {
+                                            .tap_btn_with(&format!("mm_ud_open_g_{}", g.id), |ui| {
                                                 ui.row(|ui| {
                                                     if let Some(tex) =
                                                         state.main_textures.get(&g.image_key)
@@ -575,7 +582,7 @@ pub fn render_user_detail_view(
                                                                 .grow(1.0);
                                                             if !g.tag.is_empty() {
                                                                 ui.txt(&format!("[{}]", g.tag))
-                                                                    .sz(crate::theme::fs(9.5))
+                                                                    .sz(crate::theme::fs(11.0))
                                                                     .fg(accent)
                                                                     .bg(tint_alpha(accent, 28))
                                                                     .px(5.0)
@@ -584,7 +591,7 @@ pub fn render_user_detail_view(
                                                             }
                                                             if g.is_featured {
                                                                 ui.txt("FEATURED")
-                                                                    .sz(crate::theme::fs(9.0))
+                                                                    .sz(crate::theme::fs(11.0))
                                                                     .bold()
                                                                     .fg(EMERALD)
                                                                     .bg(tint_alpha(EMERALD, 32))
@@ -605,7 +612,7 @@ pub fn render_user_detail_view(
                                                             "{role}  |  {} members",
                                                             g.member_count.max(1)
                                                         ))
-                                                        .sz(crate::theme::fs(10.5))
+                                                        .sz(crate::theme::fs(11.0))
                                                         .fg(TEXT_MUTED);
                                                     })
                                                     .gap(2.5)
@@ -615,6 +622,7 @@ pub fn render_user_detail_view(
                                                 .gap(10.0)
                                                 .grow(1.0);
                                             })
+                                            .min_h(super::tap_h())
                                             .grow(1.0)
                                             .p(10.0)
                                             .bg(Color::TRANSPARENT)
@@ -641,12 +649,13 @@ pub fn render_user_detail_view(
 
                                         if !g.id.is_empty() && detail.is_local && !g.is_featured {
                                             if ui
-                                                .btn_with(&format!("mm_ud_feat_g_{}", g.id), |ui| {
+                                                .tap_btn_with(&format!("mm_ud_feat_g_{}", g.id), |ui| {
                                                     ui.txt("Feature")
-                                                        .sz(crate::theme::fs(10.5))
+                                                        .sz(crate::theme::fs(11.0))
                                                         .semibold()
                                                         .fg(TEXT_PRIMARY);
                                                 })
+                                                .min_h(super::tap_h())
                                                 .px(9.0)
                                                 .py(5.5)
                                                 .bg(tint_alpha(accent, 48))
@@ -788,17 +797,18 @@ pub fn render_user_detail_view(
 
                                 if detail.is_local {
                                     if ui
-                                        .btn_with("mm_ud_open_colors", |ui| {
+                                        .tap_btn_with("mm_ud_open_colors", |ui| {
                                             ui.row(|ui| {
                                                 icons::icon(ui, icons::STAR, 12.0).fg(accent);
                                                 ui.txt("Colors")
-                                                    .sz(crate::theme::fs(10.5))
+                                                    .sz(crate::theme::fs(11.0))
                                                     .semibold()
                                                     .fg(TEXT_PRIMARY);
                                             })
                                             .center()
                                             .gap(4.0);
                                         })
+                                        .min_h(super::tap_h())
                                         .px(8.0)
                                         .py(4.0)
                                         .bg(tile_idle_bg())
@@ -809,7 +819,7 @@ pub fn render_user_detail_view(
                                     {
                                         push_click(actions);
                                         crate::main_menu::push_nav_history(state);
-                                        state.main_menu.settings_tab = 1;
+                                        crate::settings_view::open_lumenic_section(state, "colors");
                                         state.main_menu.active_tab = String::from("settings");
                                         crate::main_menu::close_all_detail_overlays(actions);
                                     }
@@ -820,12 +830,13 @@ pub fn render_user_detail_view(
                                         "Edit Profile"
                                     };
                                     if ui
-                                        .btn_with("mm_ud_edit_profile", |ui| {
+                                        .tap_btn_with("mm_ud_edit_profile", |ui| {
                                             ui.txt(edit_lbl)
-                                                .sz(crate::theme::fs(10.5))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .fg(TEXT_PRIMARY);
                                         })
+                                        .min_h(super::tap_h())
                                         .px(8.0)
                                         .py(4.0)
                                         .bg(if state.main_menu.profile_editing {
@@ -866,7 +877,7 @@ pub fn render_user_detail_view(
                                     if crate::theme::is_special_rank(&detail.rank) {
                                         ui.row(|ui| {
                                             ui.txt(&detail.rank)
-                                                .sz(crate::theme::fs(10.0))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .fg(TEXT_PRIMARY);
                                         })
@@ -947,7 +958,7 @@ pub fn render_user_detail_view(
                                 .grow(1.0);
                             if !detail.profile_status.is_empty() {
                                 ui.txt(&detail.profile_status)
-                                    .sz(crate::theme::fs(10.0))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(if detail.profile_status == "Saved" {
                                         EMERALD
@@ -1006,7 +1017,7 @@ pub fn render_user_detail_view(
                                 "Save Profile"
                             };
                             if ui
-                                .btn_with("mm_prof_save", |ui| {
+                                .tap_btn_with("mm_prof_save", |ui| {
                                     ui.txt(save_lbl)
                                         .sz(crate::theme::fs(11.0))
                                         .bold()
@@ -1014,6 +1025,7 @@ pub fn render_user_detail_view(
                                         .fg(TEXT_PRIMARY)
                                         .grow(1.0);
                                 })
+                                .min_h(super::tap_h())
                                 .grow(1.0)
                                 .py(6.5)
                                 .bg(tint_alpha(accent, 55))
@@ -1033,7 +1045,7 @@ pub fn render_user_detail_view(
                             }
 
                             if ui
-                                .btn_with("mm_prof_cancel", |ui| {
+                                .tap_btn_with("mm_prof_cancel", |ui| {
                                     ui.txt("Cancel")
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
@@ -1041,6 +1053,7 @@ pub fn render_user_detail_view(
                                         .fg(TEXT_MUTED)
                                         .grow(1.0);
                                 })
+                                .min_h(super::tap_h())
                                 .px(12.0)
                                 .py(6.5)
                                 .bg(tile_idle_bg())
@@ -1083,7 +1096,7 @@ pub fn render_user_detail_view(
                             ui.txt("Notes").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_MUTED).grow(1.0);
                             if !detail.note_status.is_empty() {
                                 ui.txt(&detail.note_status)
-                                    .sz(crate::theme::fs(10.0))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(if detail.note_status == "Saved" {
                                         EMERALD
@@ -1116,12 +1129,13 @@ pub fn render_user_detail_view(
                                 }
 
                                 if ui
-                                    .btn_with("mm_ud_note_save", |ui| {
+                                    .tap_btn_with("mm_ud_note_save", |ui| {
                                         ui.txt(if detail.note_saving { "Saving..." } else { "Save" })
                                             .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
                                     })
+                                    .min_h(super::tap_h())
                                     .px(11.0)
                                     .py(6.5)
                                     .bg(tint_alpha(accent, 45))
@@ -1197,7 +1211,7 @@ pub fn render_user_detail_view(
                             let can_open_world = !detail.world_id.is_empty();
                             ui.row(|ui| {
                                 if ui
-                                    .btn_with("mm_ud_inst_card", |ui| {
+                                    .tap_btn_with("mm_ud_inst_card", |ui| {
                                         ui.col(|ui| {
                                             ui.row(|ui| {
                                                 if let Some(tex) =
@@ -1240,7 +1254,7 @@ pub fn render_user_detail_view(
                                                         && !detail.instance_name.is_empty()
                                                     {
                                                         ui.txt(&detail.world_name)
-                                                            .sz(crate::theme::fs(10.5))
+                                                            .sz(crate::theme::fs(11.0))
                                                             .fg(TEXT_MUTED)
                                                             .ellipsis();
                                                     }
@@ -1272,7 +1286,7 @@ pub fn render_user_detail_view(
                                                             region.to_string()
                                                         };
                                                         ui.txt(&meta)
-                                                            .sz(crate::theme::fs(10.0))
+                                                            .sz(crate::theme::fs(11.0))
                                                             .fg(TEXT_DIM)
                                                             .ellipsis();
                                                     }
@@ -1298,6 +1312,7 @@ pub fn render_user_detail_view(
                                         .gap(4.0)
                                         .grow(1.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .grow(1.0)
                                     .p(7.0)
                                     .bg(Color::TRANSPARENT)
@@ -1328,7 +1343,7 @@ pub fn render_user_detail_view(
                                     ui.col(|ui| {
                                         if !detail.is_local
                                             && ui
-                                                .btn_with("mm_ud_join_inst", |ui| {
+                                                .tap_btn_with("mm_ud_join_inst", |ui| {
                                                     ui.txt("Join")
                                                         .sz(crate::theme::fs(11.0))
                                                         .bold()
@@ -1336,12 +1351,14 @@ pub fn render_user_detail_view(
                                                         .fg(TEXT_PRIMARY)
                                                         .grow(1.0);
                                                 })
+                                                .min_h(super::tap_h())
                                                 .w(68.0)
                                                 .py(5.5)
                                                 .bg(tint_alpha(accent, 52))
                                                 .hover_bg(tint_alpha(accent, 85))
                                                 .bd(1.0, border_subtle())
                                                 .bevel_rounded(6.0, 1.3)
+                                                .tip(state, &crate::i18n::tf("friends.join_tip", &[("user", detail.name.as_str())]))
                                                 .clicked()
                                         {
                                             push_click(actions);
@@ -1351,20 +1368,22 @@ pub fn render_user_detail_view(
                                         }
 
                                         if ui
-                                            .btn_with("mm_ud_portal_inst", |ui| {
+                                            .tap_btn_with("mm_ud_portal_inst", |ui| {
                                                 ui.txt("Portal")
-                                                    .sz(crate::theme::fs(10.5))
+                                                    .sz(crate::theme::fs(11.0))
                                                     .semibold()
                                                     .align(TextAlign::Center)
                                                     .fg(TEXT_PRIMARY)
                                                     .grow(1.0);
                                             })
+                                            .min_h(super::tap_h())
                                             .w(68.0)
                                             .py(5.0)
                                             .bg(tile_idle_bg())
                                             .hover_bg(tile_idle_hover())
                                             .bd(1.0, border_subtle())
                                             .bevel_rounded(6.0, 1.3)
+                                            .tip(state, &crate::i18n::t("friends.tip_portal"))
                                             .clicked()
                                         {
                                             push_click(actions);
@@ -1387,7 +1406,7 @@ pub fn render_user_detail_view(
                         if !detail.avatar_name.is_empty() {
                             if !detail.avatar_id.is_empty() {
                                 if ui
-                                    .btn_with("mm_ud_open_worn_avatar", |ui| {
+                                    .tap_btn_with("mm_ud_open_worn_avatar", |ui| {
                                         ui.row(|ui| {
                                             if let Some(tex) =
                                                 state.main_textures.get(&detail.avatar_image_key)
@@ -1411,7 +1430,7 @@ pub fn render_user_detail_view(
 
                                             ui.col(|ui| {
                                                 ui.txt("WORN AVATAR")
-                                                    .sz(crate::theme::fs(8.5))
+                                                    .sz(crate::theme::fs(11.0))
                                                     .bold()
                                                     .fg(TEXT_DIM);
                                                 ui.txt(&detail.avatar_name)
@@ -1430,6 +1449,7 @@ pub fn render_user_detail_view(
                                         .gap(8.0)
                                         .grow(1.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .w_frac(1.0)
                                     .p(6.5)
                                     .bg(tile_idle_bg())
@@ -1477,7 +1497,7 @@ pub fn render_user_detail_view(
 
                             ui.row(|ui| {
                                 if ui
-                                    .btn_with("mm_ud_go_badges", |ui| {
+                                    .tap_btn_with("mm_ud_go_badges", |ui| {
                                         ui.row(|ui| {
                                             icons::icon(ui, icons::STAR, 13.0).fg(accent);
                                             ui.txt(&format!(
@@ -1492,6 +1512,7 @@ pub fn render_user_detail_view(
                                         .gap(5.0)
                                         .grow(1.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .grow(1.0)
                                     .py(8.0)
                                     .bg(tile_idle_bg())
@@ -1505,7 +1526,7 @@ pub fn render_user_detail_view(
                                 }
 
                                 if ui
-                                    .btn_with("mm_ud_go_groups", |ui| {
+                                    .tap_btn_with("mm_ud_go_groups", |ui| {
                                         ui.row(|ui| {
                                             icons::icon(ui, icons::PLAYERS, 13.0).fg(accent);
                                             ui.txt(&format!(
@@ -1520,6 +1541,7 @@ pub fn render_user_detail_view(
                                         .gap(5.0)
                                         .grow(1.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .grow(1.0)
                                     .py(8.0)
                                     .bg(tile_idle_bg())
@@ -1548,75 +1570,61 @@ pub fn render_user_detail_view(
                             ui.txt(act.as_ref()).sz(crate::theme::fs(12.5)).bold().fg(TEXT_PRIMARY);
 
                             ui.row(|ui| {
-                                if ui
-                                    .btn_with("mm_ud_invite", |ui| {
-                                        ui.txt("Invite")
-                                            .sz(crate::theme::fs(11.5))
-                                            .semibold()
-                                            .align(TextAlign::Center)
-                                            .fg(TEXT_PRIMARY)
-                                            .grow(1.0);
-                                    })
-                                    .grow(1.0)
-                                    .py(7.5)
-                                    .bg(tile_idle_bg())
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(1.0, border_subtle())
-                                    .bevel_rounded(6.5, 1.3)
-                                    .clicked()
-                                {
+                                let inv_lbl = crate::i18n::t("social.invite");
+                                let inv_tip = crate::i18n::tf("friends.invite_tip", &[("user", detail.name.as_str())]);
+                                if super::friend_action_btn(
+                                    ui,
+                                    state,
+                                    "mm_ud_invite",
+                                    super::ICON_INVITE,
+                                    inv_lbl.as_ref(),
+                                    &inv_tip,
+                                    super::FriendBtnStyle::Secondary,
+                                    1.0,
+                                ) {
                                     push_click(actions);
                                     actions.push(UiAction::SocialInvitePlayer {
                                         user_id: detail.id.clone(),
                                     });
                                 }
 
-                                if ui
-                                    .btn_with("mm_ud_req_inv", |ui| {
-                                        ui.txt("Request Invite")
-                                            .sz(crate::theme::fs(11.5))
-                                            .semibold()
-                                            .align(TextAlign::Center)
-                                            .fg(TEXT_PRIMARY)
-                                            .grow(1.0);
-                                    })
-                                    .grow(1.0)
-                                    .py(7.5)
-                                    .bg(tile_idle_bg())
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(1.0, border_subtle())
-                                    .bevel_rounded(6.5, 1.3)
-                                    .clicked()
-                                {
+                                let req_lbl = crate::i18n::t("social.request_invite");
+                                let req_tip = crate::i18n::tf("friends.request_invite_tip", &[("user", detail.name.as_str())]);
+                                if super::friend_action_btn(
+                                    ui,
+                                    state,
+                                    "mm_ud_req_inv",
+                                    super::ICON_REQUEST,
+                                    req_lbl.as_ref(),
+                                    &req_tip,
+                                    super::FriendBtnStyle::Secondary,
+                                    1.0,
+                                ) {
                                     push_click(actions);
                                     actions.push(UiAction::SocialRequestInvite {
                                         user_id: detail.id.clone(),
                                     });
                                 }
 
-                                if !detail.is_friend
-                                    && ui
-                                        .btn_with("mm_ud_addfriend", |ui| {
-                                            ui.txt("Add Friend")
-                                                .sz(crate::theme::fs(11.0))
-                                                .semibold()
-                                                .align(TextAlign::Center)
-                                                .fg(TEXT_PRIMARY)
-                                                .grow(1.0);
-                                        })
-                                        .grow(1.0)
-                                        .py(7.5)
-                                        .bg(tint_alpha(accent, 48))
-                                        .hover_bg(tint_alpha(accent, 80))
-                                        .bd(1.0, border_subtle())
-                                        .bevel_rounded(6.5, 1.3)
-                                        .clicked()
-                                {
-                                    push_click(actions);
-                                    state.main_menu.safety_confirm_action.clear();
-                                    actions.push(UiAction::SocialSendFriendRequest {
-                                        user_id: detail.id.clone(),
-                                    });
+                                if !detail.is_friend {
+                                    let add_lbl = crate::i18n::t("social.add_friend");
+                                    let add_tip = crate::i18n::tf("friends.tip_add_friend", &[("user", detail.name.as_str())]);
+                                    if super::friend_action_btn(
+                                        ui,
+                                        state,
+                                        "mm_ud_addfriend",
+                                        "person_add",
+                                        add_lbl.as_ref(),
+                                        &add_tip,
+                                        super::FriendBtnStyle::Accent(accent),
+                                        1.0,
+                                    ) {
+                                        push_click(actions);
+                                        state.main_menu.safety_confirm_action.clear();
+                                        actions.push(UiAction::SocialSendFriendRequest {
+                                            user_id: detail.id.clone(),
+                                        });
+                                    }
                                 }
                             })
                             .gap(7.0);
@@ -1624,7 +1632,7 @@ pub fn render_user_detail_view(
                             // Mute + Voice Volume slider
                             ui.row(|ui| {
                                 if ui
-                                    .btn_with("mm_ud_mute", |ui| {
+                                    .tap_btn_with("mm_ud_mute", |ui| {
                                         ui.row(|ui| {
                                             icons::icon(
                                                 ui,
@@ -1637,13 +1645,14 @@ pub fn render_user_detail_view(
                                             )
                                             .fg(if detail.is_muted { RED } else { EMERALD });
                                             ui.txt(if detail.is_muted { "Muted" } else { "Mute" })
-                                                .sz(crate::theme::fs(10.5))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .fg(TEXT_PRIMARY);
                                         })
                                         .center()
                                         .gap(4.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .px(9.0)
                                     .py(5.5)
                                     .bg(if detail.is_muted {
@@ -1661,6 +1670,7 @@ pub fn render_user_detail_view(
                                         },
                                     )
                                     .bevel_rounded(5.5, 1.3)
+                                    .tip(state, &crate::i18n::tf(if detail.is_muted { "friends.tip_unmute" } else { "friends.tip_mute" }, &[("user", detail.name.as_str())]))
                                     .clicked()
                                 {
                                     push_click(actions);
@@ -1712,20 +1722,22 @@ pub fn render_user_detail_view(
 
                             // Reload Avatar
                             if ui
-                                .btn_with("mm_ud_reload_av", |ui| {
+                                .tap_btn_with("mm_ud_reload_av", |ui| {
                                     ui.txt("Reload Avatar")
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .align(TextAlign::Center)
                                         .fg(TEXT_PRIMARY)
                                         .grow(1.0);
                                 })
+                                .min_h(super::tap_h())
                                 .w_frac(1.0)
                                 .py(6.5)
                                 .bg(tile_idle_bg())
                                 .hover_bg(tile_idle_hover())
                                 .bd(1.0, border_subtle())
                                 .bevel_rounded(5.5, 1.3)
+                                .tip(state, &crate::i18n::tf("friends.tip_reload_avatar", &[("user", detail.name.as_str())]))
                                 .clicked()
                             {
                                 push_click(actions);
@@ -1747,22 +1759,30 @@ pub fn render_user_detail_view(
                                 .sz(crate::theme::fs(12.5))
                                 .bold()
                                 .fg(TEXT_PRIMARY);
+                            ui.txt(crate::i18n::t("friends.safety_hint").as_ref())
+                                .sz(crate::theme::fs(11.0))
+                                .fg(TEXT_MUTED)
+                                .wrap();
 
                             // Avatar Visibility (Hide / Filter / Show)
                             ui.row(|ui| {
-                                ui.txt("Avatar").sz(crate::theme::fs(10.0)).fg(TEXT_MUTED).w(44.0);
+                                ui.txt(crate::i18n::t("friends.their_avatar").as_ref())
+                                    .sz(crate::theme::fs(11.0))
+                                    .fg(TEXT_MUTED)
+                                    .w(crate::theme::text_box(56.0));
                                 for (mode, lbl) in [(0i32, "Hide"), (1i32, "Filter"), (2i32, "Show")]
                                 {
                                     let active = detail.avatar_visibility == mode;
                                     if ui
-                                        .btn_with(&format!("mm_ud_avv_{mode}"), |ui| {
+                                        .tap_btn_with(&format!("mm_ud_avv_{mode}"), |ui| {
                                             ui.txt(lbl)
-                                                .sz(crate::theme::fs(10.0))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .align(TextAlign::Center)
                                                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                                 .grow(1.0);
                                         })
+                                        .min_h(super::tap_h())
                                         .grow(1.0)
                                         .py(4.5)
                                         .bg(if active {
@@ -1773,6 +1793,7 @@ pub fn render_user_detail_view(
                                         .hover_bg(tile_idle_hover())
                                         .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(5.0, 1.3)
+                                        .tip(state, &crate::i18n::tf(match mode { 0 => "friends.tip_hide_avatar", 1 => "friends.tip_filter_avatar", _ => "friends.tip_show_avatar" }, &[("user", detail.name.as_str())]))
                                         .clicked()
                                     {
                                         push_click(actions);
@@ -1788,19 +1809,23 @@ pub fn render_user_detail_view(
 
                             // Prop Visibility (Hide / Filter / Show)
                             ui.row(|ui| {
-                                ui.txt("Props").sz(crate::theme::fs(10.0)).fg(TEXT_MUTED).w(44.0);
+                                ui.txt(crate::i18n::t("friends.their_props").as_ref())
+                                    .sz(crate::theme::fs(11.0))
+                                    .fg(TEXT_MUTED)
+                                    .w(crate::theme::text_box(56.0));
                                 for (mode, lbl) in [(0i32, "Hide"), (1i32, "Filter"), (2i32, "Show")]
                                 {
                                     let active = detail.prop_visibility == mode;
                                     if ui
-                                        .btn_with(&format!("mm_ud_prv_{mode}"), |ui| {
+                                        .tap_btn_with(&format!("mm_ud_prv_{mode}"), |ui| {
                                             ui.txt(lbl)
-                                                .sz(crate::theme::fs(10.0))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .align(TextAlign::Center)
                                                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                                 .grow(1.0);
                                         })
+                                        .min_h(super::tap_h())
                                         .grow(1.0)
                                         .py(4.5)
                                         .bg(if active {
@@ -1811,6 +1836,7 @@ pub fn render_user_detail_view(
                                         .hover_bg(tile_idle_hover())
                                         .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(5.0, 1.3)
+                                        .tip(state, &crate::i18n::tf(match mode { 0 => "friends.tip_hide_prop", 1 => "friends.tip_filter_prop", _ => "friends.tip_show_prop" }, &[("user", detail.name.as_str())]))
                                         .clicked()
                                     {
                                         push_click(actions);
@@ -1830,18 +1856,19 @@ pub fn render_user_detail_view(
                                     let unfriend_armed =
                                         state.main_menu.safety_confirm_action == "unfriend";
                                     if ui
-                                        .btn_with("mm_ud_unfriend", |ui| {
+                                        .tap_btn_with("mm_ud_unfriend", |ui| {
                                             ui.txt(if unfriend_armed {
                                                 "Confirm Unfriend?"
                                             } else {
                                                 "Unfriend"
                                             })
-                                            .sz(crate::theme::fs(10.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .align(TextAlign::Center)
                                             .fg(if unfriend_armed { TEXT_PRIMARY } else { AMBER })
                                             .grow(1.0);
                                         })
+                                        .min_h(super::tap_h())
                                         .grow(1.0)
                                         .py(6.5)
                                         .bg(if unfriend_armed {
@@ -1852,6 +1879,7 @@ pub fn render_user_detail_view(
                                         .hover_bg(tint_alpha(AMBER, 95))
                                         .bd(1.0, tint_alpha(AMBER, 165))
                                         .bevel_rounded(6.0, 1.3)
+                                        .tip(state, &crate::i18n::tf("friends.tip_unfriend", &[("user", detail.name.as_str())]))
                                         .clicked()
                                     {
                                         push_click(actions);
@@ -1877,9 +1905,9 @@ pub fn render_user_detail_view(
                                     "Block"
                                 };
                                 if ui
-                                    .btn_with("mm_ud_block", |ui| {
+                                    .tap_btn_with("mm_ud_block", |ui| {
                                         ui.txt(blk_lbl)
-                                            .sz(crate::theme::fs(10.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .align(TextAlign::Center)
                                             .fg(if detail.is_blocked || block_armed {
@@ -1889,6 +1917,7 @@ pub fn render_user_detail_view(
                                             })
                                             .grow(1.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .grow(1.0)
                                     .py(6.5)
                                     .bg(if detail.is_blocked || block_armed {
@@ -1899,6 +1928,7 @@ pub fn render_user_detail_view(
                                     .hover_bg(tint_alpha(RED, 95))
                                     .bd(1.0, tint_alpha(RED, 165))
                                     .bevel_rounded(6.0, 1.3)
+                                    .tip(state, &crate::i18n::tf("friends.tip_block", &[("user", detail.name.as_str())]))
                                     .clicked()
                                 {
                                     push_click(actions);
@@ -1916,18 +1946,19 @@ pub fn render_user_detail_view(
 
                                 let kick_armed = state.main_menu.safety_confirm_action == "kick";
                                 if ui
-                                    .btn_with("mm_ud_kick", |ui| {
+                                    .tap_btn_with("mm_ud_kick", |ui| {
                                         ui.txt(if kick_armed {
                                             "Confirm Kick?"
                                         } else {
                                             "Kick"
                                         })
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .align(TextAlign::Center)
                                         .fg(if kick_armed { TEXT_PRIMARY } else { RED })
                                         .grow(1.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .grow(1.0)
                                     .py(6.5)
                                     .bg(if kick_armed {
@@ -1938,6 +1969,7 @@ pub fn render_user_detail_view(
                                     .hover_bg(tint_alpha(RED, 95))
                                     .bd(1.0, tint_alpha(RED, 155))
                                     .bevel_rounded(6.0, 1.3)
+                                    .tip(state, &crate::i18n::tf("friends.tip_kick", &[("user", detail.name.as_str())]))
                                     .clicked()
                                 {
                                     push_click(actions);

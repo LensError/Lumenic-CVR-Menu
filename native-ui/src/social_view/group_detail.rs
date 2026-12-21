@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{Color, ImageFit, TextAlign, UiContext};
 
 use crate::icons;
@@ -88,9 +89,9 @@ fn open_user_profile(
 
 fn info_pill(ui: &mut UiContext, label: &str, value: &str, value_col: Color) {
     ui.row(|ui| {
-        ui.txt(label).sz(crate::theme::fs(9.5)).fg(TEXT_MUTED);
+        ui.txt(label).sz(crate::theme::fs(11.0)).fg(TEXT_MUTED);
         ui.txt(value)
-            .sz(crate::theme::fs(9.5))
+            .sz(crate::theme::fs(11.0))
             .semibold()
             .fg(value_col);
     })
@@ -171,7 +172,7 @@ pub fn render_group_detail_view(
         // =====================================================================
         ui.row(|ui| {
             if ui
-                .btn_with("mm_gd_back", |ui| {
+                .tap_btn_with("mm_gd_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
                         ui.txt("Back")
@@ -182,6 +183,7 @@ pub fn render_group_detail_view(
                     .center()
                     .gap(4.0);
                 })
+                .min_h(super::tap_h())
                 .px(11.0)
                 .py(6.0)
                 .bg(tile_idle_bg())
@@ -221,7 +223,7 @@ pub fn render_group_detail_view(
 
                     if !gd.tag.is_empty() {
                         ui.txt(&format!("[{}]", gd.tag))
-                            .sz(crate::theme::fs(9.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(TEXT_PRIMARY)
                             .px(6.0)
@@ -233,7 +235,7 @@ pub fn render_group_detail_view(
 
                     if gd.is_featured {
                         ui.txt("Featured")
-                            .sz(crate::theme::fs(9.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(EMERALD)
                             .px(6.0)
@@ -246,7 +248,7 @@ pub fn render_group_detail_view(
                     if !gd.local_role.is_empty() {
                         let rcol = group_role_color(&gd.local_role, accent);
                         ui.txt(&gd.local_role)
-                            .sz(crate::theme::fs(9.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(rcol)
                             .px(6.0)
@@ -264,7 +266,7 @@ pub fn render_group_detail_view(
                     join_privacy_label(gd.setting_privacy_join)
                 );
                 ui.txt(&sub)
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED)
                     .ellipsis();
             })
@@ -300,7 +302,7 @@ pub fn render_group_detail_view(
                         accent
                     };
                     if ui
-                        .btn_with("mm_gd_hdr_join", |ui| {
+                        .tap_btn_with("mm_gd_hdr_join", |ui| {
                             ui.row(|ui| {
                                 icons::icon(
                                     ui,
@@ -313,13 +315,14 @@ pub fn render_group_detail_view(
                                 )
                                 .fg(col);
                                 ui.txt(lbl)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_PRIMARY);
                             })
                             .center()
                             .gap(4.0);
                         })
+                        .min_h(super::tap_h())
                         .px(10.0)
                         .py(5.5)
                         .bg(tint_alpha(col, 44))
@@ -344,17 +347,18 @@ pub fn render_group_detail_view(
 
             if !gd.loading && !gd.id.is_empty() && gd.is_member && !gd.is_featured {
                 if ui
-                    .btn_with("mm_gd_feature", |ui| {
+                    .tap_btn_with("mm_gd_feature", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::STAR, 12.5).fg(accent);
                             ui.txt("Feature")
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_PRIMARY);
                         })
                         .center()
                         .gap(4.0);
                     })
+                    .min_h(super::tap_h())
                     .px(10.0)
                     .py(5.5)
                     .bg(tint_alpha(accent, 48))
@@ -412,7 +416,7 @@ pub fn render_group_detail_view(
                 for (tab_idx, ic, lbl) in tabs {
                     let active = state.main_menu.group_detail_tab == tab_idx;
                     if ui
-                        .btn_with(&format!("mm_gd_tab_{tab_idx}"), |ui| {
+                        .tap_btn_with(&format!("mm_gd_tab_{tab_idx}"), |ui| {
                             ui.row(|ui| {
                                 icons::icon(ui, ic, 13.0)
                                     .fg(if active { accent } else { TEXT_DIM });
@@ -425,6 +429,7 @@ pub fn render_group_detail_view(
                             .gap(5.0)
                             .grow(1.0);
                         })
+                        .min_h(super::tap_h())
                         .grow(1.0)
                         .px(10.0)
                         .py(6.0)
@@ -543,7 +548,7 @@ fn render_overview_tab(
                             .ellipsis();
                         if !gd.tag.is_empty() {
                             ui.txt(&format!("[{}]", gd.tag))
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(accent)
                                 .px(7.0)
@@ -650,7 +655,7 @@ fn render_overview_tab(
                         .grow(1.0);
                     if gd.staff_scanning {
                         ui.txt("Scanning...")
-                            .sz(crate::theme::fs(9.5))
+                            .sz(crate::theme::fs(11.0))
                             .fg(TEXT_MUTED);
                     }
                 })
@@ -672,7 +677,7 @@ fn render_overview_tab(
                         &gd.owner_name
                     };
                     if ui
-                        .btn_with("mm_gd_ov_owner", |ui| {
+                        .tap_btn_with("mm_gd_ov_owner", |ui| {
                             ui.row(|ui| {
                                 render_member_avatar(ui, state, owner_img, owner_disp, EMERALD, 34.0);
                                 ui.col(|ui| {
@@ -682,7 +687,7 @@ fn render_overview_tab(
                                         .fg(TEXT_PRIMARY)
                                         .ellipsis();
                                     ui.txt("Owner")
-                                        .sz(crate::theme::fs(9.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(EMERALD);
                                 })
@@ -694,6 +699,7 @@ fn render_overview_tab(
                             .gap(9.0)
                             .grow(1.0);
                         })
+                        .min_h(super::tap_h())
                         .w_frac(1.0)
                         .px(8.0)
                         .py(6.0)
@@ -737,7 +743,7 @@ fn render_overview_tab(
                         (false, false) => format!("Staff ({})", staff.len()),
                     };
                     ui.txt(&staff_hdr)
-                        .sz(crate::theme::fs(10.0))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .fg(TEXT_MUTED);
 
@@ -745,7 +751,7 @@ fn render_overview_tab(
                         for m in &staff {
                             let rcol = group_role_color(&m.role, accent);
                             if ui
-                                .btn_with(&format!("mm_gd_ov_staff_{}", m.id), |ui| {
+                                .tap_btn_with(&format!("mm_gd_ov_staff_{}", m.id), |ui| {
                                     ui.row(|ui| {
                                         render_member_avatar(
                                             ui,
@@ -762,7 +768,7 @@ fn render_overview_tab(
                                             .ellipsis()
                                             .grow(1.0);
                                         ui.txt(&m.role)
-                                            .sz(crate::theme::fs(9.0))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(rcol)
                                             .px(6.0)
@@ -775,6 +781,7 @@ fn render_overview_tab(
                                     .gap(8.0)
                                     .grow(1.0);
                                 })
+                                .min_h(super::tap_h())
                                 .w_frac(1.0)
                                 .px(7.0)
                                 .py(4.5)
@@ -793,7 +800,7 @@ fn render_overview_tab(
                     .no_scrollbar();
                 } else {
                     ui.txt("Browse the Members tab to meet everyone in this group.")
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED)
                         .wrap();
                 }
@@ -828,7 +835,7 @@ fn render_overview_tab(
                         TEXT_MUTED
                     };
                     ui.txt(role_disp)
-                        .sz(crate::theme::fs(9.5))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .fg(rcol)
                         .px(7.0)
@@ -841,7 +848,7 @@ fn render_overview_tab(
                 .gap(6.0);
 
                 if ui
-                    .btn_with("mm_gd_ov_browse_members", |ui| {
+                    .tap_btn_with("mm_gd_ov_browse_members", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::PLAYERS, 13.5).fg(accent);
                             ui.txt(&format!("Browse All {total_members} Members"))
@@ -853,6 +860,7 @@ fn render_overview_tab(
                         .gap(6.0)
                         .grow(1.0);
                     })
+                    .min_h(super::tap_h())
                     .w_frac(1.0)
                     .py(7.0)
                     .bg(tile_idle_bg())
@@ -871,7 +879,7 @@ fn render_overview_tab(
                             ui.row(|ui| {
                                 icons::icon(ui, icons::CHECK, 13.0).fg(EMERALD);
                                 ui.txt("Featured on Profile")
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(EMERALD);
                             })
@@ -883,11 +891,11 @@ fn render_overview_tab(
                             .bd(1.0, tint_alpha(EMERALD, 135))
                             .bevel_rounded(6.0, 1.3);
                         } else if ui
-                            .btn_with("mm_gd_ov_feature", |ui| {
+                            .tap_btn_with("mm_gd_ov_feature", |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icons::STAR, 13.0).fg(accent);
                                     ui.txt("Feature Group")
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_PRIMARY);
                                 })
@@ -895,6 +903,7 @@ fn render_overview_tab(
                                 .gap(5.0)
                                 .grow(1.0);
                             })
+                            .min_h(super::tap_h())
                             .grow(1.0)
                             .py(6.5)
                             .bg(tint_alpha(accent, 44))
@@ -912,13 +921,14 @@ fn render_overview_tab(
                         if !gd.is_owner {
                             let holding = state.main_gestures.is_charging("mm_gd_leave");
                             let resp = ui
-                                .btn_with("mm_gd_leave", |ui| {
+                                .tap_btn_with("mm_gd_leave", |ui| {
                                     ui.txt(if holding { "Leaving..." } else { "Hold to Leave" })
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .align(TextAlign::Center)
                                         .fg(if holding { TEXT_PRIMARY } else { AMBER });
                                 })
+                                .min_h(super::tap_h())
                                 .px(12.0)
                                 .py(6.5)
                                 .bg(tile_idle_bg())
@@ -974,7 +984,7 @@ fn render_overview_tab(
                                 accent
                             };
                             if ui
-                                .btn_with("mm_gd_ov_join", |ui| {
+                                .tap_btn_with("mm_gd_ov_join", |ui| {
                                     ui.row(|ui| {
                                         icons::icon(
                                             ui,
@@ -987,7 +997,7 @@ fn render_overview_tab(
                                         )
                                         .fg(col);
                                         ui.txt(lbl)
-                                            .sz(crate::theme::fs(10.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
                                     })
@@ -995,6 +1005,7 @@ fn render_overview_tab(
                                     .gap(5.0)
                                     .grow(1.0);
                                 })
+                                .min_h(super::tap_h())
                                 .grow(1.0)
                                 .py(6.5)
                                 .bg(tint_alpha(col, 44))
@@ -1018,7 +1029,7 @@ fn render_overview_tab(
                             ui.row(|ui| {
                                 icons::icon(ui, "lock", 13.0).fg(TEXT_DIM);
                                 ui.txt(join_privacy_label(gd.setting_privacy_join))
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_MUTED);
                             })
@@ -1157,12 +1168,13 @@ fn render_members_tab(
             for (fkey, lbl) in filters {
                 let active = state.main_menu.group_member_role_filter == fkey;
                 if ui
-                    .btn_with(&format!("mm_gd_rf_{fkey}"), |ui| {
+                    .tap_btn_with(&format!("mm_gd_rf_{fkey}"), |ui| {
                         ui.txt(lbl)
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
                     })
+                    .min_h(super::tap_h())
                     .px(9.5)
                     .py(5.0)
                     .bg(if active {
@@ -1182,12 +1194,12 @@ fn render_members_tab(
 
             if can_moderate {
                 if ui
-                    .btn_with("mm_gd_toggle_manage", |ui| {
+                    .tap_btn_with("mm_gd_toggle_manage", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::SHIELD, 12.5)
                                 .fg(if manage_mode { accent } else { TEXT_MUTED });
                             ui.txt(if manage_mode { "Done" } else { "Manage" })
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(if manage_mode {
                                     TEXT_PRIMARY
@@ -1198,6 +1210,7 @@ fn render_members_tab(
                         .center()
                         .gap(4.0);
                     })
+                    .min_h(super::tap_h())
                     .px(10.0)
                     .py(5.0)
                     .bg(if manage_mode {
@@ -1245,12 +1258,13 @@ fn render_members_tab(
                         .grow(1.0);
 
                     if ui
-                        .btn_with("mm_gd_mass_cancel", |ui| {
+                        .tap_btn_with("mm_gd_mass_cancel", |ui| {
                             ui.txt("Cancel")
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(RED);
                         })
+                        .min_h(super::tap_h())
                         .px(11.0)
                         .py(5.0)
                         .bg(tile_idle_bg())
@@ -1271,12 +1285,13 @@ fn render_members_tab(
 
                     if !trial_ids.is_empty()
                         && ui
-                            .btn_with("mm_gd_sel_trials", |ui| {
+                            .tap_btn_with("mm_gd_sel_trials", |ui| {
                                 ui.txt(&format!("Select All Trial ({})", trial_ids.len()))
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_PRIMARY);
                             })
+                            .min_h(super::tap_h())
                             .px(9.5)
                             .py(4.5)
                             .bg(tint_alpha(accent, 34))
@@ -1297,12 +1312,13 @@ fn render_members_tab(
 
                     if !visible_eligible_ids.is_empty()
                         && ui
-                            .btn_with("mm_gd_sel_visible", |ui| {
+                            .tap_btn_with("mm_gd_sel_visible", |ui| {
                                 ui.txt("Select Visible")
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_MUTED);
                             })
+                            .min_h(super::tap_h())
                             .px(9.0)
                             .py(4.5)
                             .bg(tile_idle_bg())
@@ -1323,12 +1339,13 @@ fn render_members_tab(
 
                     if sel_count > 0
                         && ui
-                            .btn_with("mm_gd_sel_clear", |ui| {
+                            .tap_btn_with("mm_gd_sel_clear", |ui| {
                                 ui.txt("Clear")
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_MUTED);
                             })
+                            .min_h(super::tap_h())
                             .px(8.5)
                             .py(4.5)
                             .bg(tile_idle_bg())
@@ -1351,7 +1368,7 @@ fn render_members_tab(
                         String::from("Set Selected to Member")
                     };
                     if ui
-                        .btn_with("mm_gd_mass_set_member", |ui| {
+                        .tap_btn_with("mm_gd_mass_set_member", |ui| {
                             ui.row(|ui| {
                                 icons::icon(ui, icons::CHECK, 13.0).fg(if sel_count > 0 {
                                     EMERALD
@@ -1359,7 +1376,7 @@ fn render_members_tab(
                                     TEXT_DIM
                                 });
                                 ui.txt(&mass_lbl)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .bold()
                                     .fg(if sel_count > 0 {
                                         TEXT_PRIMARY
@@ -1370,6 +1387,7 @@ fn render_members_tab(
                             .center()
                             .gap(5.0);
                         })
+                        .min_h(super::tap_h())
                         .px(11.0)
                         .py(5.0)
                         .bg(if armed {
@@ -1459,7 +1477,7 @@ fn render_members_tab(
                                 let role_col = group_role_color(role_lbl, accent);
 
                                 if ui
-                                    .btn_with(&format!("mm_gd_m_{}", m.id), |ui| {
+                                    .tap_btn_with(&format!("mm_gd_m_{}", m.id), |ui| {
                                         ui.row(|ui| {
                                             render_member_avatar(
                                                 ui,
@@ -1478,7 +1496,7 @@ fn render_members_tab(
                                                         .ellipsis();
                                                     if is_self_row {
                                                         ui.txt("You")
-                                                            .sz(crate::theme::fs(9.0))
+                                                            .sz(crate::theme::fs(11.0))
                                                             .semibold()
                                                             .fg(accent);
                                                     }
@@ -1487,7 +1505,7 @@ fn render_members_tab(
                                                 .gap(5.0);
 
                                                 ui.txt(role_lbl)
-                                                    .sz(crate::theme::fs(9.5))
+                                                    .sz(crate::theme::fs(11.0))
                                                     .semibold()
                                                     .fg(role_col);
                                             })
@@ -1501,6 +1519,7 @@ fn render_members_tab(
                                         .gap(9.0)
                                         .grow(1.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .grow(1.0)
                                     .px(9.0)
                                     .py(7.0)
@@ -1550,14 +1569,14 @@ fn render_members_tab(
                         ui.row(|ui| {
                             if gd.can_manage_roles {
                                 if ui
-                                    .btn_with(&format!("mm_gd_chk_{}", m.id), |ui| {
+                                    .tap_btn_with(&format!("mm_gd_chk_{}", m.id), |ui| {
                                         if selected {
                                             icons::icon(ui, icons::CHECK, 13.0).fg(EMERALD);
                                         }
                                     })
                                     .center()
-                                    .w(24.0)
-                                    .h(24.0)
+                                    .w(super::tap_h())
+                                    .h(super::tap_h())
                                     .bg(if selected {
                                         tint_alpha(EMERALD, 48)
                                     } else {
@@ -1600,7 +1619,7 @@ fn render_members_tab(
                             }
 
                             if ui
-                                .btn_with(&format!("mm_gd_m_{}", m.id), |ui| {
+                                .tap_btn_with(&format!("mm_gd_m_{}", m.id), |ui| {
                                     ui.row(|ui| {
                                         render_member_avatar(
                                             ui,
@@ -1617,7 +1636,7 @@ fn render_members_tab(
                                             .ellipsis()
                                             .grow(1.0);
                                         ui.txt(role_lbl)
-                                            .sz(crate::theme::fs(9.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(role_col)
                                             .px(6.5)
@@ -1630,6 +1649,7 @@ fn render_members_tab(
                                     .gap(9.0)
                                     .grow(1.0);
                                 })
+                                .min_h(super::tap_h())
                                 .grow(1.0)
                                 .p(4.0)
                                 .bg(Color::TRANSPARENT)
@@ -1643,10 +1663,10 @@ fn render_members_tab(
 
                             if can_edit_member {
                                 if ui
-                                    .btn_with(&format!("mm_gd_role_{}", m.id), |ui| {
+                                    .tap_btn_with(&format!("mm_gd_role_{}", m.id), |ui| {
                                         ui.row(|ui| {
                                             ui.txt(role_lbl)
-                                                .sz(crate::theme::fs(10.0))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .fg(TEXT_PRIMARY)
                                                 .grow(1.0);
@@ -1656,6 +1676,7 @@ fn render_members_tab(
                                         .gap(4.0)
                                         .grow(1.0);
                                     })
+                                    .min_h(super::tap_h())
                                     .w(96.0)
                                     .px(8.0)
                                     .py(5.0)
@@ -1693,12 +1714,13 @@ fn render_members_tab(
                                 let kick_key = format!("kick_grp_{}", m.id);
                                 let armed = state.main_menu.safety_confirm_action == kick_key;
                                 if ui
-                                    .btn_with(&format!("mm_gd_kick_{}", m.id), |ui| {
+                                    .tap_btn_with(&format!("mm_gd_kick_{}", m.id), |ui| {
                                         ui.txt(if armed { "Confirm?" } else { "Kick" })
-                                            .sz(crate::theme::fs(10.0))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(if armed { TEXT_PRIMARY } else { RED });
                                     })
+                                    .min_h(super::tap_h())
                                     .px(9.0)
                                     .py(5.0)
                                     .bg(if armed {
@@ -1754,7 +1776,7 @@ fn render_members_tab(
                                 .semibold()
                                 .fg(TEXT_MUTED);
                         } else if ui
-                            .btn_with("mm_gd_load_more_members", |ui| {
+                            .tap_btn_with("mm_gd_load_more_members", |ui| {
                                 ui.txt(&format!(
                                     "Load More Members (Page {} / {})",
                                     gd.members_page + 2,
@@ -1764,6 +1786,7 @@ fn render_members_tab(
                                 .semibold()
                                 .fg(TEXT_PRIMARY);
                             })
+                            .min_h(super::tap_h())
                             .px(14.0)
                             .py(6.0)
                             .bg(tint_alpha(accent, 38))
@@ -1815,7 +1838,7 @@ fn render_manage_tab(
                 .fg(TEXT_PRIMARY);
 
             ui.txt("Group Name")
-                .sz(crate::theme::fs(10.5))
+                .sz(crate::theme::fs(11.0))
                 .semibold()
                 .fg(TEXT_MUTED);
             ui.row(|ui| {
@@ -1837,12 +1860,13 @@ fn render_manage_tab(
                     });
                 }
                 if ui
-                    .btn_with("mm_gd_save_name", |ui| {
+                    .tap_btn_with("mm_gd_save_name", |ui| {
                         ui.txt(if gd.saving { "Saving..." } else { "Save Name" })
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .fg(TEXT_PRIMARY);
                     })
+                    .min_h(super::tap_h())
                     .px(11.0)
                     .py(6.5)
                     .bg(tint_alpha(accent, 52))
@@ -1866,7 +1890,7 @@ fn render_manage_tab(
             .gap(6.0);
 
             ui.txt("Description")
-                .sz(crate::theme::fs(10.5))
+                .sz(crate::theme::fs(11.0))
                 .semibold()
                 .fg(TEXT_MUTED)
                 .pt(4.0);
@@ -1889,7 +1913,7 @@ fn render_manage_tab(
             }
 
             if ui
-                .btn_with("mm_gd_save_desc", |ui| {
+                .tap_btn_with("mm_gd_save_desc", |ui| {
                     ui.txt(if gd.saving {
                         "Saving..."
                     } else {
@@ -1901,6 +1925,7 @@ fn render_manage_tab(
                     .fg(TEXT_PRIMARY)
                     .grow(1.0);
                 })
+                .min_h(super::tap_h())
                 .w_frac(1.0)
                 .py(7.0)
                 .bg(tint_alpha(EMERALD, 48))
@@ -1927,7 +1952,7 @@ fn render_manage_tab(
                             .bold()
                             .fg(RED);
                         ui.txt("Permanently deletes this group for all members.")
-                            .sz(crate::theme::fs(9.5))
+                            .sz(crate::theme::fs(11.0))
                             .fg(TEXT_MUTED);
                     })
                     .gap(1.5)
@@ -1935,16 +1960,17 @@ fn render_manage_tab(
 
                     let del_armed = state.main_menu.safety_confirm_action == "delete_group";
                     if ui
-                        .btn_with("mm_gd_delete", |ui| {
+                        .tap_btn_with("mm_gd_delete", |ui| {
                             ui.txt(if del_armed {
                                 "Confirm Delete?"
                             } else {
                                 "Delete Group"
                             })
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(if del_armed { TEXT_PRIMARY } else { RED });
                         })
+                        .min_h(super::tap_h())
                         .px(11.0)
                         .py(6.0)
                         .bg(if del_armed {
@@ -2000,16 +2026,16 @@ fn render_manage_tab(
                         .semibold()
                         .fg(TEXT_PRIMARY);
                     ui.txt("Allow players to find this group via search")
-                        .sz(crate::theme::fs(10.0))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED);
                 })
                 .gap(1.5)
                 .grow(1.0);
 
                 if ui
-                    .btn_with("mm_gd_set_listed", |ui| {
+                    .tap_btn_with("mm_gd_set_listed", |ui| {
                         ui.txt(if gd.setting_listed { "ON" } else { "OFF" })
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .align(TextAlign::Center)
                             .fg(if gd.setting_listed {
@@ -2019,6 +2045,7 @@ fn render_manage_tab(
                             })
                             .grow(1.0);
                     })
+                    .min_h(super::tap_h())
                     .w(54.0)
                     .py(5.5)
                     .bg(if gd.setting_listed {
@@ -2071,14 +2098,15 @@ fn render_manage_tab(
                     ] {
                         let active = gd.setting_privacy_join == idx;
                         if ui
-                            .btn_with(&format!("mm_gd_sjoin_{idx}"), |ui| {
+                            .tap_btn_with(&format!("mm_gd_sjoin_{idx}"), |ui| {
                                 ui.txt(lbl)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .align(TextAlign::Center)
                                     .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                     .grow(1.0);
                             })
+                            .min_h(super::tap_h())
                             .grow(1.0)
                             .py(5.5)
                             .bg(if active {
@@ -2122,14 +2150,15 @@ fn render_manage_tab(
                     for (idx, lbl) in [(0i32, "Public"), (1i32, "Members"), (2i32, "Hidden")] {
                         let active = gd.setting_member_publicity == idx;
                         if ui
-                            .btn_with(&format!("mm_gd_smem_{idx}"), |ui| {
+                            .tap_btn_with(&format!("mm_gd_smem_{idx}"), |ui| {
                                 ui.txt(lbl)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .align(TextAlign::Center)
                                     .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                     .grow(1.0);
                             })
+                            .min_h(super::tap_h())
                             .grow(1.0)
                             .py(5.5)
                             .bg(if active {
@@ -2173,14 +2202,15 @@ fn render_manage_tab(
                     for (idx, lbl) in [(0i32, "Public"), (1i32, "Members")] {
                         let active = gd.setting_event_publicity == idx;
                         if ui
-                            .btn_with(&format!("mm_gd_sevt_{idx}"), |ui| {
+                            .tap_btn_with(&format!("mm_gd_sevt_{idx}"), |ui| {
                                 ui.txt(lbl)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .align(TextAlign::Center)
                                     .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                     .grow(1.0);
                             })
+                            .min_h(super::tap_h())
                             .grow(1.0)
                             .py(5.5)
                             .bg(if active {

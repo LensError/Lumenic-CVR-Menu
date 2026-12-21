@@ -98,6 +98,11 @@ internal static class CoreActions
         map["SetEnableMediaMetadata"] = (obj, _) => Settings.SetEnableMediaMetadata(obj.Value<bool>("enabled"));
         map["SetQmModTabsIconOnly"] = (obj, _) => Settings.SetQmModTabsIconOnly(obj.Value<bool>("enabled"));
         map["SetQmPresetConfirmMode"] = (obj, _) => Settings.SetQmPresetConfirmMode(obj.Value<string>("mode") ?? "sync");
+        map["SetQuickJoinPrivacy"] = (obj, mod) =>
+        {
+            Settings.SetQuickJoinInstancePrivacy(obj.Value<string>("privacy") ?? "Public");
+            mod.MarkStateDirty(StateDomain.Core);
+        };
         map["SetPanelOpacity"] = (obj, mod) =>
         {
             Settings.SetPanelOpacity(obj.Value<float>("opacity"));

@@ -213,6 +213,7 @@ internal sealed class HostStateBuilder
         public string default_instance_privacy;
         public string default_instance_region;
         public string default_instance_group_id;
+        public string quick_join_privacy;
         public bool ui_click_sounds;
         public float ui_click_volume;
         public string ui_sound_pack;
@@ -294,7 +295,7 @@ internal sealed class HostStateBuilder
         string clockFmt = settings != null ? settings.GetSettingsString("GeneralClockFormat", "24") : "24";
         DateTime now = DateTime.Now;
         clockText = clockFmt == "12" ? now.ToString("hh:mm tt") : now.ToString("HH:mm");
-        dateText = now.ToString("ddd, MMM d");
+        dateText = now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         fps = Mathf.RoundToInt(smoothedFps);
         gamePing = GetGamePing();
         voicePing = GetVoicePing();
@@ -657,6 +658,7 @@ internal sealed class HostStateBuilder
             default_instance_privacy = Settings.DefaultInstancePrivacy,
             default_instance_region = Settings.DefaultInstanceRegion,
             default_instance_group_id = Settings.DefaultInstanceGroupId,
+            quick_join_privacy = Settings.QuickJoinInstancePrivacy,
             ui_click_sounds = Settings.UiClickSounds,
             ui_click_volume = Settings.UiClickVolume,
             ui_sound_pack = Settings.UiSoundPack,

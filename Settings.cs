@@ -51,6 +51,7 @@ internal static class Settings
     private static MelonPreferences_Entry<string> _defaultInstancePrivacy;
     private static MelonPreferences_Entry<string> _defaultInstanceRegion;
     private static MelonPreferences_Entry<string> _defaultInstanceGroupId;
+    private static MelonPreferences_Entry<string> _quickJoinInstancePrivacy;
 
     private const float SaveDebounceSeconds = 0.5f;
     private static bool _savePending;
@@ -114,6 +115,7 @@ internal static class Settings
     public static string DefaultInstancePrivacy => NormalizeInstancePrivacy(_defaultInstancePrivacy?.Value);
     public static string DefaultInstanceRegion => NormalizeInstanceRegion(_defaultInstanceRegion?.Value);
     public static string DefaultInstanceGroupId => _defaultInstanceGroupId?.Value ?? string.Empty;
+    public static string QuickJoinInstancePrivacy => NormalizeQuickJoinPrivacy(_quickJoinInstancePrivacy?.Value);
 
     private static MelonPreferences_Entry<T> CreateHiddenEntry<T>(
         string identifier,
@@ -350,6 +352,12 @@ internal static class Settings
             string.Empty,
             "Default Instance Group ID",
             "Last selected group ID when creating a group instance.");
+
+        _quickJoinInstancePrivacy = CreateHiddenEntry(
+            "QuickJoinInstancePrivacy",
+            "Public",
+            "Quick Join Fallback Instance Privacy",
+            "Instance privacy used when Quick Join creates a new instance because none are available.");
     }
 
     private static void SetBool(MelonPreferences_Entry<bool> entry, bool value)
@@ -411,6 +419,16 @@ internal static class Settings
         _ => "Friends",
     };
 
+    private static string NormalizeQuickJoinPrivacy(string privacy) => privacy switch
+    {
+        "Public" => "Public",
+        "FriendsOfFriends" => "FriendsOfFriends",
+        "Friends" => "Friends",
+        "EveryoneCanInvite" => "EveryoneCanInvite",
+        "OwnerMustInvite" => "OwnerMustInvite",
+        _ => "Public",
+    };
+
     private static string NormalizeInstanceRegion(string region) => region switch
     {
         "Eu" => "Eu",
@@ -418,6 +436,11 @@ internal static class Settings
         "As" => "As",
         _ => "Eu",
     };
+
+    public static void SetQuickJoinInstancePrivacy(string privacy)
+    {
+        SetString(_quickJoinInstancePrivacy, NormalizeQuickJoinPrivacy(privacy));
+    }
 
     public static void SetInstanceDefaults(string privacy, string region, string groupId)
     {

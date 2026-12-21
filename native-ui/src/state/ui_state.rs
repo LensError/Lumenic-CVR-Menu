@@ -67,8 +67,17 @@ pub struct MainMenuState {
     pub nav_history: Vec<MainNavEntry>,
     pub info_tab: usize,    // 0 = Game Info, 1 = Instance Info
     pub info_modal_open: bool,
+    pub calendar_modal_open: bool,
+    pub calendar_view_year: i32,
+    pub calendar_view_month: u8,
     pub leaflet_tab: usize, // 0 = Online Friends, 1 = Active Worlds
     pub quit_confirm: bool,
+    pub leave_confirm: bool,
+    /// Header search scope: true = global search even on pages that offer a page filter.
+    pub search_everywhere: bool,
+    /// Tab the header search text was last rendered on, used to drop stale page filters on tab change.
+    pub search_scope_tab: String,
+    pub ext_tabs_hint_dismissed: bool,
     pub go_home_confirm: bool,
     pub safety_confirm_action: String,
     pub group_edit_id: String,
@@ -86,13 +95,11 @@ pub struct MainMenuState {
     pub uix_search_input: TextEditState,
     pub uix_sliders: HashMap<String, (f32, f32)>,
     pub uix_text_inputs: HashMap<String, (TextEditState, String)>,
-    pub browser_local_filter: TextEditState,
     pub cb_last_revisions: HashMap<String, i32>,
     pub cb_load_more_requested_page: HashMap<String, (i32, i32)>,
     pub cb_auto_loaded: HashSet<String>,
     pub search_filter_kind: String,
     pub friends_filter: usize, // 0 = Online, 1 = All, 2 = Offline
-    pub friends_search_input: TextEditState,
     pub user_detail_tab: usize, // 0 = Overview, 1 = Badges, 2 = Groups, 3 = Content
     pub user_content_tab: usize, // 0 = Avatars, 1 = Worlds, 2 = Props
     pub user_note_user_id: String,
@@ -104,9 +111,9 @@ pub struct MainMenuState {
     pub discover_tab: usize,    // 0 = Random Worlds, 1 = Random Avatars, 2 = Random Props
     pub messages_filter: String,
     pub settings_tab: usize,
-    pub lumenic_sub_tab: usize, // 0 = General, 1 = HUD, 2 = Info
+    pub lumenic_sub_tab: usize, // 0 = General, 1 = Colors, 2 = HUD, 3 = Quick Menu, 4 = Updates
     pub safety_sub_tab: usize, // 0 = Avatar Filters, 1 = Prop Filters
-    pub legal_sub_tab: usize,  // 0 = ToS, 1 = Behaviour, 2 = Content, 3 = Privacy
+    pub legal_sub_tab: usize,  // 0 = Support, 1 = ToS, 2 = Behaviour, 3 = Content, 4 = Privacy
     pub legal_requested_docs: Vec<String>,
     pub settings_search_input: TextEditState,
     pub settings_sliders: HashMap<String, (f32, i32)>,
@@ -154,8 +161,15 @@ impl Default for MainMenuState {
             nav_history: Vec::new(),
             info_tab: 0,
             info_modal_open: false,
+            calendar_modal_open: false,
+            calendar_view_year: 0,
+            calendar_view_month: 0,
             leaflet_tab: 0,
             quit_confirm: false,
+            leave_confirm: false,
+            search_everywhere: false,
+            search_scope_tab: String::new(),
+            ext_tabs_hint_dismissed: false,
             go_home_confirm: false,
             safety_confirm_action: String::new(),
             group_edit_id: String::new(),
@@ -173,13 +187,11 @@ impl Default for MainMenuState {
             uix_search_input: TextEditState::new(),
             uix_sliders: HashMap::new(),
             uix_text_inputs: HashMap::new(),
-            browser_local_filter: TextEditState::new(),
             cb_last_revisions: HashMap::new(),
             cb_load_more_requested_page: HashMap::new(),
             cb_auto_loaded: HashSet::new(),
             search_filter_kind: String::from("all"),
             friends_filter: 0,
-            friends_search_input: TextEditState::new(),
             user_detail_tab: 0,
             user_content_tab: 0,
             user_note_user_id: String::new(),
@@ -257,6 +269,10 @@ pub struct QuickMenuState {
     pub qm_root_rect: Option<[f32; 4]>,
     /// Whether the clickable FPS / System Info telemetry modal popout is open.
     pub show_info_modal: bool,
+    /// Whether the clickable Clock & Calendar popout modal is open.
+    pub show_calendar_modal: bool,
+    pub calendar_view_year: i32,
+    pub calendar_view_month: u8,
     /// Logical [x, y, w, h] of the bottom UILib tab strip hscroll for touch-drag panning.
     pub tab_strip_rect: Option<[f32; 4]>,
     pub avatar_preview_rect: Option<[f32; 4]>,
@@ -292,6 +308,9 @@ impl Default for QuickMenuState {
             modal_number_error: String::new(),
             qm_root_rect: None,
             show_info_modal: false,
+            show_calendar_modal: false,
+            calendar_view_year: 0,
+            calendar_view_month: 0,
             tab_strip_rect: None,
             avatar_preview_rect: None,
             avatar_preview_dragging: false,

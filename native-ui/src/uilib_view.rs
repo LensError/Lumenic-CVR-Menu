@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{Color, ImageFit, TextAlign, TextEditState, UiContext};
 
 use crate::icons;
@@ -53,7 +54,7 @@ pub fn render_uilib_page(
             ui.row(|ui| {
             if page.can_go_back {
                 if ui
-                    .btn_with("uilib_back_btn", |ui| {
+                    .tap_btn_with("uilib_back_btn", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
                             ui.txt("Back").sz(crate::theme::fs(11.5)).semibold().fg(TEXT_PRIMARY);
@@ -87,10 +88,10 @@ pub fn render_uilib_page(
                 ui.txt(title).sz(crate::theme::fs(13.5)).bold().fg(TEXT_PRIMARY);
 
                 if !page.subtitle.is_empty() {
-                    ui.txt(&page.subtitle).sz(crate::theme::fs(10.5)).fg(TEXT_MUTED);
+                    ui.txt(&page.subtitle).sz(crate::theme::fs(11.0)).fg(TEXT_MUTED);
                 } else if page.breadcrumbs.len() > 1 {
                     let crumb = page.breadcrumbs.join(" / ");
-                    ui.txt(&crumb).sz(crate::theme::fs(10.0)).fg(TEXT_DIM);
+                    ui.txt(&crumb).sz(crate::theme::fs(11.0)).fg(TEXT_DIM);
                 }
             })
             .grow(1.0)
@@ -106,7 +107,7 @@ pub fn render_uilib_page(
                 ui.row(|ui| {
                     if is_player_details {
                         if ui
-                            .btn_with("uilib_player_open_mm", |ui| {
+                            .tap_btn_with("uilib_player_open_mm", |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icons::HOME, 13.5).fg(accent);
                                     let mm = crate::i18n::t("qm.main_menu");
@@ -160,7 +161,7 @@ pub fn render_uilib_page(
                                 }
                             }
                             ui.txt(&badge.text)
-                                .sz(crate::theme::fs(10.0))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(fg);
                         })
@@ -347,7 +348,7 @@ pub fn render_uilib_page(
                                 let lbl = if is_redo { "Redo" } else { "Undo" };
                                 let id = format!("uilib_prop_hist_{}", hb.id);
                                 let resp = ui
-                                    .btn_with(&id, |ui| {
+                                    .tap_btn_with(&id, |ui| {
                                         ui.row(|ui| {
                                             if !is_redo {
                                                 icons::icon(ui, icons::BACK, 13.5)
@@ -444,7 +445,7 @@ fn render_player_identity_card(
                 });
 
                 let ring = if is_local_player { EMERALD } else { accent };
-                let pfp_resp = ui.btn_with(&img_id, |ui| {
+                let pfp_resp = ui.tap_btn_with(&img_id, |ui| {
                     if let Some(tex) = pfp_tex {
                         ui.img(tex)
                             .w(60.0)
@@ -526,11 +527,11 @@ fn render_player_identity_card(
                                     ui.row(|ui| {
                                         if !blk.header.is_empty() {
                                             ui.txt(&blk.header)
-                                                .sz(crate::theme::fs(9.5))
+                                                .sz(crate::theme::fs(11.0))
                                                 .fg(TEXT_MUTED);
                                         }
                                         ui.txt(&blk.text)
-                                            .sz(crate::theme::fs(9.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
                                     })
@@ -552,13 +553,13 @@ fn render_player_identity_card(
                         ui.row(|ui| {
                             if !blk.header.is_empty() {
                                 ui.txt(&blk.header)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_MUTED);
                             }
                             if !blk.text.is_empty() {
                                 ui.txt(&blk.text)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .fg(TEXT_PRIMARY)
                                     .ellipsis();
                             }
@@ -578,9 +579,9 @@ fn render_player_identity_card(
                     for eb in &el.extra_buttons {
                         let ebid = format!("uilib_cdet_btn_{}", eb.id);
                         let eb_resp = ui
-                            .btn_with(&ebid, |ui| {
+                            .tap_btn_with(&ebid, |ui| {
                                 ui.txt(&eb.label)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_PRIMARY);
                             })
@@ -612,15 +613,15 @@ fn render_player_identity_card(
         ui.col(|ui| {
             ui.row(|ui| {
                 ui.txt("Bio")
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .bold()
                     .fg(TEXT_MUTED)
                     .grow(1.0);
                 if is_local_player
                     && ui
-                        .btn_with("uilib_player_edit_profile", |ui| {
+                        .tap_btn_with("uilib_player_edit_profile", |ui| {
                             ui.txt("Edit")
-                                .sz(crate::theme::fs(10.0))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_PRIMARY);
                         })
@@ -644,7 +645,7 @@ fn render_player_identity_card(
             let bio_trimmed = page.player_bio.trim();
             if bio_trimmed.is_empty() {
                 ui.txt("No bio set.")
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_DIM);
             } else {
                 ui.txt(bio_trimmed)
@@ -684,7 +685,7 @@ fn render_player_quick_actions_card(
                 "button" => {
                     let id = format!("uilib_pqa_btn_{}", el.id);
                     let resp = ui
-                        .btn_with(&id, |ui| {
+                        .tap_btn_with(&id, |ui| {
                             ui.row(|ui| {
                                 render_icon_or_fallback(
                                     ui,
@@ -696,7 +697,7 @@ fn render_player_quick_actions_card(
                                     ImageFit::Cover,
                                 );
                                 ui.col(|ui| {
-                                    ui.txt("Avatar").sz(crate::theme::fs(9.5)).semibold().fg(TEXT_MUTED);
+                                    ui.txt("Avatar").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_MUTED);
                                     let lbl = if el.label.is_empty() {
                                         "Details"
                                     } else {
@@ -760,7 +761,7 @@ fn render_compact_header_button(
     let id = format!("uilib_hb_{}", el.id);
     let is_open_main_menu = el.tooltip.to_ascii_lowercase().contains("main menu");
     let resp = if is_open_main_menu {
-        ui.btn_with(&id, |ui| {
+        ui.tap_btn_with(&id, |ui| {
             ui.row(|ui| {
                 icons::icon(ui, icons::HOME, 13.5).fg(accent);
                 ui.txt("Main Menu").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
@@ -776,7 +777,7 @@ fn render_compact_header_button(
         .bevel_rounded(6.0, 1.3)
         .opacity(if el.disabled { 0.45 } else { 1.0 })
     } else {
-        ui.btn_with(&id, |ui| {
+        ui.tap_btn_with(&id, |ui| {
             ui.row(|ui| {
                 if !el.icon_key.is_empty() {
                     render_icon_or_fallback(
@@ -828,7 +829,7 @@ fn render_uilib_category(
                 if cat.can_collapse {
                     let toggle_id = format!("uilib_cat_hdr_{}", cat.id);
                     if ui
-                        .btn_with(&toggle_id, |ui| {
+                        .tap_btn_with(&toggle_id, |ui| {
                             ui.row(|ui| {
                                 let chev = if cat.collapsed {
                                     icons::CHEVRON_RIGHT
@@ -841,6 +842,7 @@ fn render_uilib_category(
                             .align_center()
                             .gap(5.0);
                         })
+                        .align_center()
                         .px(4.0)
                         .py(2.0)
                         .bg(Color::TRANSPARENT)
@@ -975,7 +977,7 @@ fn render_grid_tile(
             };
 
             let resp = ui
-                .btn_with(&id, |ui| {
+                .tap_btn_with(&id, |ui| {
                     ui.col(|ui| {
                         ui.txt(&el.label)
                             .sz(crate::theme::fs(11.0))
@@ -984,7 +986,7 @@ fn render_grid_tile(
                             .fg(TEXT_PRIMARY)
                             .wrap();
                         ui.txt(status_txt)
-                            .sz(crate::theme::fs(9.5))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .align(TextAlign::Center)
                             .fg(if active { badge_col } else { TEXT_MUTED });
@@ -995,6 +997,7 @@ fn render_grid_tile(
                 })
                 .grow(grow_weight)
                 .min_h(54.0)
+                .center()
                 .px(7.0)
                 .py(5.0)
                 .bg(bg)
@@ -1016,7 +1019,7 @@ fn render_grid_tile(
         }
         "cycle" => {
             let resp = ui
-                .btn_with(&id, |ui| {
+                .tap_btn_with(&id, |ui| {
                     ui.col(|ui| {
                         if !el.icon_key.is_empty() {
                             render_icon_or_fallback(
@@ -1036,7 +1039,7 @@ fn render_grid_tile(
                             .fg(TEXT_PRIMARY)
                             .wrap();
                         ui.txt("Cycle")
-                            .sz(crate::theme::fs(9.5))
+                            .sz(crate::theme::fs(11.0))
                             .fg(accent);
                     })
                     .center()
@@ -1045,6 +1048,7 @@ fn render_grid_tile(
                 })
                 .grow(grow_weight)
                 .min_h(54.0)
+                .center()
                 .px(7.0)
                 .py(5.0)
                 .bg(tile_idle_bg())
@@ -1069,7 +1073,7 @@ fn render_grid_tile(
             let is_text_only = el.style == "TextOnly";
 
             let resp = ui
-                .btn_with(&id, |ui| {
+                .tap_btn_with(&id, |ui| {
                     ui.col(|ui| {
                         if !is_text_only && !el.icon_key.is_empty() {
                             let sz = if is_full_img { 28.0 } else { 18.0 };
@@ -1096,7 +1100,7 @@ fn render_grid_tile(
                                 .wrap();
                         }
                         if el.has_hold {
-                            ui.txt("Right-click: Hold").sz(crate::theme::fs(9.0)).fg(TEXT_DIM);
+                            ui.txt("Right-click: Hold").sz(crate::theme::fs(11.0)).fg(TEXT_DIM);
                         }
                     })
                     .center()
@@ -1105,6 +1109,7 @@ fn render_grid_tile(
                 })
                 .grow(grow_weight)
                 .min_h(54.0)
+                .center()
                 .px(7.0)
                 .py(5.0)
                 .bg(tile_idle_bg())
@@ -1205,9 +1210,10 @@ fn render_slider_element(
         if el.allow_reset {
             let reset_id = format!("uilib_reset_{}", el.id);
             let r_btn = ui
-                .btn_with(&reset_id, |ui| {
-                    ui.txt("Reset").sz(crate::theme::fs(10.5)).semibold().fg(TEXT_MUTED);
+                .tap_btn_with(&reset_id, |ui| {
+                    ui.txt("Reset").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_MUTED);
                 })
+                .center()
                 .px(8.0)
                 .py(7.0)
                 .bg(tile_idle_bg())
@@ -1263,18 +1269,19 @@ fn render_full_width_element(
             };
             let is_placeholder = el.text_val.is_empty();
             let ti_resp = ui
-                .btn_with(&id, |ui| {
+                .tap_btn_with(&id, |ui| {
                     ui.row(|ui| {
                         ui.txt(display)
                             .sz(crate::theme::fs(11.5))
                             .fg(if is_placeholder { TEXT_DIM } else { TEXT_PRIMARY })
                             .grow(1.0);
-                        ui.txt("Edit").sz(crate::theme::fs(10.5)).semibold().fg(accent);
+                        ui.txt("Edit").sz(crate::theme::fs(11.0)).semibold().fg(accent);
                     })
                     .align_center()
                     .gap(6.0)
                     .grow(1.0);
                 })
+                .align_center()
                 .px(10.0)
                 .py(7.0)
                 .bg(card_inner_bg())
@@ -1292,7 +1299,7 @@ fn render_full_width_element(
         "content_button" => {
             let id = format!("uilib_cbtn_{}", el.id);
             let resp = ui
-                .btn_with(&id, |ui| {
+                .tap_btn_with(&id, |ui| {
                     ui.row(|ui| {
                         render_icon_or_fallback(
                             ui,
@@ -1307,7 +1314,7 @@ fn render_full_width_element(
                             ui.txt(&el.label).sz(crate::theme::fs(12.0)).bold().fg(TEXT_PRIMARY);
                             for line in &el.lines {
                                 if !line.is_empty() {
-                                    ui.txt(line).sz(crate::theme::fs(10.5)).fg(TEXT_MUTED).wrap();
+                                    ui.txt(line).sz(crate::theme::fs(11.0)).fg(TEXT_MUTED).wrap();
                                 }
                             }
                         })
@@ -1318,6 +1325,7 @@ fn render_full_width_element(
                     .gap(8.0)
                     .grow(1.0);
                 })
+                .align_center()
                 .p(7.0)
                 .bg(tile_idle_bg())
                 .hover_bg(tile_idle_hover())
@@ -1341,7 +1349,7 @@ fn render_full_width_element(
                     let img_id = format!("uilib_cdet_img_{}", el.id);
                     if !el.icon_key.is_empty() {
                         let resp = ui
-                            .btn_with(&img_id, |ui| {
+                            .tap_btn_with(&img_id, |ui| {
                                 render_icon_or_fallback(
                                     ui,
                                     state,
@@ -1373,7 +1381,7 @@ fn render_full_width_element(
                                 if !blk.text.is_empty() {
                                     if blk.badge {
                                         ui.txt(&blk.text)
-                                            .sz(crate::theme::fs(10.0))
+                                            .sz(crate::theme::fs(11.0))
                                             .bold()
                                             .fg(accent)
                                             .bg(tint_alpha(accent, 34))
@@ -1400,7 +1408,7 @@ fn render_full_width_element(
                         for eb in &el.extra_buttons {
                             let ebid = format!("uilib_cdet_btn_{}", eb.id);
                             let eb_resp = ui
-                                .btn_with(&ebid, |ui| {
+                                .tap_btn_with(&ebid, |ui| {
                                     ui.txt(&eb.label).sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
                                 })
                                 .px(8.0)
@@ -1507,7 +1515,7 @@ pub fn render_uilib_modal(
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
                         if ui
-                            .btn_with("uilib_modal_close", |ui| {
+                            .tap_btn_with("uilib_modal_close", |ui| {
                                 icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                             })
                             .p(5.0)
@@ -1535,7 +1543,7 @@ pub fn render_uilib_modal(
                                     &modal.no_text
                                 };
                                 if ui
-                                    .btn_with("uilib_modal_no", |ui| {
+                                    .tap_btn_with("uilib_modal_no", |ui| {
                                         ui.txt(no_lbl)
                                             .sz(crate::theme::fs(13.0))
                                             .semibold()
@@ -1560,7 +1568,7 @@ pub fn render_uilib_modal(
                                     &modal.yes_text
                                 };
                                 if ui
-                                    .btn_with("uilib_modal_yes", |ui| {
+                                    .tap_btn_with("uilib_modal_yes", |ui| {
                                         ui.txt(yes_lbl)
                                             .sz(crate::theme::fs(13.0))
                                             .bold()
@@ -1590,7 +1598,7 @@ pub fn render_uilib_modal(
                                 &modal.ok_text
                             };
                             if ui
-                                .btn_with("uilib_modal_ok", |ui| {
+                                .tap_btn_with("uilib_modal_ok", |ui| {
                                     ui.txt(ok_lbl)
                                         .sz(crate::theme::fs(13.0))
                                         .bold()
@@ -1612,7 +1620,7 @@ pub fn render_uilib_modal(
                                     let is_sel = i as i32 == modal.selected_index;
                                     let opt_id = format!("uilib_mopt_{i}");
                                     if ui
-                                        .btn_with(&opt_id, |ui| {
+                                        .tap_btn_with(&opt_id, |ui| {
                                             ui.row(|ui| {
                                                 ui.txt(opt)
                                                     .sz(crate::theme::fs(13.0))
@@ -1669,7 +1677,7 @@ pub fn render_uilib_modal(
                                         let is_cancel = key == "Cancel";
                                         let btn_id = format!("uilib_numkey_{key}");
                                         if ui
-                                            .btn_with(&btn_id, |ui| {
+                                            .tap_btn_with(&btn_id, |ui| {
                                                 ui.txt(key)
                                                     .sz(crate::theme::fs(13.0))
                                                     .bold()

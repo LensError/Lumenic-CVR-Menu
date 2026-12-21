@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{Color, Rect, TextAlign, UiContext};
 
 use crate::icons;
@@ -37,8 +38,8 @@ const TOUR_STEPS: &[TourStepDef] = &[
         surface: TourSurface::Main,
         target_tab: "home",
         target_rect_key: Some("mm_dock_exit"),
-        block_target_clicks: true,
-        gesture_key: Some("onboarding.tour.gesture_hold"),
+        block_target_clicks: false,
+        gesture_key: None,
         title_key: "onboarding.tour.s2.title",
         body_key: "onboarding.tour.s2.body",
     },
@@ -81,25 +82,25 @@ const TOUR_STEPS: &[TourStepDef] = &[
     TourStepDef {
         surface: TourSurface::Quick,
         target_tab: "home",
-        target_rect_key: Some("qm_tab_props"),
+        target_rect_key: Some("qm_tab_audio"),
         block_target_clicks: true,
-        gesture_key: Some("onboarding.tour.gesture_double_tap"),
+        gesture_key: None,
         title_key: "onboarding.tour.s7.title",
         body_key: "onboarding.tour.s7.body",
     },
     TourStepDef {
         surface: TourSurface::Quick,
         target_tab: "home",
-        target_rect_key: Some("qm_tile_camera"),
+        target_rect_key: Some("qm_tab_props"),
         block_target_clicks: true,
-        gesture_key: None,
+        gesture_key: Some("onboarding.tour.gesture_double_tap"),
         title_key: "onboarding.tour.s8.title",
         body_key: "onboarding.tour.s8.body",
     },
     TourStepDef {
         surface: TourSurface::Quick,
         target_tab: "home",
-        target_rect_key: Some("qm_tile_mirror"),
+        target_rect_key: Some("qm_top_bar"),
         block_target_clicks: true,
         gesture_key: None,
         title_key: "onboarding.tour.s9.title",
@@ -238,7 +239,7 @@ fn centered_modal_shell(
 
         ui.push_id(&format!("{id_prefix}_hit"));
         let _ = ui
-            .btn_with(&format!("{id_prefix}_hit_btn"), |_| {})
+            .tap_btn_with(&format!("{id_prefix}_hit_btn"), |_| {})
             .w_frac(1.0)
             .h_frac(1.0)
             .bg(Color::TRANSPARENT)
@@ -321,7 +322,7 @@ fn render_language_stage(
                     let is_active = active_code.eq_ignore_ascii_case(&loc.code);
                     let btn_id = format!("mm_ob_lang_{}", loc.code);
                     if ui
-                        .btn_with(&btn_id, |ui| {
+                        .tap_btn_with(&btn_id, |ui| {
                             ui.row(|ui| {
                                 ui.col(|ui| {
                                     ui.txt(&loc.native_name)
@@ -331,7 +332,7 @@ fn render_language_stage(
                                         .ellipsis();
                                     if loc.english_name != loc.native_name {
                                         ui.txt(&loc.english_name)
-                                            .sz(crate::theme::fs(10.0))
+                                            .sz(crate::theme::fs(11.0))
                                             .fg(TEXT_MUTED)
                                             .ellipsis();
                                     }
@@ -342,7 +343,7 @@ fn render_language_stage(
                                 if loc.is_custom {
                                     let b = crate::i18n::t("lang.custom_badge");
                                     ui.txt(b.as_ref())
-                                        .sz(crate::theme::fs(9.0))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(accent)
                                         .px(6.0)
@@ -353,7 +354,7 @@ fn render_language_stage(
                                 } else if !loc.native_validated {
                                     let b = crate::i18n::t("lang.draft_short");
                                     ui.txt(b.as_ref())
-                                        .sz(crate::theme::fs(9.0))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(AMBER)
                                         .px(6.0)
@@ -402,7 +403,7 @@ fn render_language_stage(
         ui.row(|ui| {
             icons::icon(ui, icons::INFO, 13.5).fg(AMBER);
             ui.txt(partial.as_ref())
-                .sz(crate::theme::fs(10.0))
+                .sz(crate::theme::fs(11.0))
                 .fg(TEXT_MUTED)
                 .wrap()
                 .grow(1.0);
@@ -417,14 +418,14 @@ fn render_language_stage(
 
         let hint = crate::i18n::tf("lang.custom_hint", &[("code", &active_code)]);
         ui.txt(&hint)
-            .sz(crate::theme::fs(9.5))
+            .sz(crate::theme::fs(11.0))
             .fg(TEXT_DIM)
             .ellipsis();
 
         ui.row(|ui| {
             if !active_code.eq_ignore_ascii_case("en")
                 && ui
-                    .btn_with("mm_ob_lang_reset_en", |ui| {
+                    .tap_btn_with("mm_ob_lang_reset_en", |ui| {
                         ui.txt("Reset to English")
                             .sz(crate::theme::fs(11.0))
                             .semibold()
@@ -444,7 +445,7 @@ fn render_language_stage(
             ui.txt("").grow(1.0);
 
             if ui
-                .btn_with("mm_ob_lang_continue", |ui| {
+                .tap_btn_with("mm_ob_lang_continue", |ui| {
                     let cont = crate::i18n::t("common.continue");
                     ui.txt(cont.as_ref())
                         .sz(crate::theme::fs(12.0))
@@ -555,7 +556,7 @@ fn render_disclaimer_stage(
 
         ui.row(|ui| {
             if ui
-                .btn_with("mm_ob_disc_back", |ui| {
+                .tap_btn_with("mm_ob_disc_back", |ui| {
                     let b = crate::i18n::t("common.back");
                     ui.txt(b.as_ref())
                         .sz(crate::theme::fs(11.5))
@@ -574,7 +575,7 @@ fn render_disclaimer_stage(
             }
 
             if ui
-                .btn_with("mm_ob_disc_gh", |ui| {
+                .tap_btn_with("mm_ob_disc_gh", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::WORLD, 13.0).fg(accent);
                         let gh = crate::i18n::t("settings.modal.open_github");
@@ -601,7 +602,7 @@ fn render_disclaimer_stage(
             }
 
             if ui
-                .btn_with("mm_ob_disc_ok", |ui| {
+                .tap_btn_with("mm_ob_disc_ok", |ui| {
                     let ok = crate::i18n::t("onboarding.disc.accept_continue");
                     ui.txt(ok.as_ref())
                         .sz(crate::theme::fs(12.0))
@@ -650,7 +651,7 @@ fn quick_toggle_row(
     } else {
         crate::i18n::t("common.off")
     };
-    ui.btn_with(id, |ui| {
+    ui.tap_btn_with(id, |ui| {
         ui.row(|ui| {
             ui.col(|ui| {
                 ui.txt(label)
@@ -660,7 +661,7 @@ fn quick_toggle_row(
                     .ellipsis();
                 if !desc.is_empty() {
                     ui.txt(desc)
-                        .sz(crate::theme::fs(9.5))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED)
                         .wrap();
                 }
@@ -668,7 +669,7 @@ fn quick_toggle_row(
             .gap(1.5)
             .grow(1.0);
             ui.txt(on_off.as_ref())
-                .sz(crate::theme::fs(10.0))
+                .sz(crate::theme::fs(11.0))
                 .bold()
                 .fg(if active { EMERALD } else { TEXT_MUTED })
                 .px(8.0)
@@ -728,7 +729,7 @@ fn render_quick_settings_stage(
                     .fg(TEXT_PRIMARY);
                 let sub = crate::i18n::t("onboarding.qs.subtitle");
                 ui.txt(sub.as_ref())
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED);
             })
             .gap(1.5)
@@ -739,7 +740,7 @@ fn render_quick_settings_stage(
                 &[("cur", if page == 0 { "1" } else { "2" }), ("total", "2")],
             );
             ui.txt(&step_txt)
-                .sz(crate::theme::fs(10.0))
+                .sz(crate::theme::fs(11.0))
                 .semibold()
                 .fg(accent)
                 .px(8.0)
@@ -765,9 +766,9 @@ fn render_quick_settings_stage(
                     for (pct, lbl) in [(75, "75%"), (100, "100%"), (125, "125%"), (150, "150%")] {
                         let active = (cur_pct - pct).abs() <= 2;
                         if ui
-                            .btn_with(&format!("mm_ob_ts_{pct}"), |ui| {
+                            .tap_btn_with(&format!("mm_ob_ts_{pct}"), |ui| {
                                 ui.txt(lbl)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .align(TextAlign::Center)
                                     .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
@@ -796,7 +797,7 @@ fn render_quick_settings_stage(
                 .gap(6.0);
                 let ts_desc = crate::i18n::t("onboarding.qs.desc.text_size");
                 ui.txt(ts_desc.as_ref())
-                    .sz(crate::theme::fs(9.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED)
                     .wrap();
             })
@@ -842,7 +843,7 @@ fn render_quick_settings_stage(
                 }
                 let op_desc = crate::i18n::t("onboarding.qs.desc.opacity");
                 ui.txt(op_desc.as_ref())
-                    .sz(crate::theme::fs(9.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED)
                     .wrap();
             })
@@ -921,9 +922,9 @@ fn render_quick_settings_stage(
                     for (pack_id, lbl) in [("Glass", "Glass"), ("SoftSub", "SoftSub"), ("Vanilla", "Vanilla")] {
                         let active = state.host.ui_sound_pack.eq_ignore_ascii_case(pack_id);
                         if ui
-                            .btn_with(&format!("mm_ob_sp_{pack_id}"), |ui| {
+                            .tap_btn_with(&format!("mm_ob_sp_{pack_id}"), |ui| {
                                 ui.txt(lbl)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .align(TextAlign::Center)
                                     .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
@@ -959,7 +960,7 @@ fn render_quick_settings_stage(
                 .gap(6.0);
                 let sp_desc = crate::i18n::t("onboarding.qs.desc.sound_pack");
                 ui.txt(sp_desc.as_ref())
-                    .sz(crate::theme::fs(9.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED)
                     .wrap();
             })
@@ -1005,7 +1006,7 @@ fn render_quick_settings_stage(
                 }
                 let cv_desc = crate::i18n::t("onboarding.qs.desc.click_volume");
                 ui.txt(cv_desc.as_ref())
-                    .sz(crate::theme::fs(9.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED)
                     .wrap();
             })
@@ -1061,7 +1062,7 @@ fn render_quick_settings_stage(
                     }
                     let vr_desc = crate::i18n::t("onboarding.qs.desc.vr_scale");
                     ui.txt(vr_desc.as_ref())
-                        .sz(crate::theme::fs(9.5))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED)
                         .wrap();
                 })
@@ -1096,7 +1097,7 @@ fn render_quick_settings_stage(
 
         ui.row(|ui| {
             if ui
-                .btn_with("mm_ob_qs_back", |ui| {
+                .tap_btn_with("mm_ob_qs_back", |ui| {
                     let b = crate::i18n::t("common.back");
                     ui.txt(b.as_ref())
                         .sz(crate::theme::fs(11.5))
@@ -1117,7 +1118,7 @@ fn render_quick_settings_stage(
             ui.txt("").grow(1.0);
 
             if ui
-                .btn_with("mm_ob_qs_next", |ui| {
+                .tap_btn_with("mm_ob_qs_next", |ui| {
                     let nxt = crate::i18n::t("common.next");
                     ui.txt(nxt.as_ref())
                         .sz(crate::theme::fs(12.0))
@@ -1214,7 +1215,7 @@ fn render_tour_offer_stage(
 
         ui.row(|ui| {
             if ui
-                .btn_with("mm_ob_offer_skip", |ui| {
+                .tap_btn_with("mm_ob_offer_skip", |ui| {
                     let sk = crate::i18n::t("onboarding.offer.skip");
                     ui.txt(sk.as_ref())
                         .sz(crate::theme::fs(11.5))
@@ -1233,7 +1234,7 @@ fn render_tour_offer_stage(
             }
 
             if ui
-                .btn_with("mm_ob_offer_start", |ui| {
+                .tap_btn_with("mm_ob_offer_start", |ui| {
                     let st = crate::i18n::t("onboarding.offer.start");
                     ui.txt(st.as_ref())
                         .sz(crate::theme::fs(12.0))
@@ -1258,7 +1259,7 @@ fn render_tour_offer_stage(
 
         let note = crate::i18n::t("onboarding.offer.replay_note");
         ui.txt(note.as_ref())
-            .sz(crate::theme::fs(10.0))
+            .sz(crate::theme::fs(11.0))
             .fg(TEXT_DIM)
             .align(TextAlign::Center);
     });
@@ -1387,7 +1388,7 @@ fn render_spotlight_tour(
             for (sid, sx, sy, sw, sh) in strips {
                 if sw > 0.5 && sh > 0.5 {
                     let _ = ui
-                        .btn_with(sid, |_| {})
+                        .tap_btn_with(sid, |_| {})
                         .pos(sx, sy)
                         .w(sw)
                         .h(sh)
@@ -1400,7 +1401,7 @@ fn render_spotlight_tour(
             // Block accidental clicks on destructive targets (e.g. Exit button).
             if step.block_target_clicks {
                 let _ = ui
-                    .btn_with("mm_tour_target_guard", |_| {})
+                    .tap_btn_with("mm_tour_target_guard", |_| {})
                     .pos(tr.x, tr.y)
                     .w(tr.w)
                     .h(tr.h)
@@ -1528,7 +1529,7 @@ fn render_tour_callout_contents(
 ) {
     ui.row(|ui| {
         ui.txt(step_badge)
-            .sz(crate::theme::fs(9.5))
+            .sz(crate::theme::fs(11.0))
             .bold()
             .fg(accent)
             .px(7.0)
@@ -1539,7 +1540,7 @@ fn render_tour_callout_contents(
 
         if let Some(g) = gesture {
             ui.txt(g)
-                .sz(crate::theme::fs(9.5))
+                .sz(crate::theme::fs(11.0))
                 .bold()
                 .fg(AMBER)
                 .px(7.0)
@@ -1567,17 +1568,17 @@ fn render_tour_callout_contents(
     if is_last {
         let note = crate::i18n::t("onboarding.offer.replay_note");
         ui.txt(note.as_ref())
-            .sz(crate::theme::fs(10.0))
+            .sz(crate::theme::fs(11.0))
             .fg(TEXT_DIM)
             .wrap();
     }
 
     ui.row(|ui| {
         if ui
-            .btn_with("mm_tour_skip", |ui| {
+            .tap_btn_with("mm_tour_skip", |ui| {
                 let sk = crate::i18n::t("onboarding.offer.skip");
                 ui.txt(sk.as_ref())
-                    .sz(crate::theme::fs(10.5))
+                    .sz(crate::theme::fs(11.0))
                     .semibold()
                     .fg(TEXT_DIM);
             })
@@ -1595,7 +1596,7 @@ fn render_tour_callout_contents(
 
         if can_back
             && ui
-                .btn_with("mm_tour_back", |ui| {
+                .tap_btn_with("mm_tour_back", |ui| {
                     let b = crate::i18n::t("common.back");
                     ui.txt(b.as_ref())
                         .sz(crate::theme::fs(11.0))
@@ -1614,7 +1615,7 @@ fn render_tour_callout_contents(
         }
 
         if ui
-            .btn_with("mm_tour_next", |ui| {
+            .tap_btn_with("mm_tour_next", |ui| {
                 let lbl = if is_last {
                     crate::i18n::t("common.finish")
                 } else {

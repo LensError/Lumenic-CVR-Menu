@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{App, Color, ImageFit, TextAlign, UiContext};
 
 use crate::icons;
@@ -7,6 +8,11 @@ use crate::theme::{
     EMERALD, RED, SHADOW_CARD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 use crate::uilib_view::{render_uilib_modal, render_uilib_page, render_uilib_toast};
+
+/// Scaled box size that never drops below the 32 px VR pointer minimum.
+fn hit(base: f32) -> f32 {
+    crate::theme::text_box(base).max(32.0)
+}
 
 #[allow(clippy::too_many_arguments)]
 fn action_tile(
@@ -24,13 +30,13 @@ fn action_tile(
 ) -> (bool, bool, Option<lumenic::Rect>) {
     let c = crate::widgets::resolve_tile_colors(active, enabled, active_color);
 
-    let compact = crate::theme::fs(10.0) > 12.0;
+    let compact = crate::theme::font_scale() > 1.2;
     let icon_sz = if compact { 14.0 } else { 17.0 };
     let inner_gap = if compact { 1.0 } else { 2.0 };
     let tile_pad = if compact { 3.0 } else { crate::theme::pad(4.0) };
 
     let resp = ui
-        .btn_with(id, |ui| {
+        .tap_btn_with(id, |ui| {
             ui.col(|ui| {
                 icons::icon(ui, icon_path, icon_sz).fg(c.icon);
                 ui.txt(label)
@@ -41,7 +47,7 @@ fn action_tile(
                     .ellipsis()
                     .w_frac(1.0);
                 ui.txt(status)
-                    .sz(crate::theme::fs(9.5).min(12.0))
+                    .sz(crate::theme::fs(11.0).min(13.0))
                     .medium()
                     .align(TextAlign::Center)
                     .fg(c.status)
@@ -127,10 +133,10 @@ pub fn render_quick_menu(
         // =====================================================================
         // 1. TOP TELEMETRY & PLAYER PFP CARD
         // =====================================================================
-        ui.row(|ui| {
+        let top_bar_rect = ui.row(|ui| {
             // Profile bead: opens the local player's own QM page
-            if ui
-                .btn_with("qm_btn_local_profile", |ui| {
+            let profile_resp = ui
+                .tap_btn_with("qm_btn_local_profile", |ui| {
                     ui.row(|ui| {
                         let pfp_key = if state.host.local_pfp_key.is_empty() {
                             "local_pfp"
@@ -139,8 +145,8 @@ pub fn render_quick_menu(
                         };
                         if let Some(tex) = state.quick_textures.get(pfp_key) {
                             ui.img(tex)
-                                .w(26.0)
-                                .h(26.0)
+                                .w(28.0)
+                                .h(28.0)
                                 .fit(ImageFit::Cover)
                                 .hexagon_pointy().r(3.0)
                                 .bd(1.5, border_subtle());
@@ -161,62 +167,86 @@ pub fn render_quick_menu(
                                     .fg(accent);
                             })
                             .center()
-                            .w(26.0)
-                            .h(26.0)
+                            .w(28.0)
+                            .h(28.0)
                             .bg(tint_alpha(accent, 34))
                             .bd(1.5, border_subtle())
                             .hexagon_pointy().r(3.0);
                         }
 
                         ui.col(|ui| {
-                            let user = if state.host.username.is_empty() {
-                                "Player"
-                            } else {
-                                &state.host.username
-                            };
-                            let greeting = format!("Welcome, {user}");
-                            ui.txt(&greeting)
-                                .sz(crate::theme::fs(11.5))
-                                .bold()
-                                .fg(TEXT_PRIMARY)
-                                .ellipsis()
-                                .w_frac(1.0);
-
                             let world_raw = if state.host.world_name.is_empty() {
                                 "Local World"
                             } else {
                                 &state.host.world_name
                             };
                             ui.txt(world_raw)
-                                .sz(crate::theme::fs(9.5))
+                                .sz(crate::theme::fs(12.0))
+                                .bold()
+                                .fg(TEXT_PRIMARY)
+                                .ellipsis()
+                                .w_frac(1.0);
+
+                            let count = state.host.instance_players.max(1).to_string();
+                            let players = crate::i18n::tf(
+                                if state.host.instance_players > 1 {
+                                    "qmux.players"
+                                } else {
+                                    "qmux.player_one"
+                                },
+                                &[("count", count.as_str())],
+                            );
+                            let sub = if state.host.instance_privacy.is_empty() {
+                                players
+                            } else {
+                                format!("{players} - {}", state.host.instance_privacy)
+                            };
+                            ui.txt(&sub)
+                                .sz(crate::theme::fs(11.0))
                                 .fg(TEXT_MUTED)
                                 .ellipsis()
                                 .w_frac(1.0);
                         })
+                        .center()
                         .gap(0.0)
+                        .min_w(0.0)
                         .grow(1.0);
                     })
                     .align_center()
-                    .gap(7.0)
+                    .gap(8.0)
                     .grow(1.0);
                 })
-                .w(crate::theme::text_box(280.0))
-                .h(crate::theme::text_box(34.0))
+                .center()
+                .grow(1.0)
+                .min_w(0.0)
+                .h(hit(38.0))
                 .px(6.0)
                 .py(0.0)
                 .bg(tile_idle_bg())
                 .hover_bg(tile_idle_hover())
                 .bd(1.0, border_subtle())
-                .bevel_rounded(9.0, 2.0)
-                .clicked()
-            {
+                .bevel_rounded(9.0, 2.0);
+            if profile_resp.hovered() {
+                let user = if state.host.username.is_empty() {
+                    "Player"
+                } else {
+                    state.host.username.as_str()
+                };
+                state.quick.hovered_tooltip = if state.host.instance_name.is_empty() {
+                    crate::i18n::tf("qmux.profile_tip", &[("user", user)])
+                } else {
+                    crate::i18n::tf(
+                        "qmux.profile_tip_instance",
+                        &[("user", user), ("instance", state.host.instance_name.as_str())],
+                    )
+                };
+            }
+            if profile_resp.clicked() {
                 state.quick.go_home_confirm = false;
                 state.quick.show_info_modal = false;
                 push_click(actions);
                 actions.push(UiAction::OpenLocalPlayerQmPage);
             }
-
-            ui.col(|_| {}).grow(1.0);
 
             let (mic_icon, mic_key, mic_color) = if state.host.is_muted {
                 (icons::MIC_OFF, "dock.unmute", RED)
@@ -224,12 +254,12 @@ pub fn render_quick_menu(
                 (icons::MIC, "dock.mute", EMERALD)
             };
             let mic_resp = ui
-                .btn_with("qm_header_mute", |ui| {
+                .tap_btn_with("qm_header_mute", |ui| {
                     icons::icon(ui, mic_icon, 16.0).fg(mic_color);
                 })
                 .center()
-                .w(crate::theme::text_box(36.0))
-                .h(crate::theme::text_box(34.0))
+                .w(hit(38.0))
+                .h(hit(38.0))
                 .py(0.0)
                 .bg(tint_alpha(mic_color, 28))
                 .hover_bg(tint_alpha(mic_color, 54))
@@ -251,11 +281,11 @@ pub fn render_quick_menu(
                 RED
             };
             if ui
-                .btn_with("qm_btn_fps_info", |ui| {
+                .tap_btn_with("qm_btn_fps_info", |ui| {
                     ui.row(|ui| {
                         ui.col(|_| {}).w(5.0).h(5.0).r(2.5).bg(fps_col);
                         ui.txt(&format!("{} FPS", state.host.fps.max(0)))
-                            .sz(crate::theme::fs(10.0))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .fg(fps_col);
                         ui.col(|_| {})
@@ -263,14 +293,14 @@ pub fn render_quick_menu(
                             .h(10.0)
                             .bg(Color::rgba(148, 163, 184, 65));
                         ui.txt(&format!("{} ms", state.host.game_ping.max(0)))
-                            .sz(crate::theme::fs(10.0))
+                            .sz(crate::theme::fs(11.0))
                             .fg(TEXT_MUTED);
                     })
                     .align_center()
                     .gap(4.0);
                 })
                 .center()
-                .h(crate::theme::text_box(34.0))
+                .h(hit(38.0))
                 .px(8.0)
                 .py(0.0)
                 .bg(if state.quick.show_info_modal {
@@ -291,46 +321,66 @@ pub fn render_quick_menu(
                 .clicked()
             {
                 push_click(actions);
+                state.quick.show_calendar_modal = false;
                 state.quick.show_info_modal = !state.quick.show_info_modal;
             }
 
-            ui.col(|ui| {
-                let clock = if state.host.clock_text.is_empty() {
-                    "--:--"
-                } else {
-                    &state.host.clock_text
-                };
-                ui.txt(clock)
-                    .sz(crate::theme::fs(12.0))
-                    .bold()
-                    .align(TextAlign::Center)
-                    .fg(TEXT_PRIMARY)
-                    .w_frac(1.0);
-                if !state.host.date_text.is_empty() {
-                    ui.txt(&state.host.date_text)
-                        .sz(crate::theme::fs(8.5))
+            let clock_open = state.quick.show_calendar_modal;
+            let clock_resp = ui
+                .tap_btn_with("qm_header_clock", |ui| {
+                    let clock = if state.host.clock_text.is_empty() {
+                        "--:--"
+                    } else {
+                        &state.host.clock_text
+                    };
+                    ui.txt(clock)
+                        .sz(crate::theme::fs(12.5))
+                        .bold()
                         .align(TextAlign::Center)
-                        .fg(TEXT_MUTED)
-                        .w_frac(1.0);
+                        .fg(TEXT_PRIMARY);
+                })
+                .center()
+                .min_w(crate::theme::text_box(68.0))
+                .h(hit(38.0))
+                .px(13.0)
+                .py(0.0)
+                .bg(if clock_open {
+                    tint_alpha(accent, 42)
+                } else {
+                    card_inner_bg()
+                })
+                .hover_bg(tile_idle_hover())
+                .bd(
+                    1.0,
+                    if clock_open {
+                        tint_alpha(accent, 175)
+                    } else {
+                        border_subtle()
+                    },
+                )
+                .bevel_rounded(9.0, 2.0);
+            if clock_resp.hovered() {
+                state.quick.hovered_tooltip =
+                    crate::i18n::t("clock.open_calendar_tip").into_owned();
+            }
+            if clock_resp.clicked() {
+                state.quick.go_home_confirm = false;
+                state.quick.show_info_modal = false;
+                push_click(actions);
+                state.quick.show_calendar_modal = !state.quick.show_calendar_modal;
+                if state.quick.show_calendar_modal {
+                    state.quick.calendar_view_year = 0;
+                    state.quick.calendar_view_month = 0;
                 }
-            })
-            .center()
-            .min_w(crate::theme::text_box(78.0))
-            .h(crate::theme::text_box(34.0))
-            .px(8.0)
-            .py(0.0)
-            .gap(0.0)
-            .bg(card_inner_bg())
-            .bd(1.0, border_subtle())
-            .bevel_rounded(9.0, 2.0);
+            }
 
             let open_resp = ui
-                .btn_with("qm_header_open_main", |ui| {
+                .tap_btn_with("qm_header_open_main", |ui| {
                     icons::icon(ui, icons::OPEN_NEW, 16.0).fg(accent);
                 })
                 .center()
-                .w(crate::theme::text_box(36.0))
-                .h(crate::theme::text_box(34.0))
+                .w(hit(38.0))
+                .h(hit(38.0))
                 .py(0.0)
                 .bg(tint_alpha(accent, 28))
                 .hover_bg(tint_alpha(accent, 54))
@@ -353,7 +403,11 @@ pub fn render_quick_menu(
         .align_center()
         .w_frac(1.0)
         .px(12.0)
-        .gap(6.0);
+        .gap(6.0)
+        .prev_rect();
+        if let Some(r) = top_bar_rect {
+            state.quick.spotlight_rects.insert("qm_top_bar", r);
+        }
 
         // =====================================================================
         // 2. NATIVE FOLDER TABS + CONTENT TRAY
@@ -455,6 +509,22 @@ pub fn render_quick_menu(
                 render_qm_presets_drawer(ui, state, accent, actions);
             } else if state.quick.show_info_modal {
                 render_system_info_modal(ui, state, accent, actions);
+            } else if state.quick.show_calendar_modal {
+                let mut vy = state.quick.calendar_view_year;
+                let mut vm = state.quick.calendar_view_month;
+                let keep_open = crate::widgets::render_calendar_modal(
+                    ui,
+                    &state.host.clock_text,
+                    &state.host.date_text,
+                    &mut vy,
+                    &mut vm,
+                    accent,
+                    actions,
+                    "qm",
+                );
+                state.quick.calendar_view_year = vy;
+                state.quick.calendar_view_month = vm;
+                state.quick.show_calendar_modal = keep_open;
             }
             render_uilib_toast(ui, &state.host.uilib.toast, accent);
         })
@@ -527,10 +597,12 @@ fn render_system_info_modal(
                                 .fg(TEXT_PRIMARY)
                                 .grow(1.0);
                             if ui
-                                .btn_with("qm_info_modal_close", |ui| {
+                                .tap_btn_with("qm_info_modal_close", |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                 })
-                                .p(5.0)
+                                .center()
+                                .min_w(32.0)
+                                .min_h(32.0)
                                 .bg(Color::TRANSPARENT)
                                 .hover_bg(Color::rgba(239, 68, 68, 80))
                                 .bevel_rounded(4.5, 1.3)
@@ -607,7 +679,7 @@ fn render_system_info_modal(
                             info_stat_row(ui, "Frame Cost", &timing_val, EMERALD);
                         }
                     })
-                    .w(380.0)
+                    .w(crate::theme::text_box(380.0))
                     .p(16.0)
                     .gap(7.0)
                     .bg(Color::rgba(15, 19, 28, 248))
@@ -636,11 +708,11 @@ pub(crate) fn qm_header_icon_btn(
     accent: Color,
 ) -> bool {
     let btn = ui
-        .btn_with(id, |ui| {
-            icons::icon(ui, icon, 14.0).fg(if active { accent } else { TEXT_MUTED });
+        .tap_btn_with(id, |ui| {
+            icons::icon(ui, icon, 16.0).fg(if active { accent } else { TEXT_MUTED });
         })
-        .min_w(26.0)
-        .min_h(26.0)
+        .min_w(32.0)
+        .min_h(32.0)
         .center()
         .bg(if active {
             tint_alpha(accent, 50)
@@ -687,7 +759,7 @@ fn render_quick_folder_ext_tab(
     };
 
     let resp = ui
-        .btn_with(&tab_btn_id, |ui| {
+        .tap_btn_with(&tab_btn_id, |ui| {
             ui.row(|ui| {
                 if !tab.icon_key.is_empty() {
                     if let Some(tex) = state.quick_textures.get(&tab.icon_key) {
@@ -732,7 +804,7 @@ fn render_quick_folder_ext_tab(
 
                 if !tab.badge.is_empty() {
                     ui.txt(&tab.badge)
-                        .sz(crate::theme::fs(9.5))
+                        .sz(crate::theme::fs(11.0))
                         .bold()
                         .fg(Color::rgb(12, 18, 28))
                         .bg(accent)
@@ -747,7 +819,7 @@ fn render_quick_folder_ext_tab(
         })
         .min_w(crate::theme::text_box(88.0))
         .max_w(crate::theme::text_box(132.0))
-        .h(crate::theme::text_box(32.0))
+        .h(hit(32.0))
         .px(10.0)
         .py(5.0)
         .bg(bg)
@@ -792,7 +864,7 @@ fn render_quick_native_tab(
     };
 
     let tab_resp = ui
-        .btn_with(&tab_btn_id, |ui| {
+        .tap_btn_with(&tab_btn_id, |ui| {
             ui.row(|ui| {
                 let icon = match tab.kind.as_str() {
                     "home" => icons::HOME,
@@ -858,7 +930,7 @@ fn render_quick_native_tab(
         })
         .min_w(crate::theme::text_box(88.0))
         .max_w(crate::theme::text_box(132.0))
-        .h(crate::theme::text_box(32.0))
+        .h(hit(32.0))
         .px(10.0)
         .py(5.0)
         .bg(bg)
@@ -879,6 +951,10 @@ fn render_quick_native_tab(
     if is_props {
         if let Some(r) = tab_rect {
             state.quick.spotlight_rects.insert("qm_tab_props", r);
+        }
+    } else if tab.kind == "audio" {
+        if let Some(r) = tab_rect {
+            state.quick.spotlight_rects.insert("qm_tab_audio", r);
         }
     }
     let g = crate::widgets::eval_button_gestures(
@@ -978,7 +1054,7 @@ fn render_quick_addon_tabs(
                     };
 
                     let icon_only = state.host.qm_mod_tabs_icon_only;
-                    let mut ext_btn = ui.btn_with(&tab_btn_id, |ui| {
+                    let mut ext_btn = ui.tap_btn_with(&tab_btn_id, |ui| {
                         let row = ui.row(|ui| {
                             if !etab.icon_key.is_empty() {
                                 if let Some(tex) = state.quick_textures.get(&etab.icon_key) {
@@ -1025,7 +1101,7 @@ fn render_quick_addon_tabs(
                             }
                             if !etab.badge.is_empty() {
                                 ui.txt(&etab.badge)
-                                    .sz(crate::theme::fs(9.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .bold()
                                     .fg(Color::rgb(12, 18, 28))
                                     .bg(accent)
@@ -1042,20 +1118,20 @@ fn render_quick_addon_tabs(
                     });
                     if icon_only && etab.badge.is_empty() {
                         ext_btn = ext_btn
-                            .w(crate::theme::text_box(32.0))
-                            .h(crate::theme::text_box(32.0))
+                            .w(hit(32.0))
+                            .h(hit(32.0))
                             .p(5.0);
                     } else if icon_only {
                         ext_btn = ext_btn
-                            .min_w(crate::theme::text_box(50.0))
-                            .h(crate::theme::text_box(32.0))
+                            .min_w(hit(50.0))
+                            .h(hit(32.0))
                             .px(7.0)
                             .py(5.0);
                     } else {
                         ext_btn = ext_btn
                             .min_w(crate::theme::text_box(82.0))
                             .max_w(crate::theme::text_box(142.0))
-                            .h(crate::theme::text_box(32.0))
+                            .h(hit(32.0))
                             .px(9.0)
                             .py(5.0);
                     }
@@ -1086,7 +1162,7 @@ fn render_quick_addon_tabs(
                         (tile_idle_bg(), tile_idle_hover(), border_subtle())
                     };
                     let icon_only = state.host.qm_mod_tabs_icon_only;
-                    let mut tab_btn = ui.btn_with(&tab_btn_id, |ui| {
+                    let mut tab_btn = ui.tap_btn_with(&tab_btn_id, |ui| {
                         let row = ui.row(|ui| {
                             if !tab.icon_key.is_empty() {
                                 if let Some(tex) = state.quick_textures.get(&tab.icon_key) {
@@ -1145,20 +1221,20 @@ fn render_quick_addon_tabs(
                     });
                     if icon_only && tab.status_dots.is_empty() {
                         tab_btn = tab_btn
-                            .w(crate::theme::text_box(32.0))
-                            .h(crate::theme::text_box(32.0))
+                            .w(hit(32.0))
+                            .h(hit(32.0))
                             .p(5.0);
                     } else if icon_only {
                         tab_btn = tab_btn
-                            .min_w(crate::theme::text_box(50.0))
-                            .h(crate::theme::text_box(32.0))
+                            .min_w(hit(50.0))
+                            .h(hit(32.0))
                             .px(7.0)
                             .py(5.0);
                     } else {
                         tab_btn = tab_btn
                             .min_w(crate::theme::text_box(82.0))
                             .max_w(crate::theme::text_box(142.0))
-                            .h(crate::theme::text_box(32.0))
+                            .h(hit(32.0))
                             .px(9.0)
                             .py(5.0);
                     }
@@ -1197,7 +1273,7 @@ fn render_quick_addon_tabs(
             if tabs_scrolled {
                 ui.overlay(|ui| {
                     if ui
-                        .btn_with("qm_uilib_tabs_scroll_home", |ui| {
+                        .tap_btn_with("qm_uilib_tabs_scroll_home", |ui| {
                             icons::icon(ui, icons::BACK, 16.0).fg(accent);
                         })
                         .pos(tr.x, tr.y)
@@ -1250,7 +1326,7 @@ fn render_home_center(
                     if count > 0 {
                         let badge = format!("{count}");
                         ui.txt(&badge)
-                            .sz(crate::theme::fs(10.0))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .fg(Color::rgb(12, 18, 28))
                             .bg(accent)
@@ -1269,6 +1345,13 @@ fn render_home_center(
                 .gap(6.0);
 
                 if !state.host.notifications.is_empty() {
+                    // Grow tightly with notification count up to ~42% of the menu height,
+                    // then scroll so Quick Actions always keeps comfortable tile rows.
+                    let row_h = crate::theme::text_box(46.0);
+                    let rows = state.host.notifications.len() as f32;
+                    let content_h = rows * row_h + (rows - 1.0).max(0.0) * 5.0 + 6.0;
+                    let max_list_h = ((ui.viewport_size()[1] - 160.0) * 0.42).clamp(160.0, 340.0);
+                    let notif_list_h = content_h.clamp(row_h + 6.0, max_list_h);
                     ui.scroll("qm_notifications_scroll", |ui| {
                         for notif in &state.host.notifications {
                             ui.row(|ui| {
@@ -1280,7 +1363,7 @@ fn render_home_center(
                                         .ellipsis();
                                     if !notif.body.is_empty() {
                                         ui.txt(&notif.body)
-                                            .sz(crate::theme::fs(10.0))
+                                            .sz(crate::theme::fs(11.0))
                                             .fg(TEXT_MUTED)
                                             .ellipsis();
                                     }
@@ -1307,14 +1390,15 @@ fn render_home_center(
                                             };
                                             let btn_id = format!("nbtn_{}", btn.id);
                                             if ui
-                                                .btn_with(&btn_id, |ui| {
+                                                .tap_btn_with(&btn_id, |ui| {
                                                     ui.txt(&btn.text)
-                                                        .sz(crate::theme::fs(10.0))
+                                                        .sz(crate::theme::fs(11.0))
                                                         .semibold()
                                                         .fg(TEXT_PRIMARY);
                                                 })
-                                                .px(7.0)
-                                                .py(3.5)
+                                                .center()
+                                                .min_h(32.0)
+                                                .px(9.0)
                                                 .bg(btn_bg)
                                                 .hover_bg(tint_alpha(accent, 80))
                                                 .bd(1.0, btn_bd)
@@ -1334,10 +1418,12 @@ fn render_home_center(
 
                                 let dismiss_id = format!("dismiss_{}", notif.id);
                                 if ui
-                                    .btn_with(&dismiss_id, |ui| {
-                                        icons::icon(ui, icons::CLOSE, 11.0).fg(TEXT_MUTED);
+                                    .tap_btn_with(&dismiss_id, |ui| {
+                                        icons::icon(ui, icons::CLOSE, 13.0).fg(TEXT_MUTED);
                                     })
-                                    .p(3.5)
+                                    .center()
+                                    .min_w(32.0)
+                                    .min_h(32.0)
                                     .bg(Color::TRANSPARENT)
                                     .hover_bg(Color::rgba(239, 68, 68, 70))
                                     .bevel_rounded(3.9, 1.3)
@@ -1351,14 +1437,15 @@ fn render_home_center(
                             })
                             .align_center()
                             .px(8.0)
-                            .py(5.5)
+                            .py(4.0)
                             .gap(6.0)
                             .bg(card_inner_bg())
                             .bd(1.0, border_subtle())
                             .bevel_rounded(6.2, 1.3);
                         }
                     })
-                    .h(crate::theme::text_box(88.0).min(100.0))
+                    .h(notif_list_h)
+                    .w_frac(1.0)
                     .gap(5.0)
                     .p(3.0)
                     .bg(Color::rgba(10, 14, 22, 115))
@@ -1372,7 +1459,7 @@ fn render_home_center(
                             .fg(TEXT_DIM);
                     })
                     .center()
-                    .h(crate::theme::text_box(88.0).min(100.0))
+                    .h(crate::theme::text_box(42.0))
                     .w_frac(1.0)
                     .bg(Color::rgba(10, 14, 22, 90))
                     .bevel_rounded(7.0, 1.3);
@@ -1415,7 +1502,7 @@ fn render_home_center(
                         } else {
                             crate::i18n::t("common.tap_to_swap")
                         };
-                        ui.txt(hint.as_ref()).sz(crate::theme::fs(9.5)).fg(accent);
+                        ui.txt(hint.as_ref()).sz(crate::theme::fs(11.0)).fg(accent);
 
                         let rst = crate::i18n::t("common.reset");
                         if qm_header_icon_btn(
@@ -1732,158 +1819,6 @@ fn render_home_center(
             .bevel_rounded(10.1, 2.0)
             .shadow(14.0, SHADOW_CARD);
             });
-
-            // --- SEPARATE BOTTOM LEFT CARD: MAIN MENU SHORTCUTS ---
-            ui.col(|ui| {
-                ui.row(|ui| {
-                    icons::icon(ui, icons::HOME, 14.0).fg(accent);
-                    let mm_lbl = crate::i18n::t("qm.main_menu");
-                    ui.txt(mm_lbl.as_ref())
-                        .sz(crate::theme::fs(12.0))
-                        .semibold()
-                        .fg(TEXT_PRIMARY);
-                })
-                .align_center()
-                .gap(6.0);
-
-                ui.row(|ui| {
-                    for (id, icon, label_key, page) in [
-                        ("qm_nav_home", icons::HOME, "dock.home", "home"),
-                        ("qm_nav_worlds", icons::WORLD, "dock.worlds", "worlds"),
-                        ("qm_nav_avatars", icons::AVATAR, "dock.avatars", "avatars"),
-                    ] {
-                        let label = crate::i18n::t(label_key);
-                        if ui
-                            .btn_with(id, |ui| {
-                                ui.row(|ui| {
-                                    icons::icon(ui, icon, 15.0).fg(accent);
-                                    ui.txt(label.as_ref())
-                                        .sz(crate::theme::fs(11.0))
-                                        .semibold()
-                                        .fg(TEXT_PRIMARY)
-                                        .ellipsis();
-                                })
-                                .center()
-                                .gap(5.0)
-                                .grow(1.0);
-                            })
-                            .bg(tile_idle_bg())
-                            .hover_bg(tint_alpha(accent, 64))
-                            .bd(1.0, border_subtle())
-                            .min_h(crate::theme::text_box(34.0))
-                            .px(8.0)
-                            .py(4.0)
-                            .bevel_rounded(6.5, 1.3)
-                            .grow(1.0)
-                            .clicked()
-                        {
-                            state.quick.go_home_confirm = false;
-                            push_click(actions);
-                            crate::main_menu::nav_reset_to_tab(state, page, actions);
-                            actions.push(UiAction::OpenMainMenuPage {
-                                page: String::from(page),
-                            });
-                        }
-                    }
-                })
-                .gap(6.0);
-
-                ui.row(|ui| {
-                    for (id, icon, label_key, page) in [
-                        ("qm_nav_friends", icons::PLAYERS, "dock.friends", "friends"),
-                        ("qm_nav_instance", icons::INSTANCE, "mm.instance", "currentInstance"),
-                        ("qm_nav_settings", icons::SETTINGS, "dock.settings", "settings"),
-                    ] {
-                        let is_instance = page == "currentInstance";
-                        let charging = is_instance && state.quick_gestures.is_charging(id);
-                        let label = if charging {
-                            crate::i18n::t("mm.reloading_instance")
-                        } else {
-                            crate::i18n::t(label_key)
-                        };
-                        let resp = ui
-                            .btn_with(id, |ui| {
-                                ui.row(|ui| {
-                                    icons::icon(ui, icon, 15.0)
-                                        .fg(if charging { AMBER } else { accent });
-                                    ui.txt(label.as_ref())
-                                        .sz(crate::theme::fs(11.0))
-                                        .semibold()
-                                        .fg(TEXT_PRIMARY)
-                                        .ellipsis();
-                                })
-                                .center()
-                                .gap(5.0)
-                                .grow(1.0);
-                            })
-                            .bg(tile_idle_bg())
-                            .hover_bg(tint_alpha(accent, 64))
-                            .bd(1.0, border_subtle())
-                            .min_h(crate::theme::text_box(34.0))
-                            .px(8.0)
-                            .py(4.0)
-                            .bevel_rounded(6.5, 1.3)
-                            .grow(1.0);
-
-                        if is_instance {
-                            let hovered = resp.hovered();
-                            let clicked = resp.clicked();
-                            let double_clicked = resp.double_clicked();
-                            let rect = resp.prev_rect();
-                            if hovered {
-                                state.quick.hovered_tooltip =
-                                    crate::i18n::t("mm.current_instance_tip").into_owned();
-                            }
-                            let g = crate::widgets::eval_button_gestures(
-                                &mut state.quick_gestures,
-                                id,
-                                true,
-                                hovered,
-                                clicked,
-                                double_clicked,
-                                false,
-                                Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
-                            );
-                            if g.hold_progress > 0.0 {
-                                crate::widgets::render_long_press_fill(
-                                    ui,
-                                    rect,
-                                    g.hold_progress,
-                                    AMBER,
-                                );
-                            }
-                            if g.long_pressed {
-                                state.quick.go_home_confirm = false;
-                                push_click(actions);
-                                actions.push(UiAction::ContentJoinInstance {
-                                    instance_id: String::from("__current__"),
-                                });
-                            } else if g.clicked {
-                                state.quick.go_home_confirm = false;
-                                push_click(actions);
-                                crate::main_menu::nav_reset_to_tab(state, page, actions);
-                                actions.push(UiAction::OpenMainMenuPage {
-                                    page: String::from(page),
-                                });
-                            }
-                        } else if resp.clicked() {
-                            state.quick.go_home_confirm = false;
-                            push_click(actions);
-                            crate::main_menu::nav_reset_to_tab(state, page, actions);
-                            actions.push(UiAction::OpenMainMenuPage {
-                                page: String::from(page),
-                            });
-                        }
-                    }
-                })
-                .gap(6.0);
-            })
-            .p(10.0)
-            .gap(6.0)
-            .bg(card_bg())
-            .bd(1.0, border_subtle())
-            .bevel_rounded(10.1, 2.0)
-            .shadow(14.0, SHADOW_CARD);
         })
         .grow(1.22)
         .gap(9.0);
@@ -1911,36 +1846,31 @@ fn render_home_center(
                     let qm_modal_open = state.quick.qm_world_modal.is_some()
                         || state.quick.qm_presets_open
                         || state.quick.show_info_modal
+                        || state.quick.show_calendar_modal
                         || state.host.content.group_mod_prompt.is_some()
                         || state.host.uilib.modal.is_some()
                         || state.host.show_whats_new
                         || state.host.update_status.show_modal
                         || state.host.system_alert.is_some();
+                    let modal_msg = crate::i18n::t("aas.modal_active");
                     crate::avatar_settings_view::render_avatar_turntable_stage(
                         ui,
                         state,
                         1,
                         "local",
                         "qm_avatar_turntable_drag",
-                        if qm_modal_open { "Modal active" } else { "" },
+                        if qm_modal_open { modal_msg.as_ref() } else { "" },
                         accent,
                         actions,
                     );
 
                     let has_presets = !state.host.avatar_settings.profiles.is_empty();
-                    let compact_btn = crate::theme::fs(10.0) > 12.0;
-                    let btn_font = crate::theme::fs(10.5).min(12.0);
-                    ui.row(|ui| {
+                    let btn_font = crate::theme::fs(11.0);
+                    let stack_btns = crate::theme::font_scale() > 1.1;
+                    let btn_body = |ui: &mut UiContext| {
                         let presets_resp = ui
-                            .btn_with("qm_btn_outfit_presets", |ui| {
+                            .tap_btn_with("qm_btn_outfit_presets", |ui| {
                                 ui.row(|ui| {
-                                    if !compact_btn {
-                                        icons::icon(ui, icons::AVATAR, 12.5).fg(if has_presets {
-                                            accent
-                                        } else {
-                                            TEXT_DIM
-                                        });
-                                    }
                                     let pr_lbl = crate::i18n::t("qm.presets");
                                     ui.txt(pr_lbl.as_ref())
                                         .sz(btn_font)
@@ -1953,6 +1883,8 @@ fn render_home_center(
                                 .grow(1.0);
                             })
                             .grow(1.0)
+                            .min_h(32.0)
+                            .px(3.0)
                             .py(6.5)
                             .bg(if has_presets {
                                 tint_alpha(accent, 30)
@@ -1973,11 +1905,8 @@ fn render_home_center(
                         }
 
                         let av_set_resp = ui
-                            .btn_with("qm_btn_avatar_settings", |ui| {
+                            .tap_btn_with("qm_btn_avatar_settings", |ui| {
                                 ui.row(|ui| {
-                                    if !compact_btn {
-                                        icons::icon(ui, icons::SLIDERS, 12.5).fg(accent);
-                                    }
                                     let st_lbl = crate::i18n::t("dock.settings");
                                     ui.txt(st_lbl.as_ref())
                                         .sz(btn_font)
@@ -1990,6 +1919,8 @@ fn render_home_center(
                                 .grow(1.0);
                             })
                             .grow(1.0)
+                            .min_h(32.0)
+                            .px(3.0)
                             .py(6.5)
                             .bg(tint_alpha(accent, 38))
                             .hover_bg(tint_alpha(accent, 68))
@@ -2006,11 +1937,14 @@ fn render_home_center(
                                 page: String::from("avatarSettings"),
                             });
                         }
-                    })
-                    .w_frac(1.0)
-                    .gap(5.0);
+                    };
+                    if stack_btns {
+                        ui.col(btn_body).w_frac(1.0).gap(5.0);
+                    } else {
+                        ui.row(btn_body).w_frac(1.0).gap(5.0);
+                    }
                 })
-                .grow(1.15)
+                .grow(1.0)
                 .h_frac(1.0)
                 .p(9.0)
                 .gap(6.0)
@@ -2023,10 +1957,10 @@ fn render_home_center(
                 ui.col(|ui| {
                     let edit_mode = state.quick.qm_pinned_edit;
                     ui.row(|ui| {
-                        icons::icon(ui, icons::PIN, 13.5).fg(accent);
+                        icons::icon(ui, icons::PIN, 14.0).fg(accent);
                         let pin_lbl = crate::i18n::t("qm.pinned");
                         ui.txt(pin_lbl.as_ref())
-                            .sz(crate::theme::fs(11.5))
+                            .sz(crate::theme::fs(12.0))
                             .semibold()
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
@@ -2052,22 +1986,25 @@ fn render_home_center(
                     .align_center()
                     .gap(5.0);
 
-                    // Compact icon-only filter tabs: All | Avatars | Worlds | Props
+                    // Icon filter tabs; the active filter is named underneath so the icons are never a guess.
+                    let filters: [(usize, &str, &str); 4] = [
+                        (0, icons::APPS, "common.all"),
+                        (1, icons::AVATAR, "dock.avatars"),
+                        (2, icons::WORLD, "dock.worlds"),
+                        (3, icons::CUBE, "dock.props"),
+                    ];
                     ui.row(|ui| {
-                        for (idx, ic) in [
-                            (0usize, icons::APPS),
-                            (1usize, icons::AVATAR),
-                            (2usize, icons::WORLD),
-                            (3usize, icons::CUBE),
-                        ] {
+                        for (idx, ic, name_key) in filters {
                             let active = state.quick.qm_pinned_filter == idx;
-                            if ui
-                                .btn_with(&format!("qm_pin_tab_{idx}"), |ui| {
-                                    icons::icon(ui, ic, 13.0)
+                            let resp = ui
+                                .tap_btn_with(&format!("qm_pin_tab_{idx}"), |ui| {
+                                    icons::icon(ui, ic, 15.0)
                                         .fg(if active { accent } else { TEXT_MUTED });
                                 })
+                                .center()
                                 .grow(1.0)
-                                .py(4.0)
+                                .min_w(32.0)
+                                .min_h(32.0)
                                 .bg(if active {
                                     tint_alpha(accent, 44)
                                 } else {
@@ -2075,15 +2012,29 @@ fn render_home_center(
                                 })
                                 .hover_bg(tile_idle_hover())
                                 .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
-                                .bevel_rounded(5.0, 1.2)
-                                .clicked()
-                            {
+                                .bevel_rounded(5.0, 1.2);
+                            if resp.hovered() {
+                                state.quick.hovered_tooltip =
+                                    crate::i18n::t(name_key).into_owned();
+                            }
+                            if resp.clicked() {
                                 push_click(actions);
                                 state.quick.qm_pinned_filter = idx;
                             }
                         }
                     })
                     .gap(4.0);
+                    let active_name = filters
+                        .iter()
+                        .find(|f| f.0 == state.quick.qm_pinned_filter)
+                        .map_or("common.all", |f| f.2);
+                    ui.txt(crate::i18n::t(active_name).as_ref())
+                        .sz(crate::theme::fs(11.0))
+                        .semibold()
+                        .align(TextAlign::Center)
+                        .fg(accent)
+                        .ellipsis()
+                        .w_frac(1.0);
 
                     let filter_idx = state.quick.qm_pinned_filter;
                     let pinned: Vec<crate::state::PinnedContentItem> = state
@@ -2109,7 +2060,7 @@ fn render_home_center(
                                 crate::i18n::t("qm.pinned_empty_filter")
                             };
                             ui.txt(empty_pin.as_ref())
-                            .sz(crate::theme::fs(10.0))
+                            .sz(crate::theme::fs(11.0))
                             .align(TextAlign::Center)
                             .fg(TEXT_DIM)
                             .wrap();
@@ -2127,7 +2078,7 @@ fn render_home_center(
                                 };
                                 ui.row(|ui| {
                                     if ui
-                                        .btn_with(&format!("qm_pin_item_{}_{}", p.kind, p.id), |ui| {
+                                        .tap_btn_with(&format!("qm_pin_item_{}_{}", p.kind, p.id), |ui| {
                                             ui.row(|ui| {
                                                 let has_tex = if let Some(tex) =
                                                     state.quick_textures.get(&p.image_key)
@@ -2196,13 +2147,15 @@ fn render_home_center(
 
                                     if edit_mode
                                         && ui
-                                            .btn_with(
+                                            .tap_btn_with(
                                                 &format!("qm_unpin_{}_{}", p.kind, p.id),
                                                 |ui| {
-                                                    icons::icon(ui, icons::CLOSE, 12.0).fg(RED);
+                                                    icons::icon(ui, icons::CLOSE, 13.0).fg(RED);
                                                 },
                                             )
-                                            .p(5.0)
+                                            .center()
+                                            .min_w(32.0)
+                                            .min_h(32.0)
                                             .bg(tint_alpha(RED, 28))
                                             .hover_bg(tint_alpha(RED, 60))
                                             .bd(1.0, tint_alpha(RED, 140))
@@ -2225,7 +2178,7 @@ fn render_home_center(
                         .no_scrollbar();
                     }
                 })
-                .grow(0.95)
+                .grow(1.0)
                 .h_frac(1.0)
                 .p(9.0)
                 .gap(6.0)
@@ -2277,10 +2230,12 @@ fn render_qm_world_instance_modal(
                                 .ellipsis()
                                 .grow(1.0);
                             if ui
-                                .btn_with("qm_world_modal_close", |ui| {
+                                .tap_btn_with("qm_world_modal_close", |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                 })
-                                .p(5.0)
+                                .center()
+                                .min_w(32.0)
+                                .min_h(32.0)
                                 .bg(Color::TRANSPARENT)
                                 .hover_bg(Color::rgba(239, 68, 68, 80))
                                 .bevel_rounded(4.5, 1.3)
@@ -2293,7 +2248,7 @@ fn render_qm_world_instance_modal(
                         .align_center()
                         .gap(8.0);
 
-                        ui.txt("Privacy").sz(crate::theme::fs(10.5)).semibold().fg(TEXT_MUTED);
+                        ui.txt("Privacy").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_MUTED);
                         let my_groups = state.host.social.my_groups.clone();
                         let creating_inst = state.host.content.creating_instance;
                         let create_err = state.host.content.create_instance_error.clone();
@@ -2314,7 +2269,7 @@ fn render_qm_world_instance_modal(
 
                         ui.row(|ui| {
                             if ui
-                                .btn_with("qm_wm_details", |ui| {
+                                .tap_btn_with("qm_wm_details", |ui| {
                                     ui.txt("World Details")
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
@@ -2412,7 +2367,7 @@ pub fn render_qm_presets_drawer(
                                     staged_profile.as_str()
                                 };
                                 ui.txt(&format!("Preview: {preview_lbl}"))
-                                    .sz(crate::theme::fs(10.0))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(AMBER)
                                     .px(6.0)
@@ -2421,10 +2376,12 @@ pub fn render_qm_presets_drawer(
                                     .r(4.0);
                             }
                             if ui
-                                .btn_with("qm_presets_close", |ui| {
+                                .tap_btn_with("qm_presets_close", |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                 })
-                                .p(6.0)
+                                .center()
+                                .min_w(32.0)
+                                .min_h(32.0)
                                 .bg(tile_idle_bg())
                                 .hover_bg(tile_idle_hover())
                                 .r(6.0)
@@ -2454,7 +2411,7 @@ pub fn render_qm_presets_drawer(
                                              is_staged: bool| {
                                                 let highlighted = is_staged || (!has_staged && is_active);
                                                 if ui
-                                                    .btn_with(id, |ui| {
+                                                    .tap_btn_with(id, |ui| {
                                                         ui.row(|ui| {
                                                             ui.txt(label)
                                                                 .sz(crate::theme::fs(11.5))
@@ -2468,7 +2425,7 @@ pub fn render_qm_presets_drawer(
                                                                 .grow(1.0);
                                                             if is_staged {
                                                                 ui.txt("PREVIEW")
-                                                                    .sz(crate::theme::fs(8.5))
+                                                                    .sz(crate::theme::fs(11.0))
                                                                     .bold()
                                                                     .fg(AMBER)
                                                                     .px(5.0)
@@ -2477,7 +2434,7 @@ pub fn render_qm_presets_drawer(
                                                                     .r(4.0);
                                                             } else if is_active {
                                                                 ui.txt("ACTIVE")
-                                                                    .sz(crate::theme::fs(8.5))
+                                                                    .sz(crate::theme::fs(11.0))
                                                                     .bold()
                                                                     .fg(EMERALD)
                                                                     .px(5.0)
@@ -2567,7 +2524,7 @@ pub fn render_qm_presets_drawer(
                         ui.row(|ui| {
                             if confirm_mode {
                                 if ui
-                                    .btn_with("qm_presets_cancel", |ui| {
+                                    .tap_btn_with("qm_presets_cancel", |ui| {
                                         ui.txt(crate::i18n::t("common.cancel").as_ref())
                                             .sz(crate::theme::fs(11.5))
                                             .semibold()
@@ -2588,7 +2545,7 @@ pub fn render_qm_presets_drawer(
                                 }
 
                                 let confirm_resp = ui
-                                    .btn_with("qm_presets_confirm", |ui| {
+                                    .tap_btn_with("qm_presets_confirm", |ui| {
                                         ui.txt(crate::i18n::t("common.confirm").as_ref())
                                             .sz(crate::theme::fs(11.5))
                                             .bold()
@@ -2617,7 +2574,7 @@ pub fn render_qm_presets_drawer(
                                     state.quick.qm_presets_open = false;
                                 }
                             } else if ui
-                                .btn_with("qm_presets_done", |ui| {
+                                .tap_btn_with("qm_presets_done", |ui| {
                                     ui.txt("Done")
                                         .sz(crate::theme::fs(11.5))
                                         .bold()
@@ -2698,10 +2655,12 @@ pub fn render_group_mod_prompt_modal(
                                 .fg(TEXT_PRIMARY)
                                 .grow(1.0);
                             if ui
-                                .btn_with(&close_id, |ui| {
+                                .tap_btn_with(&close_id, |ui| {
                                     icons::icon(ui, icons::CLOSE, 13.0).fg(TEXT_MUTED);
                                 })
-                                .p(5.0)
+                                .center()
+                                .min_w(32.0)
+                                .min_h(32.0)
                                 .bg(tile_idle_bg())
                                 .hover_bg(tile_idle_hover())
                                 .r(5.0)
@@ -2726,7 +2685,7 @@ pub fn render_group_mod_prompt_modal(
                                         .fg(TEXT_PRIMARY);
                                     if prompt.is_verified {
                                         ui.txt("VERIFIED")
-                                            .sz(crate::theme::fs(9.0))
+                                            .sz(crate::theme::fs(11.0))
                                             .bold()
                                             .fg(EMERALD)
                                             .px(5.0)
@@ -2748,7 +2707,7 @@ pub fn render_group_mod_prompt_modal(
                                 } else {
                                     prompt.instance_name.clone()
                                 };
-                                ui.txt(&label).sz(crate::theme::fs(10.5)).fg(TEXT_MUTED).wrap();
+                                ui.txt(&label).sz(crate::theme::fs(11.0)).fg(TEXT_MUTED).wrap();
                             }
                             let privacy_label = if prompt.privacy.is_empty() {
                                 "group"
@@ -2768,7 +2727,7 @@ pub fn render_group_mod_prompt_modal(
                                     privacy_label
                                 )
                             };
-                            ui.txt(&mod_note).sz(crate::theme::fs(10.5)).fg(TEXT_DIM).wrap();
+                            ui.txt(&mod_note).sz(crate::theme::fs(11.0)).fg(TEXT_DIM).wrap();
                         })
                         .p(10.0)
                         .gap(5.0)
@@ -2778,7 +2737,7 @@ pub fn render_group_mod_prompt_modal(
 
                         ui.row(|ui| {
                             if ui
-                                .btn_with(&cancel_id, |ui| {
+                                .tap_btn_with(&cancel_id, |ui| {
                                     ui.txt(crate::i18n::t("common.cancel").as_ref())
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
@@ -2802,9 +2761,9 @@ pub fn render_group_mod_prompt_modal(
                             }
 
                             if ui
-                                .btn_with(&never_id, |ui| {
+                                .tap_btn_with(&never_id, |ui| {
                                     ui.txt("Don't Ask Again")
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .align(TextAlign::Center)
                                         .fg(TEXT_MUTED)
@@ -2826,7 +2785,7 @@ pub fn render_group_mod_prompt_modal(
                             }
 
                             if ui
-                                .btn_with(&join_id, |ui| {
+                                .tap_btn_with(&join_id, |ui| {
                                     ui.txt("Join Instance")
                                         .sz(crate::theme::fs(11.5))
                                         .bold()

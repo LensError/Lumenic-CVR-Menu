@@ -159,6 +159,12 @@ pub enum UiAction {
         group_id: String,
         drop_portal: bool,
     },
+    ContentQuickJoinWorld {
+        world_id: String,
+    },
+    SetQuickJoinPrivacy {
+        privacy: String,
+    },
     SetInstanceDefaults {
         privacy: String,
         region: String,

@@ -4,16 +4,14 @@ use std::path::{Path, PathBuf};
 
 use lumenic::{App, Color, LoopMode, OffscreenHost, OffscreenSurfaceConfig, UiContext, WindowConfig};
 use lumenic_cvr_ui::main_menu::render_main_menu;
+use lumenic_cvr_ui::mock_data::{
+    build_mock_host, find_content_name, mock_content_detail, mock_uilib_mod_page, mock_user_content,
+    mock_user_detail,
+};
 use lumenic_cvr_ui::quick_menu::render_quick_menu;
 use lumenic_cvr_ui::state::{
-    ActiveWorldItem, ActivityFeedItem, AppState, AvatarSettingEntry, AvatarSettingsSnapshot,
-    ContentBrowserSnapshot, ContentCardItem, ContentCategoryItem, ContentDetailSnapshot,
-    ContentListSnapshot, CvrSettingItem, CvrSettingsSnapshot, FriendEntryItem, HostStateSnapshot,
-    InstanceMemberItem, InstancePlayerItem, MediaSnapshot, NotificationButton, NotificationItem,
-    OnlineFriendItem, PinnedContentItem, SearchResultItem, SocialSnapshot, UiAction, UiLibCategory,
-    UiLibDetailBlock, UiLibElement, UiLibModalSnapshot, UiLibPageSnapshot, UiLibSnapshot, UiLibTab,
-    UixCategorySnapshot, UixCustomControlSnapshot, UixEntrySnapshot, UserBadgeItem,
-    UserContentBucket, UserContentItem, UserDetailSnapshot, UserGroupItem, WorldInstanceItem,
+    AppState, MediaSnapshot, PinnedContentItem, SearchResultItem, UiAction,
+    UiLibModalSnapshot,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -125,6 +123,8 @@ fn mock_world_rgba(index: usize, width: u32, height: u32) -> Vec<u8> {
 fn ensure_mock_art(app: &mut App, state: &mut AppState) {
     let mut keys: Vec<String> = vec![state.host.media.art_key.clone()];
     keys.extend(state.host.online_friends.iter().map(|f| f.image_key.clone()));
+    keys.extend(state.host.social.friends.iter().map(|f| f.image_key.clone()));
+    keys.extend(state.host.social.recent_users.iter().map(|u| u.image_key.clone()));
     keys.extend(state.host.active_worlds.iter().map(|w| w.image_key.clone()));
     for key in keys {
         if key.is_empty() || state.main_textures.get(&key).is_some() {
@@ -195,12 +195,20 @@ struct SnapOpts {
     surface: String,
     tab: Option<String>,
     qm_tab: Option<String>,
+    settings_tab: Option<String>,
+    settings_sub: usize,
+    settings_search: Option<String>,
     user: Option<String>,
     user_tab: u8,
+    friends_filter: usize,
+    messages_filter: Option<String>,
+    no_social: bool,
+    group: bool,
     locale: String,
     font_scale: f32,
     media: String,
     onboarding: bool,
+    calendar: bool,
     transparent: bool,
     out_dir: PathBuf,
 }
@@ -212,12 +220,20 @@ impl Default for SnapOpts {
             surface: String::from("all"),
             tab: None,
             qm_tab: None,
+            settings_tab: None,
+            settings_sub: 0,
+            settings_search: None,
             user: None,
             user_tab: 0,
+            friends_filter: 0,
+            messages_filter: None,
+            no_social: false,
+            group: false,
             locale: String::from("en"),
             font_scale: 1.0,
             media: String::from("playing"),
             onboarding: false,
+            calendar: false,
             transparent: false,
             out_dir: PathBuf::from("../.preview-shots"),
         }
@@ -241,6 +257,17 @@ fn parse_snap_opts() -> SnapOpts {
             "--qm-tab" => {
                 opts.qm_tab = args.next();
             }
+            "--settings-tab" => {
+                opts.settings_tab = args.next();
+            }
+            "--settings-sub" => {
+                if let Some(v) = args.next().and_then(|v| v.parse::<usize>().ok()) {
+                    opts.settings_sub = v;
+                }
+            }
+            "--settings-search" => {
+                opts.settings_search = args.next();
+            }
             "--user" => {
                 opts.user = args.next();
             }
@@ -248,6 +275,20 @@ fn parse_snap_opts() -> SnapOpts {
                 if let Some(v) = args.next().and_then(|v| v.parse::<u8>().ok()) {
                     opts.user_tab = v;
                 }
+            }
+            "--friends-filter" => {
+                if let Some(v) = args.next().and_then(|v| v.parse::<usize>().ok()) {
+                    opts.friends_filter = v;
+                }
+            }
+            "--messages-filter" => {
+                opts.messages_filter = args.next();
+            }
+            "--no-social" => {
+                opts.no_social = true;
+            }
+            "--group" => {
+                opts.group = true;
             }
             "--locale" => {
                 if let Some(v) = args.next() {
@@ -269,6 +310,7 @@ fn parse_snap_opts() -> SnapOpts {
                 }
             }
             "--onboarding" => opts.onboarding = true,
+            "--calendar" => opts.calendar = true,
             "--transparent" => opts.transparent = true,
             "--out" => {
                 if let Some(v) = args.next() {
@@ -376,15 +418,44 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     if let Some(ref tab) = opts.tab {
         ctx.state.main_menu.active_tab = tab.clone();
     }
+    if let Some(ref id) = opts.settings_tab {
+        ctx.state.main_menu.active_tab = String::from("settings");
+        ctx.state.main_menu.settings_tab = lumenic_cvr_ui::settings_view::tab_index(id);
+        ctx.state.main_menu.lumenic_sub_tab = opts.settings_sub;
+        ctx.state.main_menu.safety_sub_tab = opts.settings_sub;
+        ctx.state.main_menu.legal_sub_tab = opts.settings_sub;
+    }
+    if let Some(ref text) = opts.settings_search {
+        ctx.state.main_menu.active_tab = String::from("settings");
+        ctx.state.main_menu.settings_search_input.set_text(text);
+    }
     if let Some(ref tab_id) = opts.qm_tab {
-        let tab_id = if tab_id == "audio" {
-            String::from(lumenic_cvr_ui::quick_audio::AUDIO_TAB_ID)
+        if tab_id == "video" || tab_id == "ext" {
+            rebuild_demo_extensions(ctx, true);
         } else {
-            tab_id.clone()
-        };
-        handle_actions(ctx, vec![UiAction::UiLibSelectTab { tab_id }]);
+            let tab_id = if tab_id == "audio" {
+                String::from(lumenic_cvr_ui::quick_audio::AUDIO_TAB_ID)
+            } else {
+                tab_id.clone()
+            };
+            handle_actions(ctx, vec![UiAction::UiLibSelectTab { tab_id }]);
+        }
+    }
+    ctx.state.main_menu.friends_filter = opts.friends_filter;
+    if let Some(ref f) = opts.messages_filter {
+        ctx.state.main_menu.messages_filter = f.clone();
+    }
+    if opts.group {
+        ctx.state.main_menu.active_tab = String::from("friends");
+        ctx.state.host.social.group_detail = Some(lumenic_cvr_ui::mock_data::mock_group_detail());
+    }
+    if opts.no_social {
+        ctx.state.host.social.friends.clear();
+        ctx.state.host.social.recent_users.clear();
+        ctx.state.host.notifications.clear();
     }
     if let Some(ref user_id) = opts.user {
+        ctx.state.main_menu.active_tab = String::from("friends");
         ctx.state.main_menu.user_detail_tab = opts.user_tab.into();
         handle_actions(
             ctx,
@@ -408,6 +479,10 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
         ctx.state.main_menu.onboarding_stage =
             lumenic_cvr_ui::state::OnboardingStage::SpotlightTour(0);
     }
+    if opts.calendar {
+        ctx.state.main_menu.calendar_modal_open = true;
+        ctx.state.quick.show_calendar_modal = true;
+    }
 
     let clear = if opts.transparent {
         Color::TRANSPARENT
@@ -416,15 +491,20 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     };
 
     let mut host = OffscreenHost::new().map_err(|e| format!("OffscreenHost::new: {e}"))?;
+    let settings_tag = opts.settings_tab.as_ref().map(|t| format!("settings_{t}{}", opts.settings_sub));
     let tag = match (&opts.user, opts.tab.as_deref(), opts.qm_tab.as_deref()) {
+        (None, _, None) if opts.settings_search.is_some() => String::from("settings_search"),
+        (None, _, None) if settings_tag.is_some() => settings_tag.clone().unwrap_or_default(),
         (Some(_), _, _) => format!("user{}", opts.user_tab),
-        (None, t, Some(q)) => format!("{}_{q}", t.unwrap_or("home")),
+        (None, t, Some(q)) => format!("{}_{}", t.unwrap_or("home"), q.replace(':', "_")),
         (None, t, None) => t.unwrap_or("home").to_string(),
     };
 
     if opts.surface == "main" || opts.surface == "all" {
         let filename = if opts.onboarding {
             format!("main_onboarding_{}.png", opts.locale)
+        } else if opts.calendar {
+            format!("main_calendar_{}.png", opts.locale)
         } else {
             format!("main_{}_{}.png", tag, opts.locale)
         };
@@ -440,7 +520,11 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     }
 
     if opts.surface == "quick" || opts.surface == "all" {
-        let filename = format!("quick_{}_{}.png", tag, opts.locale);
+        let filename = if opts.calendar {
+            format!("quick_calendar_{}.png", opts.locale)
+        } else {
+            format!("quick_{}_{}.png", tag, opts.locale)
+        };
         render_surface_png(
             &mut host,
             &mut ctx.state,
@@ -987,85 +1071,7 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                 ctx.last_action = format!("Unpinned {id}");
             }
             UiAction::ContentLoadDetail { kind, id } => {
-                let name = find_content_name(&ctx.state.host.content, &kind, &id);
-                ctx.state.host.content.detail = Some(ContentDetailSnapshot {
-                    kind: kind.clone(),
-                    id: id.clone(),
-                    name,
-                    description: String::from(
-                        "Mock item preview inside the LumenicMenu WebAssembly demo.",
-                    ),
-                    author_name: String::from("LensError"),
-                    uploaded_at: String::from("2026-09-14"),
-                    updated_at: String::from("2026-11-20"),
-                    file_size_text: String::from("24.8 MB"),
-                    platforms: vec![String::from("PC"), String::from("Quest")],
-                    tags: vec![
-                        String::from("Loud Audio"),
-                        String::from("Long Range Audio"),
-                        String::from("Flashing Effects"),
-                    ],
-                    has_3d_preview: kind == "avatar",
-                    is_public: true,
-                    can_use: true,
-                    categories: vec![String::from("Public"), String::from("Featured")],
-                    instances: if kind == "world" {
-                        let sample_members: Vec<InstanceMemberItem> = [
-                            "LensError",
-                            "Kuro",
-                            "Sora_VR",
-                            "PixelFox",
-                            "ExtremelyLongUsernameExample",
-                            "Neko",
-                            "Valkyrie",
-                            "Driftwood_99",
-                            "Mochi",
-                            "StarlightChaser",
-                            "Zero",
-                            "LumenicTester",
-                        ]
-                        .iter()
-                        .enumerate()
-                        .map(|(i, n)| InstanceMemberItem {
-                            id: format!("usr-{i}"),
-                            name: String::from(*n),
-                            image_key: String::new(),
-                        })
-                        .collect();
-                        vec![
-                            WorldInstanceItem {
-                                id: String::from("inst-1"),
-                                name: String::from("Obsidian Loft #4821"),
-                                player_count: 14,
-                                max_players: 32,
-                                region: String::from("EU"),
-                                members: sample_members,
-                            },
-                            WorldInstanceItem {
-                                id: String::from("inst-2"),
-                                name: String::from("Obsidian Loft #9012"),
-                                player_count: 2,
-                                max_players: 24,
-                                region: String::from("US"),
-                                members: vec![
-                                    InstanceMemberItem {
-                                        id: String::from("usr-a"),
-                                        name: String::from("ModeratelyLongUsername"),
-                                        image_key: String::new(),
-                                    },
-                                    InstanceMemberItem {
-                                        id: String::from("usr-b"),
-                                        name: String::from("Aria"),
-                                        image_key: String::new(),
-                                    },
-                                ],
-                            },
-                        ]
-                    } else {
-                        Vec::new()
-                    },
-                    ..Default::default()
-                });
+                ctx.state.host.content.detail = Some(mock_content_detail(&ctx.state.host.content, &kind, &id));
                 ctx.last_action = format!("Opened {kind} detail");
             }
             UiAction::ContentCloseDetail => {
@@ -1120,84 +1126,7 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                 ctx.last_action = format!("Search: {query}");
             }
             UiAction::SocialLoadUserDetail { user_id } => {
-                let friend = ctx
-                    .state
-                    .host
-                    .social
-                    .friends
-                    .iter()
-                    .find(|f| f.id == user_id);
-                let player = ctx
-                    .state
-                    .host
-                    .social
-                    .instance_players
-                    .iter()
-                    .find(|p| p.id == user_id);
-                let name = friend
-                    .map(|f| f.name.clone())
-                    .or_else(|| player.map(|p| p.name.clone()))
-                    .unwrap_or_else(|| String::from("Player"));
-                ctx.state.host.social.user_detail = Some(UserDetailSnapshot {
-                    id: user_id.clone(),
-                    name,
-                    rank: player
-                        .map(|p| p.rank.clone())
-                        .unwrap_or_else(|| String::from("Community Guide")),
-                    pronouns: String::from("they/them"),
-                    bio: String::from("Mock user profile in the LumenicMenu WASM demo."),
-                    featured_badge: String::from("Early Supporter"),
-                    featured_group: String::from("Lumenic Testers"),
-                    avatar_name: String::from("Slate Runner v2"),
-                    online_state: friend.map(|f| f.is_online).unwrap_or(true),
-                    is_connected: friend.map(|f| f.is_connected).unwrap_or(true),
-                    is_friend: friend.is_some(),
-                    is_local: player.map(|p| p.is_local).unwrap_or(false),
-                    voice_volume: 100,
-                    instance_id: String::from("inst-1"),
-                    instance_name: String::from("Obsidian Loft #4821"),
-                    instance_region: String::from("EU"),
-                    instance_player_count: 14,
-                    instance_max_players: 32,
-                    world_id: String::from("world-1"),
-                    world_name: String::from("Obsidian Loft"),
-                    instance_members: [
-                        "LensError",
-                        "Kuro",
-                        "Sora_VR",
-                        "PixelFox",
-                        "ExtremelyLongUsernameExample",
-                        "Neko",
-                        "Valkyrie",
-                        "Driftwood_99",
-                        "Mochi",
-                        "StarlightChaser",
-                    ]
-                    .iter()
-                    .enumerate()
-                    .map(|(i, n)| InstanceMemberItem {
-                        id: format!("u-inst-{i}"),
-                        name: String::from(*n),
-                        image_key: String::new(),
-                    })
-                    .collect(),
-                    badges: vec![UserBadgeItem {
-                        id: String::from("badge-1"),
-                        name: String::from("Early Supporter"),
-                        description: String::from("Supported ChilloutVR."),
-                        featured: true,
-                        ..Default::default()
-                    }],
-                    groups: vec![UserGroupItem {
-                        id: String::from("grp-1"),
-                        name: String::from("Lumenic Testers"),
-                        tag: String::from("LMN"),
-                        member_count: 48,
-                        is_featured: true,
-                        ..Default::default()
-                    }],
-                    ..Default::default()
-                });
+                ctx.state.host.social.user_detail = Some(mock_user_detail(&ctx.state.host, &user_id));
                 ctx.last_action = format!("Opened user {user_id}");
             }
             UiAction::SocialLoadUserContent { user_id, kind } => {
@@ -1215,42 +1144,7 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                         "props" => &mut detail.content_props,
                         _ => return,
                     };
-                    let (prefix, names, icon) = match kind.as_str() {
-                        "avatars" => (
-                            "avatar",
-                            ["Slate Runner v2", "Night Shift", "Arcade Pilot", "Cozy"],
-                            "Avatar",
-                        ),
-                        "worlds" => (
-                            "world",
-                            [
-                                "Obsidian Loft",
-                                "Neon Garden",
-                                "Quiet Station",
-                                "Cloud Deck",
-                            ],
-                            "World",
-                        ),
-                        _ => (
-                            "prop",
-                            ["Portal Camera", "Desk Toy", "Neon Sign", "Coffee Mug"],
-                            "Prop",
-                        ),
-                    };
-                    *bucket = UserContentBucket {
-                        loading: false,
-                        loaded: true,
-                        error: String::new(),
-                        items: names
-                            .iter()
-                            .enumerate()
-                            .map(|(idx, name)| UserContentItem {
-                                id: format!("{prefix}-{idx}"),
-                                name: format!("{name} {icon}"),
-                                image_key: String::new(),
-                            })
-                            .collect(),
-                    };
+                    *bucket = mock_user_content(&kind);
                 }
                 ctx.last_action = format!("Loaded public {kind} for {user_id}");
             }
@@ -1405,6 +1299,17 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
             UiAction::SetQmPresetConfirmMode { mode } => {
                 ctx.state.host.qm_preset_confirm_mode = mode;
             }
+            UiAction::SetQuickJoinPrivacy { privacy } => {
+                ctx.state.host.quick_join_privacy = privacy.clone();
+                ctx.last_action = format!("Quick Join fallback privacy -> {privacy}");
+            }
+            UiAction::ContentQuickJoinWorld { world_id } => {
+                ctx.last_action = format!(
+                    "Quick Join world {world_id} (fallback: {} / {})",
+                    ctx.state.host.quick_join_privacy,
+                    ctx.state.host.default_instance_region
+                );
+            }
             UiAction::SetPanelOpacity { opacity } => {
                 ctx.state.host.panel_opacity = opacity.clamp(0.5, 1.0);
             }
@@ -1436,725 +1341,6 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
     }
 }
 
-fn find_content_name(content: &ContentBrowserSnapshot, kind: &str, id: &str) -> String {
-    let list = match kind {
-        "world" => &content.worlds.items,
-        "avatar" => &content.avatars.items,
-        _ => &content.props.items,
-    };
-    list.iter()
-        .find(|i| i.id == id)
-        .map(|i| i.name.clone())
-        .unwrap_or_else(|| id.to_string())
-}
-
-fn mock_uilib_mod_page(host: &HostStateSnapshot) -> UiLibPageSnapshot {
-    UiLibPageSnapshot {
-        id: String::from("lumenic_mod_page"),
-        title: String::from("LensErrorsMods"),
-        subtitle: String::from("UILib Compatibility Demo"),
-        mod_name: String::from("LumenicMenu"),
-        can_go_back: false,
-        top_sliders: vec![UiLibElement {
-            id: String::from("uilib_scale"),
-            kind: String::from("slider"),
-            label: String::from("Demo Overlay Opacity"),
-            float_val: 0.85,
-            min_val: 0.2,
-            max_val: 1.0,
-            default_val: 0.85,
-            allow_reset: true,
-            decimals: 2,
-            ..Default::default()
-        }],
-        categories: vec![UiLibCategory {
-            id: String::from("cat_demo"),
-            name: String::from("UILib Elements"),
-            show_header: true,
-            can_collapse: true,
-            collapsed: false,
-            elements: vec![
-                UiLibElement {
-                    id: String::from("uilib_toast_btn"),
-                    kind: String::from("button"),
-                    label: String::from("Show Toast"),
-                    tooltip: String::from("Triggers a UILib toast banner"),
-                    ..Default::default()
-                },
-                UiLibElement {
-                    id: String::from("uilib_modal_btn"),
-                    kind: String::from("button"),
-                    label: String::from("Open Confirm Modal"),
-                    tooltip: String::from("Opens a UILib confirmation dialog"),
-                    ..Default::default()
-                },
-                UiLibElement {
-                    id: String::from("uilib_toggle_1"),
-                    kind: String::from("toggle"),
-                    label: String::from("Enable Sample Toggle"),
-                    bool_val: !host.is_muted,
-                    ..Default::default()
-                },
-                UiLibElement {
-                    id: String::from("uilib_text_1"),
-                    kind: String::from("text_block"),
-                    label: String::from("Status"),
-                    lines: vec![
-                        String::from("UILib tabs, sliders, toggles, toasts, and modals"),
-                        String::from("are rendered natively in Rust via lumenic."),
-                    ],
-                    detail_blocks: vec![UiLibDetailBlock {
-                        header: String::from("Bridge"),
-                        text: String::from("Active"),
-                        badge: true,
-                    }],
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        }],
-        ..Default::default()
-    }
-}
-
-fn build_mock_host() -> HostStateSnapshot {
-    let worlds = vec![
-        ContentCardItem {
-            id: String::from("w-1"),
-            name: String::from("Obsidian Loft"),
-            image_key: String::new(),
-            player_count: 14,
-        },
-        ContentCardItem {
-            id: String::from("w-2"),
-            name: String::from("Rainy Rooftop"),
-            image_key: String::new(),
-            player_count: 9,
-        },
-        ContentCardItem {
-            id: String::from("w-3"),
-            name: String::from("Neon Arcade"),
-            image_key: String::new(),
-            player_count: 22,
-        },
-        ContentCardItem {
-            id: String::from("w-4"),
-            name: String::from("Quiet Library"),
-            image_key: String::new(),
-            player_count: 4,
-        },
-        ContentCardItem {
-            id: String::from("w-5"),
-            name: String::from("Orbital Station 04"),
-            image_key: String::new(),
-            player_count: 11,
-        },
-        ContentCardItem {
-            id: String::from("w-6"),
-            name: String::from("Alpine Cabin"),
-            image_key: String::new(),
-            player_count: 7,
-        },
-    ];
-
-    let avatars = vec![
-        ContentCardItem {
-            id: String::from("a-1"),
-            name: String::from("Slate Runner v2"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("a-2"),
-            name: String::from("Kestrel Synth"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("a-3"),
-            name: String::from("Mono Hooded"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("a-4"),
-            name: String::from("Vespera"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-    ];
-
-    let props = vec![
-        ContentCardItem {
-            id: String::from("p-1"),
-            name: String::from("Portable Mirror"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("p-2"),
-            name: String::from("Laser Pointer"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("p-3"),
-            name: String::from("Acoustic Guitar"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("p-4"),
-            name: String::from("Desk Lamp"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-    ];
-
-    let mut host = HostStateSnapshot {
-        is_vr: false,
-        user_id: String::from("usr-local"),
-        username: String::from("LensError"),
-        user_rank: String::from("Legend"),
-        cvr_version: String::from("2026r183"),
-        cvr_branch: String::from("Live"),
-        world_name: String::from("Obsidian Loft"),
-        clock_text: String::from("18:24"),
-        date_text: String::from("Mon, Nov 23"),
-        fps: 120,
-        game_ping: 24,
-        voice_ping: 18,
-        flight_allowed: true,
-        fbt_available: true,
-        audio: lumenic_cvr_ui::state::AudioMix {
-            levels: [85, 90, 40, 55, 60, 65],
-            focus_mode: true,
-            ..Default::default()
-        },
-        colorize_menu: false,
-        accent_r: 168,
-        accent_g: 85,
-        accent_b: 247,
-        accent2_r: 56,
-        accent2_g: 189,
-        accent2_b: 248,
-        featured_badge: String::from("Early Supporter"),
-        featured_group: String::from("Lumenic Testers"),
-        instance_name: String::from("Obsidian Loft #4821"),
-        instance_privacy: String::from("Friends+"),
-        instance_owner: String::from("LensError"),
-        instance_max_props: 20,
-        gs_version: String::from("GS-4.12"),
-        instance_uptime_mins: 42,
-        instance_players: 14,
-        notifications: vec![NotificationItem {
-            id: String::from("notif-1"),
-            title: String::from("Invite from Kestrel"),
-            body: String::from("Join Rainy Rooftop #1042 (Friends+)"),
-            category: String::from("Invite"),
-            buttons: vec![
-                NotificationButton {
-                    id: String::from("accept-1"),
-                    text: String::from("Accept"),
-                    is_accept: true,
-                    is_decline: false,
-                },
-                NotificationButton {
-                    id: String::from("decline-1"),
-                    text: String::from("Decline"),
-                    is_accept: false,
-                    is_decline: true,
-                },
-            ],
-        }],
-        online_friends: vec![
-            OnlineFriendItem {
-                id: String::from("u-1"),
-                name: String::from("Kestrel"),
-                world_name: String::from("Rainy Rooftop"),
-                status: String::from("In Instance"),
-                image_key: String::from("mock:pfp:0"),
-            },
-            OnlineFriendItem {
-                id: String::from("u-2"),
-                name: String::from("Maren"),
-                world_name: String::from("Obsidian Loft"),
-                status: String::from("Here"),
-                image_key: String::from("mock:pfp:1"),
-            },
-            OnlineFriendItem {
-                id: String::from("u-3"),
-                name: String::from("Taro"),
-                world_name: String::from("Neon Arcade"),
-                status: String::from("In Instance"),
-                image_key: String::new(),
-            },
-        ],
-        active_worlds: vec![
-            ActiveWorldItem {
-                id: String::from("w-3"),
-                name: String::from("Neon Arcade"),
-                player_count: 22,
-                region: String::from("EU"),
-                image_key: String::from("mock:world:0"),
-            },
-            ActiveWorldItem {
-                id: String::from("w-1"),
-                name: String::from("Obsidian Loft"),
-                player_count: 14,
-                region: String::from("EU"),
-                image_key: String::from("mock:world:1"),
-            },
-            ActiveWorldItem {
-                id: String::from("w-5"),
-                name: String::from("Orbital Station 04"),
-                player_count: 11,
-                region: String::from("US"),
-                image_key: String::new(),
-            },
-        ],
-        activity_feed: vec![
-            ActivityFeedItem {
-                id: String::from("act-1"),
-                title: String::from("Joined Obsidian Loft #4821"),
-                detail: String::from("Friends+ (EU)"),
-                time_text: String::from("42m ago"),
-                kind: String::from("instance"),
-            },
-            ActivityFeedItem {
-                id: String::from("act-2"),
-                title: String::from("Kestrel came online"),
-                detail: String::from("Rainy Rooftop"),
-                time_text: String::from("12m ago"),
-                kind: String::from("friend"),
-            },
-        ],
-        media: MediaSnapshot {
-            supported: true,
-            has_session: true,
-            title: String::from("Midnight City"),
-            artist: String::from("M83"),
-            album: String::from("Hurry Up, We're Dreaming"),
-            source: String::from("Spotify"),
-            playback_state: String::from("Playing"),
-            ..Default::default()
-        },
-        uilib: UiLibSnapshot {
-            tabs: vec![
-                UiLibTab {
-                    id: String::from("home"),
-                    label: String::from("Home"),
-                    mod_name: String::from("Core"),
-                    active: true,
-                    kind: String::from("home"),
-                    ..Default::default()
-                },
-                UiLibTab {
-                    id: String::from("players"),
-                    label: String::from("Players"),
-                    mod_name: String::from("Core"),
-                    kind: String::from("players"),
-                    ..Default::default()
-                },
-                UiLibTab {
-                    id: String::from("props"),
-                    label: String::from("Props"),
-                    mod_name: String::from("Core"),
-                    kind: String::from("props"),
-                    ..Default::default()
-                },
-                UiLibTab {
-                    id: String::from("toolbox"),
-                    label: String::from("ToolBox"),
-                    mod_name: String::from("CVR"),
-                    kind: String::from("toolbox"),
-                    ..Default::default()
-                },
-                UiLibTab {
-                    id: String::from(lumenic_cvr_ui::quick_audio::AUDIO_TAB_ID),
-                    label: String::from("Audio"),
-                    mod_name: String::from("Audio"),
-                    kind: String::from("audio"),
-                    ..Default::default()
-                },
-                UiLibTab {
-                    id: String::from("mod:lumenic"),
-                    label: String::from("LensErrorsMods"),
-                    mod_name: String::from("LumenicMenu"),
-                    kind: String::from("mod"),
-                    ..Default::default()
-                },
-                UiLibTab {
-                    id: String::from("mod:bettersit"),
-                    label: String::from("BetterSit"),
-                    mod_name: String::from("BetterSit"),
-                    kind: String::from("mod"),
-                    ..Default::default()
-                },
-                UiLibTab {
-                    id: String::from("mod:worldtools"),
-                    label: String::from("World Tools"),
-                    mod_name: String::from("WorldTools"),
-                    kind: String::from("mod"),
-                    ..Default::default()
-                },
-                UiLibTab {
-                    id: String::from("mod:avatarmotion"),
-                    label: String::from("Avatar Motion Extras"),
-                    mod_name: String::from("AvatarMotion"),
-                    kind: String::from("mod"),
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        },
-        uix_available: true,
-        uix_categories: vec![UixCategorySnapshot {
-            id: String::from("LumenicMenu"),
-            display_name: String::from("LumenicMenu"),
-            entries: vec![
-                UixEntrySnapshot {
-                    id: String::from("EnableMainMenu"),
-                    display_name: String::from("Enable Main Menu"),
-                    description: String::from("Use Lumenic for the Main Menu"),
-                    kind: String::from("bool"),
-                    bool_val: true,
-                    ..Default::default()
-                },
-                UixEntrySnapshot {
-                    id: String::from("EnableQuickMenu"),
-                    display_name: String::from("Enable Quick Menu"),
-                    description: String::from("Use Lumenic for the Quick Menu"),
-                    kind: String::from("bool"),
-                    bool_val: true,
-                    ..Default::default()
-                },
-                UixEntrySnapshot {
-                    id: String::from("MaxRefreshHz"),
-                    display_name: String::from("Max Refresh Hz"),
-                    description: String::from("Offscreen UI frame rate cap"),
-                    kind: String::from("slider"),
-                    num_val: 60.0,
-                    min_val: 15.0,
-                    max_val: 144.0,
-                    snap_val: 1.0,
-                    is_int: true,
-                    ..Default::default()
-                },
-                UixEntrySnapshot {
-                    id: String::from("UiSoundPack"),
-                    display_name: String::from("UI Sound Pack"),
-                    description: String::from("Click audio feedback style"),
-                    kind: String::from("enum"),
-                    enum_options: vec![
-                        String::from("Glass"),
-                        String::from("Click"),
-                        String::from("None"),
-                    ],
-                    enum_index: 0,
-                    ..Default::default()
-                },
-            ],
-            custom_controls: vec![UixCustomControlSnapshot {
-                global_id: 1,
-                kind: String::from("label"),
-                text: String::from("Mock UIExpansionKit reflection bridge"),
-                bool_val: false,
-            }],
-            ..Default::default()
-        }],
-        content: ContentBrowserSnapshot {
-            categories_loaded: true,
-            pinned_items: vec![
-                PinnedContentItem {
-                    kind: String::from("avatar"),
-                    id: String::from("a-1"),
-                    name: String::from("Slate Runner v2"),
-                    image_key: String::new(),
-                },
-                PinnedContentItem {
-                    kind: String::from("world"),
-                    id: String::from("w-1"),
-                    name: String::from("Obsidian Loft"),
-                    image_key: String::new(),
-                },
-                PinnedContentItem {
-                    kind: String::from("prop"),
-                    id: String::from("p-1"),
-                    name: String::from("Portable Mirror"),
-                    image_key: String::new(),
-                },
-                PinnedContentItem {
-                    kind: String::from("world"),
-                    id: String::from("w-3"),
-                    name: String::from("Neon Arcade"),
-                    image_key: String::new(),
-                },
-            ],
-            world_categories: vec![
-                ContentCategoryItem {
-                    key: String::from("active"),
-                    name: String::from("Active"),
-                    is_system: true,
-                    is_recent: false,
-                },
-                ContentCategoryItem {
-                    key: String::from("recent"),
-                    name: String::from("Recently Visited"),
-                    is_system: true,
-                    is_recent: true,
-                },
-            ],
-            avatar_categories: vec![ContentCategoryItem {
-                key: String::from("mine"),
-                name: String::from("My Avatars"),
-                is_system: true,
-                is_recent: false,
-            }],
-            prop_categories: vec![ContentCategoryItem {
-                key: String::from("mine"),
-                name: String::from("My Props"),
-                is_system: true,
-                is_recent: false,
-            }],
-            worlds: ContentListSnapshot {
-                category_key: String::from("active"),
-                is_system: true,
-                page: 1,
-                total_pages: 1,
-                loaded_once: true,
-                items: worlds.clone(),
-                ..Default::default()
-            },
-            avatars: ContentListSnapshot {
-                category_key: String::from("mine"),
-                is_system: true,
-                page: 1,
-                total_pages: 1,
-                loaded_once: true,
-                items: avatars.clone(),
-                ..Default::default()
-            },
-            props: ContentListSnapshot {
-                category_key: String::from("mine"),
-                is_system: true,
-                page: 1,
-                total_pages: 1,
-                loaded_once: true,
-                items: props.clone(),
-                ..Default::default()
-            },
-            discover_worlds: worlds.into_iter().take(3).collect(),
-            discover_avatars: avatars.into_iter().take(3).collect(),
-            discover_props: props.into_iter().take(3).collect(),
-            discover_loaded: true,
-            ..Default::default()
-        },
-        social: SocialSnapshot {
-            friends: vec![
-                FriendEntryItem {
-                    id: String::from("u-1"),
-                    name: String::from("Kestrel"),
-                    is_online: true,
-                    is_connected: true,
-                    instance_id: String::from("inst-9"),
-                    instance_name: String::from("Rainy Rooftop #1042"),
-                    ..Default::default()
-                },
-                FriendEntryItem {
-                    id: String::from("u-2"),
-                    name: String::from("Maren"),
-                    is_online: true,
-                    is_connected: true,
-                    instance_id: String::from("inst-1"),
-                    instance_name: String::from("Obsidian Loft #4821"),
-                    ..Default::default()
-                },
-                FriendEntryItem {
-                    id: String::from("u-3"),
-                    name: String::from("Taro"),
-                    is_online: true,
-                    is_connected: true,
-                    instance_id: String::from("inst-4"),
-                    instance_name: String::from("Neon Arcade #331"),
-                    ..Default::default()
-                },
-                FriendEntryItem {
-                    id: String::from("u-4"),
-                    name: String::from("Nori"),
-                    is_online: false,
-                    is_connected: false,
-                    ..Default::default()
-                },
-            ],
-            instance_players: vec![
-                InstancePlayerItem {
-                    id: String::from("usr-local"),
-                    name: String::from("LensError"),
-                    rank: String::from("Legend"),
-                    is_local: true,
-                    ..Default::default()
-                },
-                InstancePlayerItem {
-                    id: String::from("u-2"),
-                    name: String::from("Maren"),
-                    rank: String::from("Community Guide"),
-                    is_friend: true,
-                    ..Default::default()
-                },
-                InstancePlayerItem {
-                    id: String::from("u-5"),
-                    name: String::from("Sora"),
-                    rank: String::from("User"),
-                    ..Default::default()
-                },
-            ],
-            my_groups: vec![UserGroupItem {
-                id: String::from("grp-1"),
-                name: String::from("Lumenic Testers"),
-                tag: String::from("LMN"),
-                member_count: 48,
-                is_owner: true,
-                is_featured: true,
-                ..Default::default()
-            }],
-            ..Default::default()
-        },
-        cvr_settings: CvrSettingsSnapshot {
-            items: vec![
-                CvrSettingItem {
-                    key: String::from("GraphicsFramerateCap"),
-                    label: String::from("Framerate Cap"),
-                    tooltip: String::from("Maximum desktop frame rate"),
-                    category: String::from("Graphics"),
-                    group: String::from("Rendering"),
-                    kind: String::from("int_slider"),
-                    int_val: 144,
-                    min_val: 30,
-                    max_val: 240,
-                    unit: String::from("FPS"),
-                    ..Default::default()
-                },
-                CvrSettingItem {
-                    key: String::from("GraphicsShadows"),
-                    label: String::from("Dynamic Shadows"),
-                    tooltip: String::from("Enable real-time world and avatar shadows"),
-                    category: String::from("Graphics"),
-                    group: String::from("Rendering"),
-                    kind: String::from("bool"),
-                    bool_val: true,
-                    ..Default::default()
-                },
-                CvrSettingItem {
-                    key: String::from("AudioVoiceVolume"),
-                    label: String::from("Player Voice Volume"),
-                    tooltip: String::from("Incoming voice chat volume"),
-                    category: String::from("Audio"),
-                    group: String::from("Voice"),
-                    kind: String::from("int_slider"),
-                    int_val: 90,
-                    min_val: 0,
-                    max_val: 100,
-                    unit: String::from("%"),
-                    ..Default::default()
-                },
-                CvrSettingItem {
-                    key: String::from("AudioNoiseGate"),
-                    label: String::from("Microphone Noise Suppression"),
-                    tooltip: String::from("Filter background fan and keyboard noise"),
-                    category: String::from("Audio"),
-                    group: String::from("Microphone"),
-                    kind: String::from("bool"),
-                    bool_val: true,
-                    ..Default::default()
-                },
-                CvrSettingItem {
-                    key: String::from("VrComfortTurning"),
-                    label: String::from("Snap Turning"),
-                    tooltip: String::from("Use discrete snap angles instead of smooth turn"),
-                    category: String::from("VR"),
-                    group: String::from("Locomotion"),
-                    kind: String::from("bool"),
-                    bool_val: false,
-                    ..Default::default()
-                },
-                CvrSettingItem {
-                    key: String::from("SafetyNameplates"),
-                    label: String::from("Show Nameplates"),
-                    tooltip: String::from("Display floating player nameplates"),
-                    category: String::from("Safety"),
-                    group: String::from("HUD"),
-                    kind: String::from("bool"),
-                    bool_val: true,
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        },
-        avatar_settings: AvatarSettingsSnapshot {
-            auto_apply: true,
-            current_profile: String::from("Default"),
-            avatar_height: 1.65,
-            initial_height: 1.65,
-            scale_min: 0.2,
-            scale_max: 5.0,
-            scaling_allowed: true,
-            profiles: vec![String::from("Casual"), String::from("Club")],
-            entries: vec![
-                AvatarSettingEntry {
-                    name: String::from("Jacket"),
-                    param: String::from("Jacket"),
-                    kind: String::from("toggle"),
-                    val_x: 1.0,
-                    ..Default::default()
-                },
-                AvatarSettingEntry {
-                    name: String::from("Visor Glow"),
-                    param: String::from("VisorGlow"),
-                    kind: String::from("slider"),
-                    val_x: 0.75,
-                    min_x: 0.0,
-                    max_x: 1.0,
-                    ..Default::default()
-                },
-                AvatarSettingEntry {
-                    name: String::from("Accent Hue"),
-                    param: String::from("AccentHue"),
-                    kind: String::from("slider"),
-                    val_x: 0.52,
-                    min_x: 0.0,
-                    max_x: 1.0,
-                    ..Default::default()
-                },
-                AvatarSettingEntry {
-                    name: String::from("Outfits"),
-                    param: String::from("Outfit"),
-                    kind: String::from("dropdown"),
-                    val_x: 1.0,
-                    options: vec![
-                        String::from("Rave Top"),
-                        String::from("Rave Top Black"),
-                        String::from("Knit Top"),
-                        String::from("Ice Crop"),
-                        String::from("Ripped Top"),
-                        String::from("Neon Top"),
-                        String::from("Bisque Top"),
-                        String::from("Bisque Top Alt"),
-                    ],
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-
-    host.content.instance_detail = None;
-    host.social.user_detail = None;
-    host.social.group_detail = None;
-    let _ = InstanceMemberItem::default();
-    host
-}
 
 fn rebuild_demo_extensions(ctx: &mut DemoContext, open_video_tab: bool) {
     use lumenic_cvr_ui::ext::{

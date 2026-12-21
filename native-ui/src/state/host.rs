@@ -97,6 +97,8 @@ pub struct HostStateSnapshot {
     pub default_instance_region: String,
     #[serde(default)]
     pub default_instance_group_id: String,
+    #[serde(default = "default_quick_join_privacy")]
+    pub quick_join_privacy: String,
     pub avatar_settings: AvatarSettingsSnapshot,
     pub ui_click_sounds: bool,
     #[serde(default = "default_one")]
@@ -274,6 +276,8 @@ pub struct CoreStatePatch {
     pub default_instance_region: String,
     #[serde(default)]
     pub default_instance_group_id: String,
+    #[serde(default = "default_quick_join_privacy")]
+    pub quick_join_privacy: String,
     pub ui_click_sounds: bool,
     #[serde(default = "default_one")]
     pub ui_click_volume: f32,
@@ -388,6 +392,7 @@ impl HostStateSnapshot {
         self.default_instance_privacy = patch.default_instance_privacy;
         self.default_instance_region = patch.default_instance_region;
         self.default_instance_group_id = patch.default_instance_group_id;
+        self.quick_join_privacy = patch.quick_join_privacy;
         self.ui_click_sounds = patch.ui_click_sounds;
         self.ui_click_volume = patch.ui_click_volume;
         self.ui_sound_pack = patch.ui_sound_pack;
@@ -543,6 +548,7 @@ impl Default for HostStateSnapshot {
             default_instance_privacy: default_instance_privacy(),
             default_instance_region: default_instance_region(),
             default_instance_group_id: String::new(),
+            quick_join_privacy: default_quick_join_privacy(),
             avatar_settings: AvatarSettingsSnapshot::default(),
             ui_click_sounds: true,
             ui_click_volume: 1.0,
@@ -615,5 +621,9 @@ fn default_instance_privacy() -> String {
 
 fn default_instance_region() -> String {
     String::from("Eu")
+}
+
+fn default_quick_join_privacy() -> String {
+    String::from("Public")
 }
 

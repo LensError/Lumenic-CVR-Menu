@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{Color, Rect, TextAlign, UiContext};
 
 use crate::icons;
@@ -21,6 +22,7 @@ pub fn render_avatar_turntable_stage(
     actions: &mut Vec<UiAction>,
 ) {
     let [vw, vh] = ui.viewport_size();
+    let modal_msg = crate::i18n::t("aas.modal_active").into_owned();
     let effective_status = if !state.host.disclaimer_accepted
         || crate::onboarding::is_active(state)
         || state.host.show_whats_new
@@ -28,7 +30,7 @@ pub fn render_avatar_turntable_stage(
         || state.host.system_alert.is_some()
         || state.main_menu.active_dropdown.is_some()
     {
-        "Modal active"
+        &modal_msg
     } else {
         status_text
     };
@@ -41,7 +43,7 @@ pub fn render_avatar_turntable_stage(
                     icons::icon(ui, icons::AVATAR, 30.0)
                         .fg(Color::rgba(148, 163, 184, 90));
                     ui.txt(effective_status)
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
                         .align(TextAlign::Center)
                         .fg(TEXT_MUTED)
@@ -56,11 +58,13 @@ pub fn render_avatar_turntable_stage(
             .px(8.0);
 
             if !has_status {
-                ui.txt("Drag horizontally to spin")
-                    .sz(crate::theme::fs(9.5))
+                let hint = crate::i18n::t("aas.drag_to_spin");
+                ui.txt(hint.as_ref())
+                    .sz(crate::theme::fs(11.0))
                     .align(TextAlign::Center)
                     .fg(TEXT_DIM)
-                    .w_frac(1.0);
+                    .w_frac(1.0)
+                    .wrap();
             }
         })
         .grow(1.0)
@@ -187,7 +191,7 @@ pub fn render_avatar_settings_page(
             // Top bar: Back to Home + Preview title
             ui.row(|ui| {
                 if ui
-                    .btn_with("mm_aas_back", |ui| {
+                    .tap_btn_with("mm_aas_back", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
                             let b = crate::i18n::t("common.back");
@@ -243,7 +247,7 @@ pub fn render_avatar_settings_page(
                     border_subtle()
                 };
                 if ui
-                    .btn_with("mm_aas_apply_staged", |ui| {
+                    .tap_btn_with("mm_aas_apply_staged", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::CHECK, 14.0)
                                 .fg(if has_staged { EMERALD } else { TEXT_DIM });
@@ -279,7 +283,7 @@ pub fn render_avatar_settings_page(
 
                 if has_staged
                     && ui
-                        .btn_with("mm_aas_discard_staged", |ui| {
+                        .tap_btn_with("mm_aas_discard_staged", |ui| {
                             icons::icon(ui, icons::CLOSE, 14.0).fg(AMBER);
                         })
                         .px(9.0)
@@ -298,11 +302,11 @@ pub fn render_avatar_settings_page(
 
             // Auto Apply Changes toggle row
             if ui
-                .btn_with("mm_aas_auto_apply", |ui| {
+                .tap_btn_with("mm_aas_auto_apply", |ui| {
                     ui.row(|ui| {
                         let aa = crate::i18n::t("aas.auto_apply");
                         ui.txt(aa.as_ref())
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
@@ -312,7 +316,7 @@ pub fn render_avatar_settings_page(
                             crate::i18n::t("common.off")
                         };
                         ui.txt(on_off.as_ref())
-                            .sz(crate::theme::fs(10.0))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .fg(if auto_apply { EMERALD } else { TEXT_MUTED })
                             .bg(if auto_apply {
@@ -388,7 +392,7 @@ pub fn render_avatar_settings_page(
                     .grow(1.0);
 
                 if ui
-                    .btn_with("mm_aas_prof_edit", |ui| {
+                    .tap_btn_with("mm_aas_prof_edit", |ui| {
                         ui.row(|ui| {
                             icons::icon(ui, icons::EDIT, 13.0)
                                 .fg(if edit_mode { accent } else { TEXT_MUTED });
@@ -431,7 +435,7 @@ pub fn render_avatar_settings_page(
             ui.scroll("mm_aas_profiles_scroll", |ui| {
                 let default_selected = active_profile_display.eq_ignore_ascii_case("default");
                 if ui
-                    .btn_with("mm_aas_prof_default", |ui| {
+                    .tap_btn_with("mm_aas_prof_default", |ui| {
                         ui.row(|ui| {
                             ui.txt("Default")
                                 .sz(crate::theme::fs(11.0))
@@ -448,7 +452,7 @@ pub fn render_avatar_settings_page(
                                 } else {
                                     "ACTIVE"
                                 })
-                                .sz(crate::theme::fs(8.5))
+                                .sz(crate::theme::fs(11.0))
                                 .bold()
                                 .fg(if !staged_profile.is_empty() {
                                     AMBER
@@ -493,7 +497,7 @@ pub fn render_avatar_settings_page(
                     };
 
                     if ui
-                        .btn_with(&format!("mm_aas_prof_item_{idx}"), |ui| {
+                        .tap_btn_with(&format!("mm_aas_prof_item_{idx}"), |ui| {
                             ui.col(|ui| {
                                 ui.row(|ui| {
                                     ui.txt(prof)
@@ -508,7 +512,7 @@ pub fn render_avatar_settings_page(
                                         .grow(1.0);
                                     if is_selected && !edit_mode {
                                         ui.txt(if is_staged_this { "STAGED" } else { "ACTIVE" })
-                                            .sz(crate::theme::fs(8.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .bold()
                                             .fg(if is_staged_this { AMBER } else { accent });
                                     }
@@ -519,7 +523,7 @@ pub fn render_avatar_settings_page(
 
                                 if edit_mode && editor_selected {
                                     ui.txt("Selected for editing")
-                                        .sz(crate::theme::fs(9.0))
+                                        .sz(crate::theme::fs(11.0))
                                         .fg(accent);
                                 }
                             })
@@ -568,7 +572,7 @@ pub fn render_avatar_settings_page(
                 ui.col(|ui| {
                     ui.row(|ui| {
                         ui.txt("Selected Preset")
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .fg(TEXT_MUTED)
                             .grow(1.0);
@@ -585,7 +589,7 @@ pub fn render_avatar_settings_page(
                             .ellipsis();
 
                         if ui
-                            .btn_with("mm_aas_prof_save_selected", |ui| {
+                            .tap_btn_with("mm_aas_prof_save_selected", |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icons::SAVE, 14.0).fg(EMERALD);
                                     ui.col(|ui| {
@@ -594,7 +598,7 @@ pub fn render_avatar_settings_page(
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
                                         ui.txt("Updates the current avatar settings")
-                                            .sz(crate::theme::fs(8.8))
+                                            .sz(crate::theme::fs(11.0))
                                             .fg(TEXT_MUTED);
                                     })
                                     .gap(1.0)
@@ -622,9 +626,9 @@ pub fn render_avatar_settings_page(
                         ui.row(|ui| {
                             let up_enabled = idx > 0;
                             if ui
-                                .btn_with("mm_aas_prof_move_up", |ui| {
+                                .tap_btn_with("mm_aas_prof_move_up", |ui| {
                                     ui.txt("Move Up")
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .align(TextAlign::Center)
                                         .fg(if up_enabled { TEXT_PRIMARY } else { TEXT_DIM })
@@ -650,9 +654,9 @@ pub fn render_avatar_settings_page(
 
                             let down_enabled = idx + 1 < profiles.len();
                             if ui
-                                .btn_with("mm_aas_prof_move_down", |ui| {
+                                .tap_btn_with("mm_aas_prof_move_down", |ui| {
                                     ui.txt("Move Down")
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .align(TextAlign::Center)
                                         .fg(if down_enabled {
@@ -683,11 +687,11 @@ pub fn render_avatar_settings_page(
                         .gap(5.0);
 
                         if ui
-                            .btn_with("mm_aas_prof_delete_selected", |ui| {
+                            .tap_btn_with("mm_aas_prof_delete_selected", |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icons::TRASH, 13.0).fg(RED);
                                     ui.txt("Delete Preset")
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(RED)
                                         .grow(1.0);
@@ -713,7 +717,7 @@ pub fn render_avatar_settings_page(
                         }
                     } else {
                         ui.txt("Create a preset below, then select it here to save, reorder, or delete.")
-                            .sz(crate::theme::fs(10.0))
+                            .sz(crate::theme::fs(11.0))
                             .fg(TEXT_MUTED)
                             .wrap();
                     }
@@ -727,11 +731,11 @@ pub fn render_avatar_settings_page(
             } else {
                 ui.col(|ui| {
                     ui.txt("Save a new preset")
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .bold()
                         .fg(TEXT_PRIMARY);
                     ui.txt("Captures the current avatar settings.")
-                        .sz(crate::theme::fs(8.8))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED)
                         .wrap();
 
@@ -770,7 +774,7 @@ pub fn render_avatar_settings_page(
                         .collect();
                     let can_save = !draft.is_empty() && !draft.eq_ignore_ascii_case("default");
                     if ui
-                        .btn_with("mm_aas_prof_add", |ui| {
+                        .tap_btn_with("mm_aas_prof_add", |ui| {
                             ui.row(|ui| {
                                 icons::icon(ui, icons::ADD, 14.0)
                                     .fg(if can_save { accent } else { TEXT_DIM });
@@ -838,7 +842,7 @@ pub fn render_avatar_settings_page(
                 if !auto_apply && has_staged {
                     let sp = crate::i18n::t("aas.staged_preview");
                     ui.txt(sp.as_ref())
-                        .sz(crate::theme::fs(9.0))
+                        .sz(crate::theme::fs(11.0))
                         .bold()
                         .fg(AMBER)
                         .bg(tint_alpha(AMBER, 34))
@@ -849,10 +853,10 @@ pub fn render_avatar_settings_page(
                 }
 
                 if ui
-                    .btn_with("mm_aas_reset_def", |ui| {
+                    .tap_btn_with("mm_aas_reset_def", |ui| {
                         let rd = crate::i18n::t("aas.reset_defaults");
                         ui.txt(rd.as_ref())
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(TEXT_PRIMARY);
                     })
@@ -893,7 +897,7 @@ pub fn render_avatar_settings_page(
                         if !allowed {
                             let lbw = crate::i18n::t("aas.locked_by_world");
                             ui.txt(lbw.as_ref())
-                                .sz(crate::theme::fs(8.5))
+                                .sz(crate::theme::fs(11.0))
                                 .bold()
                                 .fg(AMBER)
                                 .bg(tint_alpha(AMBER, 34))
@@ -903,7 +907,7 @@ pub fn render_avatar_settings_page(
                                 .bevel_rounded(4.0, 1.2);
                         } else {
                             ui.txt(&format!("{cur_h:.2}m ({mult:.2}x)"))
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(accent)
                                 .bg(tint_alpha(accent, 30))
@@ -913,9 +917,9 @@ pub fn render_avatar_settings_page(
                                 .bevel_rounded(4.5, 1.2);
 
                             if ui
-                                .btn_with("mm_aas_reset_height", |ui| {
+                                .tap_btn_with("mm_aas_reset_height", |ui| {
                                     ui.txt(&format!("Reset ({init_h:.2}m)"))
-                                        .sz(crate::theme::fs(9.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_PRIMARY);
                                 })
@@ -978,7 +982,7 @@ pub fn render_avatar_settings_page(
                 .bevel_rounded(7.5, 1.4);
 
                 ui.txt("Persisted globally by ChilloutVR. Worlds can still lock or clamp this range.")
-                    .sz(crate::theme::fs(8.8))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED)
                     .px(2.0);
             }
@@ -1100,9 +1104,9 @@ fn render_param_card(
                     .ellipsis()
                     .grow(1.0);
                 if ui
-                    .btn_with(&format!("mm_aas_tog_{}", entry.param), |ui| {
+                    .tap_btn_with(&format!("mm_aas_tog_{}", entry.param), |ui| {
                         ui.txt(if on { "ON" } else { "OFF" })
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .align(TextAlign::Center)
                             .fg(if on { TEXT_PRIMARY } else { TEXT_MUTED })
@@ -1146,10 +1150,10 @@ fn render_param_card(
                 .map(String::as_str)
                 .unwrap_or("Select an option");
             if ui
-                .btn_with(&format!("mm_aas_dd_{}", entry.param), |ui| {
+                .tap_btn_with(&format!("mm_aas_dd_{}", entry.param), |ui| {
                     ui.row(|ui| {
                         ui.txt(selected_label)
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(TEXT_PRIMARY)
                             .ellipsis()

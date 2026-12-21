@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{Color, ImageFit, TextAlign, UiContext};
 
 use crate::icons;
@@ -22,7 +23,7 @@ fn render_detail_metadata_badges(
         };
         ui.row(|ui| {
             ui.txt(vis_lbl)
-                .sz(crate::theme::fs(10.0))
+                .sz(crate::theme::fs(11.0))
                 .semibold()
                 .fg(vis_col);
         })
@@ -35,7 +36,7 @@ fn render_detail_metadata_badges(
         if !detail.file_size_text.is_empty() {
             ui.row(|ui| {
                 ui.txt(&detail.file_size_text)
-                    .sz(crate::theme::fs(10.0))
+                    .sz(crate::theme::fs(11.0))
                     .semibold()
                     .fg(TEXT_PRIMARY);
             })
@@ -49,7 +50,7 @@ fn render_detail_metadata_badges(
         if !detail.uploaded_at.is_empty() {
             ui.row(|ui| {
                 ui.txt(&format!("Uploaded {}", detail.uploaded_at))
-                    .sz(crate::theme::fs(10.0))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED);
             })
             .px(8.0)
@@ -62,7 +63,7 @@ fn render_detail_metadata_badges(
         if !detail.updated_at.is_empty() && detail.updated_at != detail.uploaded_at {
             ui.row(|ui| {
                 ui.txt(&format!("Updated {}", detail.updated_at))
-                    .sz(crate::theme::fs(10.0))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED);
             })
             .px(8.0)
@@ -75,7 +76,7 @@ fn render_detail_metadata_badges(
         for tag in &detail.tags {
             ui.row(|ui| {
                 ui.txt(tag)
-                    .sz(crate::theme::fs(10.0))
+                    .sz(crate::theme::fs(11.0))
                     .semibold()
                     .fg(AMBER);
             })
@@ -89,7 +90,7 @@ fn render_detail_metadata_badges(
         for plat in detail.platforms.iter().take(2) {
             ui.row(|ui| {
                 ui.txt(plat)
-                    .sz(crate::theme::fs(10.0))
+                    .sz(crate::theme::fs(11.0))
                     .semibold()
                     .fg(accent);
             })
@@ -131,7 +132,7 @@ pub(super) fn render_detail_view(
         // Header bar with Back
         ui.row(|ui| {
             if ui
-                .btn_with("mm_det_back", |ui| {
+                .tap_btn_with("mm_det_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
                         let b = crate::i18n::t("common.back");
@@ -247,7 +248,7 @@ pub(super) fn render_detail_view(
                                 .fg(TEXT_PRIMARY)
                                 .grow(1.0);
                             ui.txt("Live")
-                                .sz(crate::theme::fs(9.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(EMERALD)
                                 .px(6.0)
@@ -291,7 +292,7 @@ pub(super) fn render_detail_view(
 
                         if detail.kind == "avatar" {
                             ui.txt("3D Studio previews avatars worn in this instance")
-                                .sz(crate::theme::fs(9.5))
+                                .sz(crate::theme::fs(11.0))
                                 .align(TextAlign::Center)
                                 .fg(TEXT_DIM)
                                 .w_frac(1.0);
@@ -321,7 +322,7 @@ pub(super) fn render_detail_view(
                     } else if detail.kind == "avatar" {
                         ui.row(|ui| {
                             if ui
-                                .btn_with("mm_det_wear_av", |ui| {
+                                .tap_btn_with("mm_det_wear_av", |ui| {
                                     ui.row(|ui| {
                                         icons::icon(ui, icons::CHECK, 15.0).fg(EMERALD);
                                         ui.txt(if detail.is_current_avatar {
@@ -353,7 +354,7 @@ pub(super) fn render_detail_view(
 
                             if detail.is_current_avatar
                                 && ui
-                                    .btn_with("mm_det_open_aas", |ui| {
+                                    .tap_btn_with("mm_det_open_aas", |ui| {
                                         ui.txt("Settings")
                                             .sz(crate::theme::fs(11.5))
                                             .semibold()
@@ -376,7 +377,7 @@ pub(super) fn render_detail_view(
                         .gap(7.0);
                     } else {
                         if ui
-                            .btn_with("mm_det_spawn_prop", |ui| {
+                            .tap_btn_with("mm_det_spawn_prop", |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icons::CUBE, 15.0).fg(accent);
                                     ui.txt("Spawn Prop")
@@ -402,7 +403,7 @@ pub(super) fn render_detail_view(
                             });
                         }
                         ui.txt("Place to spawn - Right-Click (Desktop) or Grip (VR) to cancel")
-                            .sz(crate::theme::fs(9.5))
+                            .sz(crate::theme::fs(11.0))
                             .align(TextAlign::Center)
                             .fg(TEXT_DIM)
                             .w_frac(1.0);
@@ -425,7 +426,7 @@ pub(super) fn render_detail_view(
                             ui.row(|ui| {
                                 if allow_pin
                                     && ui
-                                        .btn_with("mm_det_pin_btn", |ui| {
+                                        .tap_btn_with("mm_det_pin_btn", |ui| {
                                             ui.row(|ui| {
                                                 icons::icon(ui, icons::PIN, 13.5).fg(if is_pinned {
                                                     accent
@@ -472,7 +473,7 @@ pub(super) fn render_detail_view(
 
                                 if allow_share
                                     && ui
-                                        .btn_with("mm_det_share_btn", |ui| {
+                                        .tap_btn_with("mm_det_share_btn", |ui| {
                                             ui.row(|ui| {
                                                 icons::icon(ui, icons::SHARE, 13.5).fg(accent);
                                                 let sh_lbl = crate::i18n::t("cb.share");
@@ -514,7 +515,7 @@ pub(super) fn render_detail_view(
                                         crate::i18n::t("cb.remove_share")
                                     };
                                     if ui
-                                        .btn_with("mm_det_release_share_btn", |ui| {
+                                        .tap_btn_with("mm_det_release_share_btn", |ui| {
                                             ui.row(|ui| {
                                                 icons::icon(ui, icons::TRASH, 13.5).fg(RED);
                                                 ui.txt(rel_lbl.as_ref())
@@ -568,7 +569,7 @@ pub(super) fn render_detail_view(
 
                         if allow_release && !detail.share_error.is_empty() {
                             ui.txt(&detail.share_error)
-                                .sz(crate::theme::fs(10.0))
+                                .sz(crate::theme::fs(11.0))
                                 .fg(RED)
                                 .wrap()
                                 .w_frac(1.0);
@@ -589,7 +590,7 @@ pub(super) fn render_detail_view(
                     // Author Card
                     if !detail.author_name.is_empty() {
                         if ui
-                            .btn_with("mm_det_author_card", |ui| {
+                            .tap_btn_with("mm_det_author_card", |ui| {
                                 ui.row(|ui| {
                                     if let Some(tex) =
                                         state.main_textures.get(&detail.author_image_key)
@@ -627,7 +628,7 @@ pub(super) fn render_detail_view(
 
                                     ui.col(|ui| {
                                         let cr = crate::i18n::t("cb.creator");
-                                    ui.txt(cr.as_ref()).sz(crate::theme::fs(9.5)).semibold().fg(TEXT_DIM);
+                                    ui.txt(cr.as_ref()).sz(crate::theme::fs(11.0)).semibold().fg(TEXT_DIM);
                                         ui.txt(&detail.author_name)
                                             .sz(crate::theme::fs(13.0))
                                             .bold()
@@ -641,7 +642,7 @@ pub(super) fn render_detail_view(
                                         ui.row(|ui| {
                                             let vp = crate::i18n::t("cb.view_profile");
                                 ui.txt(vp.as_ref())
-                                                .sz(crate::theme::fs(10.0))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .fg(TEXT_MUTED);
                                             icons::icon(ui, icons::CHEVRON_RIGHT, 12.0)
@@ -680,7 +681,7 @@ pub(super) fn render_detail_view(
                     ui.col(|ui| {
                         let desc_lbl = crate::i18n::t("cb.description");
                         ui.txt(desc_lbl.as_ref())
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(TEXT_DIM);
                         ui.scroll("mm_det_desc_scroll", |ui| {
@@ -730,13 +731,13 @@ pub(super) fn render_detail_view(
                             .col(|ui| {
                                 ui.row(|ui| {
                                     ui.txt("360° World Preview - Drag to look")
-                                        .sz(crate::theme::fs(9.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_MUTED)
                                         .grow(1.0);
                                     if ui
-                                        .btn_with("mm_det_pano_toggle_2d", |ui| {
-                                            ui.txt("2D Image").sz(crate::theme::fs(9.5)).semibold().fg(TEXT_PRIMARY);
+                                        .tap_btn_with("mm_det_pano_toggle_2d", |ui| {
+                                            ui.txt("2D Image").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
                                         })
                                         .px(7.0)
                                         .py(2.5)
@@ -840,10 +841,10 @@ pub(super) fn render_detail_view(
                         }
                         if has_pano {
                             if ui
-                                .btn_with("mm_det_pano_toggle_360", |ui| {
+                                .tap_btn_with("mm_det_pano_toggle_360", |ui| {
                                     let p360 = crate::i18n::t("cb.open_360_preview");
                                 ui.txt(p360.as_ref())
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_PRIMARY)
                                         .align(TextAlign::Center)
@@ -866,7 +867,7 @@ pub(super) fn render_detail_view(
                     // Creator card for World
                     if !detail.author_name.is_empty() {
                         if ui
-                            .btn_with("mm_det_world_author_card", |ui| {
+                            .tap_btn_with("mm_det_world_author_card", |ui| {
                                 ui.row(|ui| {
                                     if let Some(tex) =
                                         state.main_textures.get(&detail.author_image_key)
@@ -903,7 +904,7 @@ pub(super) fn render_detail_view(
                                     }
 
                                     ui.col(|ui| {
-                                        ui.txt("Creator").sz(crate::theme::fs(9.0)).semibold().fg(TEXT_DIM);
+                                        ui.txt("Creator").sz(crate::theme::fs(11.0)).semibold().fg(TEXT_DIM);
                                         ui.txt(&detail.author_name)
                                             .sz(crate::theme::fs(12.0))
                                             .bold()
@@ -917,7 +918,7 @@ pub(super) fn render_detail_view(
                                         ui.row(|ui| {
                                             let vp = crate::i18n::t("cb.view_profile");
                                 ui.txt(vp.as_ref())
-                                                .sz(crate::theme::fs(10.0))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .fg(TEXT_MUTED);
                                             icons::icon(ui, icons::CHEVRON_RIGHT, 12.0)
@@ -973,7 +974,7 @@ pub(super) fn render_detail_view(
                             .feedback_label("mm_det_set_home")
                             .map(|s| s.to_string());
                         if ui
-                            .btn_with("mm_det_set_home", |ui| {
+                            .tap_btn_with("mm_det_set_home", |ui| {
                                 ui.row(|ui| {
                                     icons::icon(
                                         ui,
@@ -1013,7 +1014,7 @@ pub(super) fn render_detail_view(
                                             && p.id.eq_ignore_ascii_case(&detail.id)
                                     });
                                     if ui
-                                        .btn_with("mm_det_world_pin_btn", |ui| {
+                                        .tap_btn_with("mm_det_world_pin_btn", |ui| {
                                             ui.row(|ui| {
                                                 icons::icon(ui, icons::PIN, 14.0).fg(if is_pinned {
                                                     accent
@@ -1125,7 +1126,7 @@ pub(super) fn render_detail_view(
                                         ui.col(|ui| {
                                             // Main clickable card body -> opens Instance Details
                                             if ui
-                                                .btn_with(&format!("mm_det_inst_card_{}", inst.id), |ui| {
+                                                .tap_btn_with(&format!("mm_det_inst_card_{}", inst.id), |ui| {
                                                     ui.col(|ui| {
                                                         ui.txt(&inst.name)
                                                             .sz(crate::theme::fs(12.0))
@@ -1143,7 +1144,7 @@ pub(super) fn render_detail_view(
                                                             }
                                                         );
                                                         ui.txt(&meta)
-                                                            .sz(crate::theme::fs(10.5))
+                                                            .sz(crate::theme::fs(11.0))
                                                             .fg(TEXT_MUTED);
 
                                                         // Bottom player preview strip
@@ -1177,7 +1178,7 @@ pub(super) fn render_detail_view(
 
                                             ui.row(|ui| {
                                                 if ui
-                                                    .btn_with(&format!("mm_det_join_{}", inst.id), |ui| {
+                                                    .tap_btn_with(&format!("mm_det_join_{}", inst.id), |ui| {
                                                         let j = crate::i18n::t("common.join");
                                             ui.txt(j.as_ref())
                                                             .sz(crate::theme::fs(11.5))
@@ -1201,7 +1202,7 @@ pub(super) fn render_detail_view(
                                                 }
 
                                                 if ui
-                                                    .btn_with(&format!("mm_det_portal_{}", inst.id), |ui| {
+                                                    .tap_btn_with(&format!("mm_det_portal_{}", inst.id), |ui| {
                                                         let p = crate::i18n::t("common.portal");
                                             ui.txt(p.as_ref())
                                                             .sz(crate::theme::fs(11.0))
@@ -1320,7 +1321,7 @@ pub(crate) fn render_content_share_modal(
                             .grow(1.0);
 
                         if ui
-                            .btn_with("mm_share_refresh", |ui| {
+                            .tap_btn_with("mm_share_refresh", |ui| {
                                 icons::icon(ui, icons::RELOAD, 14.0).fg(TEXT_MUTED);
                             })
                             .p(6.0)
@@ -1339,7 +1340,7 @@ pub(crate) fn render_content_share_modal(
                         }
 
                         if ui
-                            .btn_with("mm_share_close", |ui| {
+                            .tap_btn_with("mm_share_close", |ui| {
                                 icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_PRIMARY);
                             })
                             .p(6.0)
@@ -1359,7 +1360,7 @@ pub(crate) fn render_content_share_modal(
                     if !detail.share_error.is_empty() {
                         ui.row(|ui| {
                             ui.txt(&detail.share_error)
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .fg(RED)
                                 .wrap()
                                 .grow(1.0);
@@ -1373,7 +1374,7 @@ pub(crate) fn render_content_share_modal(
                         ui.row(|ui| {
                             icons::icon(ui, icons::CHECK, 13.0).fg(EMERALD);
                             ui.txt(&detail.share_status)
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .fg(EMERALD)
                                 .ellipsis()
                                 .grow(1.0);
@@ -1441,9 +1442,9 @@ pub(crate) fn render_content_share_modal(
 
                                             let rev_lbl = crate::i18n::t("cb.revoke");
                                             if ui
-                                                .btn_with(&row_btn_id, |ui| {
+                                                .tap_btn_with(&row_btn_id, |ui| {
                                                     ui.txt(rev_lbl.as_ref())
-                                                        .sz(crate::theme::fs(10.0))
+                                                        .sz(crate::theme::fs(11.0))
                                                         .semibold()
                                                         .fg(RED);
                                                 })
@@ -1507,9 +1508,9 @@ pub(crate) fn render_content_share_modal(
                                 ] {
                                     let active = state.main_menu.share_picker_tab == idx;
                                     if ui
-                                        .btn_with(id, |ui| {
+                                        .tap_btn_with(id, |ui| {
                                             ui.txt(&lbl)
-                                                .sz(crate::theme::fs(10.5))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .align(TextAlign::Center)
                                                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
@@ -1643,7 +1644,7 @@ pub(crate) fn render_content_share_modal(
                                                     icons::icon(ui, icons::CHECK, 12.0).fg(EMERALD);
                                                     let shd = crate::i18n::t("cb.shared_badge");
                                                     ui.txt(shd.as_ref())
-                                                        .sz(crate::theme::fs(10.0))
+                                                        .sz(crate::theme::fs(11.0))
                                                         .semibold()
                                                         .fg(EMERALD);
                                                 })
@@ -1657,9 +1658,9 @@ pub(crate) fn render_content_share_modal(
                                             } else {
                                                 let sh_lbl = crate::i18n::t("cb.share");
                                                 if ui
-                                                    .btn_with(&btn_id, |ui| {
+                                                    .tap_btn_with(&btn_id, |ui| {
                                                         ui.txt(sh_lbl.as_ref())
-                                                            .sz(crate::theme::fs(10.0))
+                                                            .sz(crate::theme::fs(11.0))
                                                             .semibold()
                                                             .fg(TEXT_PRIMARY);
                                                     })
@@ -1777,7 +1778,7 @@ fn render_detail_categories_trigger(
     };
 
     if ui
-        .btn_with("mm_det_cats_trigger", |ui| {
+        .tap_btn_with("mm_det_cats_trigger", |ui| {
             ui.row(|ui| {
                 icons::icon(ui, icons::STAR, 14.0).fg(if assigned_count > 0 {
                     AMBER
@@ -1796,7 +1797,7 @@ fn render_detail_categories_trigger(
                     .grow(1.0);
                 if assigned_count > 0 {
                     ui.txt(&format!("{assigned_count}"))
-                        .sz(crate::theme::fs(10.0))
+                        .sz(crate::theme::fs(11.0))
                         .bold()
                         .fg(AMBER)
                         .px(6.0)
@@ -1900,7 +1901,7 @@ pub(crate) fn render_content_category_picker_modal(
 
                             if assigned_count > 0 {
                                 ui.txt(&format!("{assigned_count} selected"))
-                                    .sz(crate::theme::fs(10.0))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(AMBER)
                                     .px(7.0)
@@ -1911,11 +1912,11 @@ pub(crate) fn render_content_category_picker_modal(
                             }
 
                             if ui
-                                .btn_with("mm_cat_pick_new", |ui| {
+                                .tap_btn_with("mm_cat_pick_new", |ui| {
                                     ui.row(|ui| {
                                         icons::icon(ui, icons::ADD, 13.0).fg(accent);
                                         ui.txt("New")
-                                            .sz(crate::theme::fs(10.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
                                     })
@@ -1937,7 +1938,7 @@ pub(crate) fn render_content_category_picker_modal(
                             }
 
                             if ui
-                                .btn_with("mm_cat_pick_close", |ui| {
+                                .tap_btn_with("mm_cat_pick_close", |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_PRIMARY);
                                 })
                                 .p(6.0)
@@ -2028,7 +2029,7 @@ pub(crate) fn render_content_category_picker_modal(
                                         .iter()
                                         .any(|k| k.eq_ignore_ascii_case(ckey));
                                     if ui
-                                        .btn_with(&format!("mm_cat_pick_row_{ckey}"), |ui| {
+                                        .tap_btn_with(&format!("mm_cat_pick_row_{ckey}"), |ui| {
                                             ui.row(|ui| {
                                                 ui.col(|ui| {
                                                     if assigned {
@@ -2166,7 +2167,7 @@ pub(crate) fn render_instance_member_strip(
                         .to_string();
                     ui.col(|ui| {
                         ui.txt(&init)
-                            .sz(crate::theme::fs(8.5))
+                            .sz(crate::theme::fs(11.0))
                             .bold()
                             .align(TextAlign::Center)
                             .fg(accent);
@@ -2179,7 +2180,7 @@ pub(crate) fn render_instance_member_strip(
                     .r(2.0);
                 }
                 ui.txt(&m.name)
-                    .sz(crate::theme::fs(9.5))
+                    .sz(crate::theme::fs(11.0))
                     .fg(TEXT_MUTED)
                     .max_w(name_max_w)
                     .ellipsis();
@@ -2201,7 +2202,7 @@ pub(crate) fn render_instance_member_strip(
                 format!("+{} more", remaining)
             };
             ui.txt(&more_txt)
-                .sz(crate::theme::fs(9.5))
+                .sz(crate::theme::fs(11.0))
                 .semibold()
                 .fg(accent)
                 .px(6.0)
@@ -2235,7 +2236,7 @@ pub(crate) fn render_instance_detail_view(
         // Header bar
         ui.row(|ui| {
             if ui
-                .btn_with("mm_id_back", |ui| {
+                .tap_btn_with("mm_id_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
                         let b = crate::i18n::t("common.back");
@@ -2267,7 +2268,7 @@ pub(crate) fn render_instance_detail_view(
                 ui.txt(title).sz(crate::theme::fs(14.5)).bold().fg(TEXT_PRIMARY).ellipsis();
                 if !inst.world_name.is_empty() {
                     ui.txt(&inst.world_name)
-                        .sz(crate::theme::fs(10.5))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED)
                         .ellipsis();
                 }
@@ -2377,9 +2378,9 @@ pub(crate) fn render_instance_detail_view(
                                 .ellipsis();
                             if !inst.world_author_name.is_empty() {
                                 if ui
-                                    .btn_with("mm_id_world_author", |ui| {
+                                    .tap_btn_with("mm_id_world_author", |ui| {
                                         ui.txt(&format!("by {}", inst.world_author_name))
-                                            .sz(crate::theme::fs(10.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .fg(TEXT_MUTED)
                                             .ellipsis();
                                     })
@@ -2406,12 +2407,12 @@ pub(crate) fn render_instance_detail_view(
 
                         if !inst.world_id.is_empty()
                             && ui
-                                .btn_with("mm_id_open_world", |ui| {
+                                .tap_btn_with("mm_id_open_world", |ui| {
                                     ui.row(|ui| {
                                         icons::icon(ui, icons::WORLD, 12.5).fg(TEXT_PRIMARY);
                                         let wd = crate::i18n::t("cb.world_details");
                                 ui.txt(wd.as_ref())
-                                            .sz(crate::theme::fs(10.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(TEXT_PRIMARY);
                                     })
@@ -2442,7 +2443,7 @@ pub(crate) fn render_instance_detail_view(
                     ui.row(|ui| {
                         if !inst.privacy.is_empty() {
                             ui.row(|ui| {
-                                ui.txt(&inst.privacy).sz(crate::theme::fs(10.5)).semibold().fg(priv_col);
+                                ui.txt(&inst.privacy).sz(crate::theme::fs(11.0)).semibold().fg(priv_col);
                             })
                             .px(8.0)
                             .py(4.5)
@@ -2452,7 +2453,7 @@ pub(crate) fn render_instance_detail_view(
                         }
                         if !inst.region.is_empty() {
                             ui.row(|ui| {
-                                ui.txt(&inst.region).sz(crate::theme::fs(10.5)).semibold().fg(TEXT_PRIMARY);
+                                ui.txt(&inst.region).sz(crate::theme::fs(11.0)).semibold().fg(TEXT_PRIMARY);
                             })
                             .px(8.0)
                             .py(4.5)
@@ -2462,7 +2463,7 @@ pub(crate) fn render_instance_detail_view(
                         }
                         let cnt = format!("{shown_players} / {max_players} Players");
                         ui.row(|ui| {
-                            ui.txt(&cnt).sz(crate::theme::fs(10.5)).semibold().fg(EMERALD);
+                            ui.txt(&cnt).sz(crate::theme::fs(11.0)).semibold().fg(EMERALD);
                         })
                         .px(8.0)
                         .py(4.5)
@@ -2475,7 +2476,7 @@ pub(crate) fn render_instance_detail_view(
 
                     if !inst.game_mode_name.is_empty() {
                         ui.row(|ui| {
-                            ui.txt("Game Mode").sz(crate::theme::fs(10.5)).fg(TEXT_DIM).grow(1.0);
+                            ui.txt("Game Mode").sz(crate::theme::fs(11.0)).fg(TEXT_DIM).grow(1.0);
                             ui.txt(&inst.game_mode_name)
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
@@ -2492,7 +2493,7 @@ pub(crate) fn render_instance_detail_view(
                     // Instance Host / Owner card
                     if !inst.owner_name.is_empty() {
                         if ui
-                            .btn_with("mm_id_owner_card", |ui| {
+                            .tap_btn_with("mm_id_owner_card", |ui| {
                                 ui.row(|ui| {
                                     if let Some(tex) = state.main_textures.get(&inst.owner_image_key) {
                                         ui.img(tex)
@@ -2529,7 +2530,7 @@ pub(crate) fn render_instance_detail_view(
                                     ui.col(|ui| {
                                         let ih = crate::i18n::t("cb.instance_host");
                             ui.txt(ih.as_ref())
-                                            .sz(crate::theme::fs(9.5))
+                                            .sz(crate::theme::fs(11.0))
                                             .semibold()
                                             .fg(TEXT_DIM);
                                         ui.row(|ui| {
@@ -2541,7 +2542,7 @@ pub(crate) fn render_instance_detail_view(
                                                 .grow(1.0);
                                             if !inst.owner_rank.is_empty() {
                                                 ui.txt(&inst.owner_rank)
-                                                    .sz(crate::theme::fs(9.5))
+                                                    .sz(crate::theme::fs(11.0))
                                                     .fg(TEXT_MUTED);
                                             }
                                         })
@@ -2577,7 +2578,7 @@ pub(crate) fn render_instance_detail_view(
                     // Group card (if group instance)
                     if !inst.group_id.is_empty() && !inst.group_name.is_empty() {
                         if ui
-                            .btn_with("mm_id_group_card", |ui| {
+                            .tap_btn_with("mm_id_group_card", |ui| {
                                 ui.row(|ui| {
                                     if let Some(tex) = state.main_textures.get(&inst.group_image_key) {
                                         ui.img(tex)
@@ -2595,7 +2596,7 @@ pub(crate) fn render_instance_detail_view(
                                         } else {
                                             "Group Instance"
                                         })
-                                        .sz(crate::theme::fs(9.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(Color::rgb(56, 189, 248));
                                         ui.txt(&inst.group_name)
@@ -2650,7 +2651,7 @@ pub(crate) fn render_instance_detail_view(
                 // Primary Action Buttons pinned at bottom of overview card
                 ui.row(|ui| {
                     if ui
-                        .btn_with("mm_id_join", |ui| {
+                        .tap_btn_with("mm_id_join", |ui| {
                             ui.txt(if inst.can_join {
                                 "Join Instance"
                             } else {
@@ -2694,7 +2695,7 @@ pub(crate) fn render_instance_detail_view(
                     }
 
                     if ui
-                        .btn_with("mm_id_portal", |ui| {
+                        .tap_btn_with("mm_id_portal", |ui| {
                             let dp = crate::i18n::t("common.drop_portal");
                             ui.txt(dp.as_ref())
                                 .sz(crate::theme::fs(11.5))
@@ -2758,7 +2759,7 @@ pub(crate) fn render_instance_detail_view(
                             ui.row(|ui| {
                                 for m in chunk {
                                     if ui
-                                        .btn_with(&format!("mm_id_m_{}", m.id), |ui| {
+                                        .tap_btn_with(&format!("mm_id_m_{}", m.id), |ui| {
                                             ui.row(|ui| {
                                                 if let Some(tex) =
                                                     state.main_textures.get(&m.image_key)

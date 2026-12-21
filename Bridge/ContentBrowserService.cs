@@ -1378,14 +1378,15 @@ internal sealed class ContentBrowserService
         return 0;
     }
 
-    public void CreateInstance(string worldId, string privacy, string region, string groupId, bool dropPortal)
+    public void CreateInstance(string worldId, string privacy, string region, string groupId, bool dropPortal, bool persistDefaults = true)
     {
         if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(worldId))
             return;
 
         string safePrivacy = string.IsNullOrWhiteSpace(privacy) ? "Friends" : privacy;
         string safeRegion = string.IsNullOrWhiteSpace(region) ? "Eu" : region;
-        Settings.SetInstanceDefaults(safePrivacy, safeRegion, string.IsNullOrWhiteSpace(groupId) ? null : groupId);
+        if (persistDefaults)
+            Settings.SetInstanceDefaults(safePrivacy, safeRegion, string.IsNullOrWhiteSpace(groupId) ? null : groupId);
         bool isGroupPrivacy =
             string.Equals(safePrivacy, "Group", StringComparison.OrdinalIgnoreCase)
             || string.Equals(safePrivacy, "GroupPlus", StringComparison.OrdinalIgnoreCase)
@@ -1509,6 +1510,78 @@ internal sealed class ContentBrowserService
                     _createInstanceError = ex.Message;
                 }
                 _onDirty?.Invoke();
+            }
+        });
+    }
+
+    private bool _quickJoining;
+
+    public void QuickJoinWorld(string worldId)
+    {
+        if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(worldId))
+            return;
+
+        lock (_lock)
+        {
+            if (_quickJoining || _creatingInstance)
+                return;
+            _quickJoining = true;
+        }
+
+        Task.Run(async () =>
+        {
+            bool createFallback = false;
+            try
+            {
+                BaseResponse<ContentWorldResponse> resp =
+                    await ApiConnection.MakeRequest<ContentWorldResponse>(
+                        ApiConnection.ApiOperation.WorldDetail,
+                        new { worldID = worldId },
+                        "2");
+
+                WorldDetailsInstance best = resp?.Data?.Instances?
+                    .Where(inst => inst != null
+                        && !string.IsNullOrEmpty(inst.Id)
+                        && (inst.MaxPlayerCount <= 0 || inst.PlayerCount < inst.MaxPlayerCount))
+                    .OrderByDescending(inst => inst.PlayerCount)
+                    .FirstOrDefault();
+
+                if (best != null)
+                {
+                    lock (_lock)
+                    {
+                        _pendingCreatedInstanceId = best.Id;
+                        _pendingCreatedInstanceDropPortal = false;
+                        _qmDirty = true;
+                    }
+                    _onDirty?.Invoke();
+                }
+                else
+                {
+                    createFallback = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[LumenicMenu] QuickJoinWorld({worldId}) failed: {ex.Message}");
+            }
+            finally
+            {
+                lock (_lock)
+                {
+                    _quickJoining = false;
+                }
+            }
+
+            if (createFallback)
+            {
+                CreateInstance(
+                    worldId,
+                    Settings.QuickJoinInstancePrivacy,
+                    Settings.DefaultInstanceRegion,
+                    string.Empty,
+                    dropPortal: false,
+                    persistDefaults: false);
             }
         });
     }

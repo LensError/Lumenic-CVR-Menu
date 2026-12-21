@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{Color, TextAlign, TextEditState, UiContext};
 
 use crate::icons;
@@ -70,7 +71,7 @@ fn render_entry_reset_btn(
         return;
     }
     if ui
-        .btn_with(btn_id, |ui| {
+        .tap_btn_with(btn_id, |ui| {
             icons::icon(ui, icons::RESPAWN, 13.0).fg(accent);
         })
         .px(7.0)
@@ -109,7 +110,7 @@ fn render_entry_row(
                         .fg(TEXT_PRIMARY);
                     if !entry.description.is_empty() {
                         ui.txt(&entry.description)
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .fg(TEXT_MUTED)
                             .wrap();
                     }
@@ -122,7 +123,7 @@ fn render_entry_row(
                 let active = entry.bool_val;
                 let btn_id = format!("mm_uix_b_{full_key}");
                 if ui
-                    .btn_with(&btn_id, |ui| {
+                    .tap_btn_with(&btn_id, |ui| {
                         ui.txt(if active { "ON" } else { "OFF" })
                             .sz(crate::theme::fs(11.0))
                             .bold()
@@ -265,7 +266,7 @@ fn render_entry_row(
                         .fg(TEXT_PRIMARY);
                     if !entry.description.is_empty() {
                         ui.txt(&entry.description)
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .fg(TEXT_MUTED)
                             .wrap();
                     }
@@ -296,9 +297,9 @@ fn render_entry_row(
 
                 let apply_id = format!("mm_uix_na_{full_key}");
                 let clicked = ui
-                    .btn_with(&apply_id, |ui| {
+                    .tap_btn_with(&apply_id, |ui| {
                         ui.txt("Apply")
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(TEXT_PRIMARY);
                     })
@@ -355,7 +356,7 @@ fn render_entry_row(
                             .fg(TEXT_PRIMARY);
                         if !entry.description.is_empty() {
                             ui.txt(&entry.description)
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .fg(TEXT_MUTED)
                                 .wrap();
                         }
@@ -389,9 +390,9 @@ fn render_entry_row(
 
                     let apply_id = format!("mm_uix_ta_{full_key}");
                     let clicked = ui
-                        .btn_with(&apply_id, |ui| {
+                        .tap_btn_with(&apply_id, |ui| {
                             ui.txt("Save")
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_PRIMARY);
                         })
@@ -432,7 +433,7 @@ fn render_entry_row(
                             .fg(TEXT_PRIMARY);
                         if !entry.description.is_empty() {
                             ui.txt(&entry.description)
-                                .sz(crate::theme::fs(10.5))
+                                .sz(crate::theme::fs(11.0))
                                 .fg(TEXT_MUTED)
                                 .wrap();
                         }
@@ -450,7 +451,7 @@ fn render_entry_row(
                             let active = idx as i32 == entry.enum_index;
                             let opt_id = format!("mm_uix_e_{full_key}_{idx}");
                             if ui
-                                .btn_with(&opt_id, |ui| {
+                                .tap_btn_with(&opt_id, |ui| {
                                     ui.txt(opt)
                                         .sz(crate::theme::fs(11.0))
                                         .semibold()
@@ -489,7 +490,7 @@ fn render_entry_row(
                     let next_id = format!("mm_uix_en_{full_key}");
                     ui.row(|ui| {
                         if ui
-                            .btn_with(&prev_id, |ui| {
+                            .tap_btn_with(&prev_id, |ui| {
                                 icons::icon(ui, icons::BACK, 13.0).fg(TEXT_PRIMARY);
                             })
                             .px(10.0)
@@ -512,7 +513,7 @@ fn render_entry_row(
                         let idx_badge = format!("{} ({}/{})", cur_lbl, cur_idx + 1, len);
                         let dd_id = format!("mm_uix_edd_{full_key}");
                         if ui
-                            .btn_with(&dd_id, |ui| {
+                            .tap_btn_with(&dd_id, |ui| {
                                 ui.row(|ui| {
                                     ui.txt(&idx_badge)
                                         .sz(crate::theme::fs(11.5))
@@ -558,7 +559,7 @@ fn render_entry_row(
                         }
 
                         if ui
-                            .btn_with(&next_id, |ui| {
+                            .tap_btn_with(&next_id, |ui| {
                                 icons::icon(ui, icons::CHEVRON_RIGHT, 13.0).fg(TEXT_PRIMARY);
                             })
                             .px(10.0)
@@ -598,7 +599,7 @@ fn render_entry_row(
                         .fg(TEXT_PRIMARY);
                     if !entry.description.is_empty() {
                         ui.txt(&entry.description)
-                            .sz(crate::theme::fs(10.5))
+                            .sz(crate::theme::fs(11.0))
                             .fg(TEXT_MUTED)
                             .wrap();
                     }
@@ -613,7 +614,7 @@ fn render_entry_row(
                 };
                 let btn_id = format!("mm_uix_act_{full_key}");
                 if ui
-                    .btn_with(&btn_id, |ui| {
+                    .tap_btn_with(&btn_id, |ui| {
                         ui.txt(lbl)
                             .sz(crate::theme::fs(11.0))
                             .semibold()
@@ -684,7 +685,7 @@ pub fn render_uix_mod_settings(
         // =====================================================================
         ui.row(|ui| {
             if ui
-                .btn_with("mm_uix_back", |ui| {
+                .tap_btn_with("mm_uix_back", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::BACK, 14.0).fg(TEXT_PRIMARY);
                         ui.txt(&crate::main_menu::back_button_label(state, "dock.home"))
@@ -720,9 +721,9 @@ pub fn render_uix_mod_settings(
                         let active = state.host.mod_settings_source == src_id;
                         let btn_id = format!("mm_uix_src_{src_id}");
                         if ui
-                            .btn_with(&btn_id, |ui| {
+                            .tap_btn_with(&btn_id, |ui| {
                                 ui.txt(lbl)
-                                    .sz(crate::theme::fs(10.5))
+                                    .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
                             })
@@ -761,7 +762,7 @@ pub fn render_uix_mod_settings(
                 .bevel_rounded(5.0, 1.3);
 
             if ui
-                .btn_with("mm_uix_refresh", |ui| {
+                .tap_btn_with("mm_uix_refresh", |ui| {
                     ui.row(|ui| {
                         icons::icon(ui, icons::RELOAD, 13.0).fg(TEXT_PRIMARY);
                         ui.txt("Refresh")
@@ -911,7 +912,7 @@ pub fn render_uix_mod_settings(
                                     .and_then(|s| crate::theme::parse_hex_color(s))
                                     .unwrap_or(accent);
                                 if ui
-                                    .btn_with(&btn_id, |ui| {
+                                    .tap_btn_with(&btn_id, |ui| {
                                         ui.row(|ui| {
                                             render_color_swatch_bar(ui, colors, 20.0);
                                             ui.txt(display)
@@ -922,7 +923,7 @@ pub fn render_uix_mod_settings(
                                                 .grow(1.0);
                                             let cnt = format!("{count}");
                                             ui.txt(&cnt)
-                                                .sz(crate::theme::fs(10.0))
+                                                .sz(crate::theme::fs(11.0))
                                                 .fg(if active { cat_accent } else { TEXT_DIM });
                                         })
                                         .align_center()
@@ -999,12 +1000,12 @@ pub fn render_uix_mod_settings(
                                     .ellipsis();
                                 if !cat.info.is_empty() {
                                     ui.txt(&cat.info)
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .fg(TEXT_MUTED)
                                         .ellipsis();
                                 } else if cat.display_name != cat.id {
                                     ui.txt(&cat.id)
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .fg(TEXT_DIM)
                                         .ellipsis();
                                 }
@@ -1015,11 +1016,11 @@ pub fn render_uix_mod_settings(
                             if cat.has_link && cat.node_id >= 0 {
                                 let link_id = format!("mm_uix_link_{}", cat.node_id);
                                 if ui
-                                    .btn_with(&link_id, |ui| {
+                                    .tap_btn_with(&link_id, |ui| {
                                         ui.row(|ui| {
                                             icons::icon(ui, icons::WORLD, 13.0).fg(accent);
                                             ui.txt("Source")
-                                                .sz(crate::theme::fs(10.5))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .fg(TEXT_PRIMARY);
                                         })
@@ -1044,11 +1045,11 @@ pub fn render_uix_mod_settings(
                             if cat.node_id >= 0 && any_non_default {
                                 let rst_page_id = format!("mm_uix_rst_page_{}", cat.node_id);
                                 if ui
-                                    .btn_with(&rst_page_id, |ui| {
+                                    .tap_btn_with(&rst_page_id, |ui| {
                                         ui.row(|ui| {
                                             icons::icon(ui, icons::RESPAWN, 13.0).fg(accent);
                                             ui.txt("Reset Mod")
-                                                .sz(crate::theme::fs(10.5))
+                                                .sz(crate::theme::fs(11.0))
                                                 .semibold()
                                                 .fg(TEXT_PRIMARY);
                                         })
@@ -1119,7 +1120,7 @@ pub fn render_uix_mod_settings(
                                                     .fg(TEXT_PRIMARY);
                                                 if !sec_desc.is_empty() {
                                                     ui.txt(&sec_desc)
-                                                        .sz(crate::theme::fs(10.5))
+                                                        .sz(crate::theme::fs(11.0))
                                                         .fg(TEXT_MUTED)
                                                         .wrap();
                                                 }
@@ -1131,12 +1132,12 @@ pub fn render_uix_mod_settings(
                                                 let sec_rst_id =
                                                     format!("mm_uix_rst_sec_{}_{}", sec_id, g_idx);
                                                 if ui
-                                                    .btn_with(&sec_rst_id, |ui| {
+                                                    .tap_btn_with(&sec_rst_id, |ui| {
                                                         ui.row(|ui| {
                                                             icons::icon(ui, icons::RESPAWN, 12.0)
                                                                 .fg(accent);
                                                             ui.txt("Reset")
-                                                                .sz(crate::theme::fs(10.0))
+                                                                .sz(crate::theme::fs(11.0))
                                                                 .semibold()
                                                                 .fg(TEXT_MUTED);
                                                         })
@@ -1198,7 +1199,7 @@ pub fn render_uix_mod_settings(
                                             let btn_id =
                                                 format!("mm_uix_cb_{}_{}", cat.id, ctrl.global_id);
                                             if ui
-                                                .btn_with(&btn_id, |ui| {
+                                                .tap_btn_with(&btn_id, |ui| {
                                                     ui.txt(&ctrl.text)
                                                         .sz(crate::theme::fs(11.5))
                                                         .semibold()
@@ -1232,7 +1233,7 @@ pub fn render_uix_mod_settings(
                                                     .fg(TEXT_PRIMARY)
                                                     .grow(1.0);
                                                 if ui
-                                                    .btn_with(&btn_id, |ui| {
+                                                    .tap_btn_with(&btn_id, |ui| {
                                                         ui.txt(if active { "ON" } else { "OFF" })
                                                             .sz(crate::theme::fs(11.0))
                                                             .bold()

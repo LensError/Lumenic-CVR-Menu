@@ -1,3 +1,4 @@
+use crate::widgets::TapExt;
 use lumenic::{Color, DropdownStyle, ImageFit, StyleBuilder, TextAlign, UiContext};
 
 use crate::ext::{
@@ -184,7 +185,7 @@ pub fn render_ext_page(
                 if page.can_go_back {
                     let back_id = format!("ext_back_{}_{}", surface_name, page.page_id);
                     if ui
-                        .btn_with(&back_id, |ui| {
+                        .tap_btn_with(&back_id, |ui| {
                             ui.row(|ui| {
                                 icons::icon(ui, icons::BACK, 14.0).fg(text_primary());
                                 ui.txt("Back").sz(fs(11.5)).semibold().fg(text_primary());
@@ -215,7 +216,7 @@ pub fn render_ext_page(
                     };
                     ui.txt(title).sz(fs(14.0)).bold().fg(text_primary());
                     if !page.subtitle.is_empty() {
-                        ui.txt(&page.subtitle).sz(fs(10.5)).fg(text_muted());
+                        ui.txt(&page.subtitle).sz(fs(11.0)).fg(text_muted());
                     }
                 })
                 .grow(1.0)
@@ -310,7 +311,7 @@ pub fn render_ext_modal(
                                 .fg(text_primary())
                                 .grow(1.0);
                             if ui
-                                .btn_with(&format!("ext_modal_close_{surface_name}"), |ui| {
+                                .tap_btn_with(&format!("ext_modal_close_{surface_name}"), |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(text_muted());
                                 })
                                 .p(pad(5.0))
@@ -871,7 +872,7 @@ pub fn render_ext_node(
 
             let text_col = resolve_color_token(&node.fg, accent).unwrap_or(def_fg);
             let mut sb = ui
-                .btn_with(&widget_id, |ui| {
+                .tap_btn_with(&widget_id, |ui| {
                     if !node.children.is_empty() {
                         for (i, ch) in node.children.iter().enumerate() {
                             render_ext_node(
@@ -904,6 +905,7 @@ pub fn render_ext_node(
                         .gap(sp(5.0));
                     }
                 })
+                .center()
                 .px(pad(10.0))
                 .py(pad(6.0))
                 .bg(def_bg)
@@ -1017,17 +1019,17 @@ pub fn render_ext_node(
                         .ellipsis()
                         .grow(1.0);
                     if ui
-                        .btn_with(&format!("{widget_id}_btn"), |ui| {
+                        .tap_btn_with(&format!("{widget_id}_btn"), |ui| {
                             ui.txt(if node.active { "ON" } else { "OFF" })
-                                .sz(fs(10.0))
+                                .sz(fs(11.0))
                                 .bold()
                                 .align(TextAlign::Center)
                                 .fg(if node.active { EMERALD } else { text_muted() })
                                 .grow(1.0);
                         })
-                        .w(50.0)
-                        .h(22.0)
-                        .p(0.0)
+                        .min_w(50.0)
+                        .min_h(crate::widgets::MIN_HIT)
+                        .px(pad(8.0))
                         .center()
                         .bg(if node.active {
                             tint_alpha(EMERALD, 45)
@@ -1338,7 +1340,7 @@ pub fn render_ext_node(
                     for (idx, opt) in node.options.iter().enumerate() {
                         let is_sel = idx == node.selected_index;
                         let mut tab_btn = ui
-                            .btn_with(&format!("{widget_id}_t{idx}"), |ui| {
+                            .tap_btn_with(&format!("{widget_id}_t{idx}"), |ui| {
                                 let mut t = ui
                                     .txt(opt)
                                     .sz(fs(node.size.unwrap_or(11.0)))
@@ -1354,6 +1356,7 @@ pub fn render_ext_node(
                                 }
                                 let _ = t;
                             })
+                            .center()
                             .py(pad(5.5))
                             .px(pad(11.0))
                             .bg(if is_sel {

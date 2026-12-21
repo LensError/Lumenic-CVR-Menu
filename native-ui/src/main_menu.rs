@@ -1,16 +1,18 @@
+use crate::widgets::TapExt;
 use lumenic::{App, Color, TextAlign, UiContext};
 
 use crate::icons;
 use crate::state::{AppState, MainNavEntry, UiAction};
 use crate::theme::{
     push_click, resolve_player_accent, tint_alpha, AMBER, border_subtle, card_bg, card_inner_bg,
-    EMERALD, RED, SHADOW_CARD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, TILE_DISABLED_BG, tile_idle_bg,
+    EMERALD, RED, SHADOW_CARD, TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg,
     tile_idle_hover,
 };
 
 mod home_dashboard;
 
 const MAX_NAV_HISTORY: usize = 24;
+const POWER: &str = "power_settings_new";
 
 pub fn current_nav_entry(state: &AppState) -> MainNavEntry {
     let tab = state.main_menu.active_tab.clone();
@@ -108,6 +110,7 @@ pub fn close_all_detail_overlays(actions: &mut Vec<UiAction>) {
 pub fn nav_reset_to_tab(state: &mut AppState, tab: &str, actions: &mut Vec<UiAction>) {
     state.main_menu.nav_history.clear();
     state.main_menu.quit_confirm = false;
+    state.main_menu.leave_confirm = false;
     state.main_menu.go_home_confirm = false;
     state.main_menu.aas_profile_edit_mode = false;
     state.main_menu.aas_profile_editor_target.clear();
@@ -122,7 +125,6 @@ pub fn nav_reset_to_tab(state: &mut AppState, tab: &str, actions: &mut Vec<UiAct
     });
 
     if tab == "worlds" || tab == "avatars" || tab == "props" {
-        state.main_menu.browser_local_filter.set_text("");
         let list = match tab {
             "worlds" => &state.host.content.worlds,
             "avatars" => &state.host.content.avatars,
@@ -268,95 +270,6 @@ pub fn back_button_label(state: &AppState, fallback: &'static str) -> std::borro
         crate::i18n::t(fallback)
     } else {
         crate::i18n::t("common.back")
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn util_tile(
-    ui: &mut UiContext,
-    gestures: &mut crate::state::ButtonGestureState,
-    id: &str,
-    icon_path: &str,
-    label: &str,
-    active: bool,
-    enabled: bool,
-    active_color: Color,
-    hold_secs: Option<f32>,
-    hold_color: Color,
-) -> (bool, bool) {
-    let (bg, hover_bg, border, icon_col, title_col) = if !enabled {
-        (
-            TILE_DISABLED_BG,
-            TILE_DISABLED_BG,
-            Color::rgba(100, 116, 139, 32),
-            TEXT_DIM,
-            TEXT_DIM,
-        )
-    } else if active {
-        (
-            tint_alpha(active_color, 54),
-            tint_alpha(active_color, 78),
-            tint_alpha(active_color, 195),
-            active_color,
-            TEXT_PRIMARY,
-        )
-    } else {
-        (
-            tile_idle_bg(),
-            tile_idle_hover(),
-            border_subtle(),
-            Color::rgb(203, 213, 225),
-            TEXT_PRIMARY,
-        )
-    };
-
-    let resp = ui
-        .btn_with(id, |ui| {
-            ui.col(|ui| {
-                icons::icon(ui, icon_path, 17.0).fg(icon_col);
-                ui.txt(label)
-                    .sz(crate::theme::fs(10.0))
-                    .semibold()
-                    .align(TextAlign::Center)
-                    .fg(title_col)
-                    .wrap()
-                    .w_frac(1.0);
-            })
-            .center()
-            .gap(3.0)
-            .grow(1.0);
-        })
-        .grow(1.0)
-        .h_frac(1.0)
-        .min_h(crate::theme::tile_min_h())
-        .p(4.5)
-        .bg(bg)
-        .hover_bg(hover_bg)
-        .bd(if active { 1.5 } else { 1.0 }, border)
-        .bevel_rounded(7.5, 1.3)
-        .opacity(if enabled { 1.0 } else { 0.5 });
-
-    if !enabled {
-        return (false, false);
-    }
-    if let Some(secs) = hold_secs {
-        let hovered = resp.hovered();
-        let clicked = resp.clicked();
-        let rect = resp.prev_rect();
-        let g = crate::widgets::eval_button_gestures(
-            gestures,
-            id,
-            true,
-            hovered,
-            clicked,
-            false,
-            false,
-            Some(secs),
-        );
-        crate::widgets::render_long_press_fill(ui, rect, g.hold_progress, hold_color);
-        (g.clicked, g.long_pressed)
-    } else {
-        (resp.clicked(), false)
     }
 }
 
@@ -541,33 +454,48 @@ pub fn render_main_menu(
 
                 // Extension folder tabs hang below the content panel (mirror of the top nav)
                 if !state.extensions.mm_tabs.is_empty() {
-                    ui.hscroll("mm_ext_tabs_hscroll", |ui| {
-                        for etab in &state.extensions.mm_tabs {
-                            let is_active = active_mm_ext_page
-                                .as_ref()
-                                .is_some_and(|p| p.ext_id == etab.ext_id && p.tab_id == etab.id);
-                            let icon = if etab.icon.is_empty() { icons::PUZZLE } else { &etab.icon };
-                            if ext_folder_tab_btn(
-                                ui,
-                                &format!("mm_ext_tab_{}_{}", etab.ext_id, etab.id),
-                                icon,
-                                &etab.label,
-                                &etab.badge,
-                                is_active,
-                                accent,
-                            ) {
-                                push_click(actions);
-                                actions.push(UiAction::ExtSelectTab {
-                                    surface: String::from("main"),
-                                    tab_id: format!("{}:{}", etab.ext_id, etab.id),
-                                });
+                    if active_mm_ext_page.is_some() {
+                        state.main_menu.ext_tabs_hint_dismissed = true;
+                    }
+                    let show_hint = state.host.onboarding_completed
+                        && !state.main_menu.ext_tabs_hint_dismissed
+                        && !has_active_modal(state);
+                    ui.row(|ui| {
+                        ui.hscroll("mm_ext_tabs_hscroll", |ui| {
+                            for etab in &state.extensions.mm_tabs {
+                                let is_active = active_mm_ext_page
+                                    .as_ref()
+                                    .is_some_and(|p| p.ext_id == etab.ext_id && p.tab_id == etab.id);
+                                let icon = if etab.icon.is_empty() { icons::PUZZLE } else { &etab.icon };
+                                if ext_folder_tab_btn(
+                                    ui,
+                                    &format!("mm_ext_tab_{}_{}", etab.ext_id, etab.id),
+                                    icon,
+                                    &etab.label,
+                                    &etab.badge,
+                                    is_active,
+                                    accent,
+                                ) {
+                                    push_click(actions);
+                                    actions.push(UiAction::ExtSelectTab {
+                                        surface: String::from("main"),
+                                        tab_id: format!("{}:{}", etab.ext_id, etab.id),
+                                    });
+                                }
                             }
+                        })
+                        .grow(1.0)
+                        .px(12.0)
+                        .gap(4.0)
+                        .no_scrollbar();
+                        if show_hint {
+                            render_ext_tabs_hint(ui, state, accent, actions);
+                            ui.col(|_| {}).w(12.0);
                         }
                     })
                     .w_frac(1.0)
-                    .px(12.0)
-                    .gap(4.0)
-                    .no_scrollbar();
+                    .align_center()
+                    .gap(8.0);
                 }
                 state.extensions.mm_active_page = active_mm_ext_page;
                 })
@@ -644,6 +572,22 @@ pub fn render_main_menu(
                 } else {
                     state.main_menu.share_modal_open = false;
                 }
+            } else if state.main_menu.calendar_modal_open {
+                let mut vy = state.main_menu.calendar_view_year;
+                let mut vm = state.main_menu.calendar_view_month;
+                let keep_open = crate::widgets::render_calendar_modal(
+                    ui,
+                    &state.host.clock_text,
+                    &state.host.date_text,
+                    &mut vy,
+                    &mut vm,
+                    accent,
+                    actions,
+                    "mm",
+                );
+                state.main_menu.calendar_view_year = vy;
+                state.main_menu.calendar_view_month = vm;
+                state.main_menu.calendar_modal_open = keep_open;
             }
         })
         .w_frac(1.0)
@@ -698,31 +642,195 @@ pub fn render_main_menu(
     }
 }
 
+const SEARCH_SCOPE_PAGES: [(&str, &str); 5] = [
+    ("worlds", "dock.worlds"),
+    ("avatars", "dock.avatars"),
+    ("props", "dock.props"),
+    ("friends", "dock.friends"),
+    ("discover", "dock.discover"),
+];
+
+fn is_scoped_page(tab: &str) -> bool {
+    SEARCH_SCOPE_PAGES.iter().any(|(t, _)| *t == tab)
+}
+
+/// Locale key of the page the header search can filter, or `None` when the header search is global
+/// (non-list pages, extension pages, and detail views).
+pub(crate) fn page_search_scope(state: &AppState) -> Option<&'static str> {
+    let (_, key) = SEARCH_SCOPE_PAGES
+        .iter()
+        .find(|(t, _)| *t == state.main_menu.active_tab)?;
+    let detail_open = state.host.content.instance_detail.is_some()
+        || state.host.content.detail.is_some()
+        || state.host.social.group_detail.is_some()
+        || state.host.social.user_detail.is_some();
+    (!detail_open && state.extensions.mm_active_page.is_none()).then_some(*key)
+}
+
+/// True when the header search box currently filters the visible page instead of searching globally.
+pub(crate) fn page_filter_active(state: &AppState) -> bool {
+    !state.main_menu.search_everywhere && page_search_scope(state).is_some()
+}
+
+/// Lowercased, trimmed page filter driven by the header search box (empty when not filtering).
+pub(crate) fn page_filter_query(state: &AppState) -> String {
+    if page_filter_active(state) {
+        state.main_menu.search_input.text().trim().to_ascii_lowercase()
+    } else {
+        String::new()
+    }
+}
+
+/// Drops a stale page filter and resets the scope toggle whenever the tab changes.
+fn sync_search_scope(state: &mut AppState) {
+    if state.main_menu.search_scope_tab == state.main_menu.active_tab {
+        return;
+    }
+    let touches_page_scope = is_scoped_page(&state.main_menu.search_scope_tab)
+        || is_scoped_page(&state.main_menu.active_tab);
+    if touches_page_scope && !state.main_menu.search_input.text().is_empty() {
+        state.main_menu.search_input.set_text("");
+    }
+    state.main_menu.search_everywhere = false;
+    state.main_menu.search_scope_tab = state.main_menu.active_tab.clone();
+}
+
+pub(crate) fn submit_global_search(state: &mut AppState, actions: &mut Vec<UiAction>) {
+    let q = state.main_menu.search_input.text();
+    if q.trim().is_empty() {
+        return;
+    }
+    if state.main_menu.active_tab != "search" {
+        push_nav_history(state);
+    }
+    state.main_menu.active_tab = String::from("search");
+    state.main_menu.search_scope_tab = String::from("search");
+    state.main_menu.search_everywhere = false;
+    state.main_menu.search_filter_kind = String::from("all");
+    push_click(actions);
+    close_all_detail_overlays(actions);
+    actions.push(UiAction::ContentGlobalSearch { query: q });
+}
+
+fn render_search_scope_toggle(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    page_label: &str,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let everywhere_label = crate::i18n::t("mmchrome.search_everywhere");
+    ui.row(|ui| {
+        for (everywhere, label, tip_key, id) in [
+            (
+                false,
+                page_label,
+                "mmchrome.search_page_tip",
+                "mm_search_scope_page",
+            ),
+            (
+                true,
+                everywhere_label.as_ref(),
+                "mmchrome.search_everywhere_tip",
+                "mm_search_scope_all",
+            ),
+        ] {
+            let active = state.main_menu.search_everywhere == everywhere;
+            let (hovered, clicked) = seg_btn(ui, id, label, active, accent);
+            if hovered {
+                state.main_menu.hovered_tooltip = crate::i18n::t(tip_key).into_owned();
+            }
+            if clicked && !active {
+                push_click(actions);
+                state.main_menu.search_everywhere = everywhere;
+                if everywhere {
+                    submit_global_search(state, actions);
+                }
+            }
+        }
+    })
+    .align_center()
+    .h(crate::theme::text_box(34.0))
+    .p(1.0)
+    .gap(2.0)
+    .bg(tile_idle_bg())
+    .bd(1.0, border_subtle())
+    .bevel_rounded(9.0, 2.0);
+}
+
+/// Segment button for a `.h(text_box(34.0)).p(1.0)` segmented group. Returns (hovered, clicked).
+pub(crate) fn seg_btn(
+    ui: &mut UiContext,
+    id: &str,
+    label: &str,
+    active: bool,
+    accent: Color,
+) -> (bool, bool) {
+    let resp = ui
+        .tap_btn_with(id, |ui| {
+            ui.txt(label)
+                .sz(crate::theme::fs(11.0))
+                .semibold()
+                .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
+        })
+        .center()
+        .h_frac(1.0)
+        .px(10.0)
+        .py(0.0)
+        .bg(if active {
+            tint_alpha(accent, 50)
+        } else {
+            Color::TRANSPARENT
+        })
+        .hover_bg(if active {
+            tint_alpha(accent, 78)
+        } else {
+            tile_idle_hover()
+        })
+        .bevel_rounded(7.0, 1.2);
+    (resp.hovered(), resp.clicked())
+}
+
 fn render_main_header(
     ui: &mut UiContext,
     state: &mut AppState,
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    sync_search_scope(state);
+    let scope_key = page_search_scope(state);
+    let local = page_filter_active(state);
+    let page_label = scope_key.map(|k| crate::i18n::t(k).into_owned());
+
     ui.row(|ui| {
         let search_bar_rect = ui
             .row(|ui| {
-                let go_clicked = ui
-                    .btn_with("mm_btn_global_search", |ui| {
-                        icons::icon(ui, icons::SEARCH, 14.0).fg(accent);
-                    })
-                    .center()
-                    .w(crate::theme::text_box(24.0))
-                    .h(crate::theme::text_box(24.0))
-                    .py(0.0)
-                    .bg(Color::TRANSPARENT)
-                    .hover_bg(tint_alpha(accent, 52))
-                    .bevel_rounded(7.0, 1.2)
-                    .clicked();
-                let search_ph = crate::i18n::t("mm.search_placeholder");
+                let mut go_clicked = false;
+                if local {
+                    icons::icon(ui, icons::SEARCH, 14.0).fg(accent).px(8.0);
+                } else {
+                    go_clicked = ui
+                        .tap_btn_with("mm_btn_global_search", |ui| {
+                            icons::icon(ui, icons::SEARCH, 14.0).fg(accent);
+                        })
+                        .center()
+                        .w(crate::theme::text_box(32.0))
+                        .h_frac(1.0)
+                        .py(0.0)
+                        .bg(Color::TRANSPARENT)
+                        .hover_bg(tint_alpha(accent, 52))
+                        .bevel_rounded(7.0, 1.2)
+                        .clicked();
+                }
+                let search_ph = match (&page_label, local) {
+                    (Some(label), true) => {
+                        crate::i18n::tf("mmchrome.search_page_ph", &[("page", label.as_str())])
+                    }
+                    _ => crate::i18n::t("mm.search_placeholder").into_owned(),
+                };
                 let mut inp = ui
                     .input("mm_search_input", &mut state.main_menu.search_input)
-                    .placeholder(search_ph.as_ref())
+                    .placeholder(&search_ph)
                     .bg(Color::TRANSPARENT)
                     .fg(TEXT_PRIMARY)
                     .grow(1.0);
@@ -733,7 +841,7 @@ fn render_main_header(
                         field_id: String::from("mm_search_input"),
                         initial_text: state.main_menu.search_input.text(),
                         title: crate::i18n::t("common.search").into_owned(),
-                        placeholder: search_ph.into_owned(),
+                        placeholder: search_ph,
                         max_len: 128,
                         hidden: false,
                     });
@@ -745,21 +853,13 @@ fn render_main_header(
                     actions,
                 );
 
-                if submitted || go_clicked {
-                    let q = state.main_menu.search_input.text();
-                    if !q.trim().is_empty() {
-                        push_nav_history(state);
-                        state.main_menu.active_tab = String::from("search");
-                        state.main_menu.search_filter_kind = String::from("all");
-                        push_click(actions);
-                        close_all_detail_overlays(actions);
-                        actions.push(UiAction::ContentGlobalSearch { query: q });
-                    }
+                if (submitted || go_clicked) && !local {
+                    submit_global_search(state, actions);
                 }
             })
             .align_center()
-            .w(crate::theme::text_box(270.0))
-            .h(crate::theme::text_box(32.0))
+            .w(crate::theme::text_box(if local { 270.0 } else { 340.0 }))
+            .h(crate::theme::text_box(34.0).max(crate::widgets::MIN_HIT + 4.0))
             .px(6.0)
             .py(0.0)
             .gap(4.0)
@@ -771,6 +871,10 @@ fn render_main_header(
             state.main_menu.spotlight_rects.insert("mm_search_bar", r);
         }
 
+        if let Some(label) = &page_label {
+            render_search_scope_toggle(ui, state, label, accent, actions);
+        }
+
         ui.col(|_| {}).grow(1.0);
 
         let (mic_icon, mic_key, mic_color) = if state.host.is_muted {
@@ -779,12 +883,12 @@ fn render_main_header(
             (icons::MIC, "dock.mute", EMERALD)
         };
         let mic_resp = ui
-            .btn_with("mm_header_mute", |ui| {
+            .tap_btn_with("mm_header_mute", |ui| {
                 icons::icon(ui, mic_icon, 15.0).fg(mic_color);
             })
             .center()
             .w(crate::theme::text_box(34.0))
-            .h(crate::theme::text_box(32.0))
+            .h(crate::theme::text_box(34.0))
             .py(0.0)
             .bg(tint_alpha(mic_color, 28))
             .hover_bg(tint_alpha(mic_color, 54))
@@ -806,7 +910,7 @@ fn render_main_header(
             RED
         };
         if ui
-            .btn_with("mm_header_telemetry", |ui| {
+            .tap_btn_with("mm_header_telemetry", |ui| {
                 ui.row(|ui| {
                     ui.col(|_| {})
                         .w(5.0)
@@ -814,7 +918,7 @@ fn render_main_header(
                         .r(2.5)
                         .bg(fps_color);
                     ui.txt(&format!("{} FPS", state.host.fps.max(0)))
-                        .sz(crate::theme::fs(9.5))
+                        .sz(crate::theme::fs(11.0))
                         .bold()
                         .fg(fps_color);
                     ui.col(|_| {})
@@ -822,7 +926,7 @@ fn render_main_header(
                         .h(10.0)
                         .bg(Color::rgba(148, 163, 184, 65));
                     ui.txt(&format!("{} ms", state.host.game_ping.max(0)))
-                        .sz(crate::theme::fs(9.5))
+                        .sz(crate::theme::fs(11.0))
                         .fg(TEXT_MUTED);
                 })
                 .align_center()
@@ -830,7 +934,7 @@ fn render_main_header(
             })
             .center()
             .min_w(crate::theme::text_box(100.0))
-            .h(crate::theme::text_box(32.0))
+            .h(crate::theme::text_box(34.0))
             .px(8.0)
             .py(0.0)
             .bg(card_inner_bg())
@@ -840,38 +944,57 @@ fn render_main_header(
             .clicked()
         {
             push_click(actions);
+            state.main_menu.calendar_modal_open = false;
             state.main_menu.info_modal_open = true;
         }
 
-        ui.col(|ui| {
-            let clock = if state.host.clock_text.is_empty() {
-                "--:--"
-            } else {
-                &state.host.clock_text
-            };
-            ui.txt(clock)
-                .sz(crate::theme::fs(12.0))
-                .bold()
-                .align(TextAlign::Center)
-                .fg(TEXT_PRIMARY)
-                .w_frac(1.0);
-            if !state.host.date_text.is_empty() {
-                ui.txt(&state.host.date_text)
-                    .sz(crate::theme::fs(8.5))
+        let clock_open = state.main_menu.calendar_modal_open;
+        let clock_resp = ui
+            .tap_btn_with("mm_header_clock", |ui| {
+                let clock = if state.host.clock_text.is_empty() {
+                    "--:--"
+                } else {
+                    &state.host.clock_text
+                };
+                ui.txt(clock)
+                    .sz(crate::theme::fs(12.5))
+                    .bold()
                     .align(TextAlign::Center)
-                    .fg(TEXT_MUTED)
-                    .w_frac(1.0);
+                    .fg(TEXT_PRIMARY);
+            })
+            .center()
+            .min_w(crate::theme::text_box(68.0))
+            .h(crate::theme::text_box(34.0))
+            .px(13.0)
+            .py(0.0)
+            .bg(if clock_open {
+                tint_alpha(accent, 42)
+            } else {
+                card_inner_bg()
+            })
+            .hover_bg(tile_idle_hover())
+            .bd(
+                1.0,
+                if clock_open {
+                    tint_alpha(accent, 175)
+                } else {
+                    border_subtle()
+                },
+            )
+            .bevel_rounded(9.0, 2.0);
+        if clock_resp.hovered() {
+            state.main_menu.hovered_tooltip =
+                crate::i18n::t("clock.open_calendar_tip").into_owned();
+        }
+        if clock_resp.clicked() {
+            push_click(actions);
+            state.main_menu.info_modal_open = false;
+            state.main_menu.calendar_modal_open = !state.main_menu.calendar_modal_open;
+            if state.main_menu.calendar_modal_open {
+                state.main_menu.calendar_view_year = 0;
+                state.main_menu.calendar_view_month = 0;
             }
-        })
-        .center()
-        .min_w(crate::theme::text_box(78.0))
-        .h(crate::theme::text_box(32.0))
-        .px(8.0)
-        .py(0.0)
-        .gap(0.0)
-        .bg(card_inner_bg())
-        .bd(1.0, border_subtle())
-        .bevel_rounded(9.0, 2.0);
+        }
     })
     .align_center()
     .w_frac(1.0)
@@ -910,7 +1033,7 @@ fn dock_nav_btn_gestures(
     };
 
     let resp = ui
-        .btn_with(id, |ui| {
+        .tap_btn_with(id, |ui| {
             ui.row(|ui| {
                 icons::icon(ui, icon, 15.0).fg(icon_col);
                 ui.txt(label)
@@ -935,11 +1058,7 @@ fn dock_nav_btn_gestures(
     let clicked = resp.clicked();
     let double_clicked = resp.double_clicked();
     let prev_rect = resp.prev_rect();
-    if id == "mm_dock_exit" {
-        if let Some(r) = prev_rect {
-            state.main_menu.spotlight_rects.insert("mm_dock_exit", r);
-        }
-    } else if id == "mm_dock_props" {
+    if id == "mm_dock_props" {
         if let Some(r) = prev_rect {
             state.main_menu.spotlight_rects.insert("mm_dock_props", r);
         }
@@ -970,11 +1089,116 @@ fn dock_nav_btn_gestures(
     gesture
 }
 
+#[allow(clippy::too_many_arguments)]
+fn dock_exit_btn(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    id: &'static str,
+    icon: &str,
+    label: &str,
+    tip: &str,
+    armed: bool,
+    tone: Color,
+) -> bool {
+    let (bg, hover_bg, bd, fg, icon_col) = if armed {
+        (
+            tint_alpha(tone, 54),
+            tint_alpha(tone, 78),
+            tint_alpha(tone, 195),
+            TEXT_PRIMARY,
+            tone,
+        )
+    } else {
+        (
+            tile_idle_bg(),
+            tile_idle_hover(),
+            border_subtle(),
+            TEXT_MUTED,
+            tone,
+        )
+    };
+
+    let resp = ui
+        .tap_btn_with(id, |ui| {
+            ui.row(|ui| {
+                icons::icon(ui, icon, 15.0).fg(icon_col);
+                ui.txt(label).sz(crate::theme::fs(12.0)).semibold().fg(fg);
+            })
+            .center()
+            .grow(1.0)
+            .gap(6.0);
+        })
+        .min_w(crate::theme::text_box(72.0))
+        .h(crate::theme::text_box(32.0))
+        .px(9.0)
+        .py(5.0)
+        .bg(bg)
+        .hover_bg(hover_bg)
+        .bd(if armed { 1.5 } else { 1.0 }, bd)
+        .bevel_corners_rounded(7.0, 7.0, 3.0, 3.0, 1.8);
+    if let Some(r) = resp.prev_rect() {
+        state.main_menu.spotlight_rects.insert(id, r);
+    }
+    if resp.hovered() {
+        state.main_menu.hovered_tooltip = String::from(tip);
+    }
+    resp.clicked()
+}
+
+/// One-shot hint chip at the end of the bottom mod/extension tab row.
+fn render_ext_tabs_hint(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let clicked = ui
+        .tap_btn_with("mm_ext_tabs_hint", |ui| {
+            ui.row(|ui| {
+                icons::icon(ui, icons::BACK, 15.0).fg(accent);
+                ui.txt(crate::i18n::t("mmchrome.ext_hint").as_ref())
+                    .sz(crate::theme::fs(11.5))
+                    .semibold()
+                    .fg(TEXT_PRIMARY);
+                icons::icon(ui, icons::CLOSE, 13.0).fg(TEXT_MUTED);
+            })
+            .center()
+            .grow(1.0)
+            .gap(8.0);
+        })
+        .center()
+        .h(crate::theme::text_box(32.0))
+        .px(12.0)
+        .py(0.0)
+        .bg(tint_alpha(accent, 24))
+        .hover_bg(tint_alpha(accent, 52))
+        .bd(1.0, tint_alpha(accent, 140))
+        .bevel_rounded(9.0, 1.6)
+        .clicked();
+    if clicked {
+        push_click(actions);
+        state.main_menu.ext_tabs_hint_dismissed = true;
+    }
+}
+
+fn dock_badge(ui: &mut UiContext, text: &str, color: Color) {
+    ui.txt(text)
+        .sz(crate::theme::fs(11.0))
+        .bold()
+        .fg(Color::rgb(12, 18, 28))
+        .bg(color)
+        .px(5.0)
+        .py(1.0)
+        .bevel_rounded(3.5, 1.0);
+}
+
+#[allow(clippy::too_many_arguments)]
 fn dock_nav_btn(
     ui: &mut UiContext,
     id: &str,
     icon: &str,
     label: &str,
+    badge: &str,
     active: bool,
     accent: Color,
 ) -> bool {
@@ -996,13 +1220,16 @@ fn dock_nav_btn(
         )
     };
 
-    ui.btn_with(id, |ui| {
+    ui.tap_btn_with(id, |ui| {
         ui.row(|ui| {
             icons::icon(ui, icon, 15.0).fg(icon_col);
             ui.txt(label)
                 .sz(crate::theme::fs(12.0))
                 .semibold()
                 .fg(fg);
+            if !badge.is_empty() {
+                dock_badge(ui, badge, AMBER);
+            }
         })
         .center()
         .grow(1.0)
@@ -1046,7 +1273,7 @@ fn ext_folder_tab_btn(
         )
     };
 
-    ui.btn_with(id, |ui| {
+    ui.tap_btn_with(id, |ui| {
         ui.row(|ui| {
             icons::icon(ui, icon, 15.0).fg(icon_col);
             ui.txt(label)
@@ -1054,14 +1281,7 @@ fn ext_folder_tab_btn(
                 .semibold()
                 .fg(fg);
             if !badge.is_empty() {
-                ui.txt(badge)
-                    .sz(crate::theme::fs(9.5))
-                    .bold()
-                    .fg(Color::rgb(12, 18, 28))
-                    .bg(accent)
-                    .px(4.5)
-                    .py(1.0)
-                    .bevel_rounded(3.5, 1.0);
+                dock_badge(ui, badge, accent);
             }
         })
         .center()
@@ -1138,6 +1358,7 @@ fn render_main_top_navigation(
                 &btn_id,
                 icon,
                 label.as_ref(),
+                "",
                 state.main_menu.active_tab == tab_id,
                 accent,
             ) {
@@ -1154,22 +1375,15 @@ fn render_main_top_navigation(
         ] {
             let label = crate::i18n::t(label_key);
             let btn_id = format!("mm_dock_{tab_id}");
-            let dyn_lbl = if tab_id == "messages" && unread_msgs > 0 {
-                if unread_msgs > 99 {
-                    format!("{} (99+)", label.as_ref())
-                } else {
-                    format!("{} ({unread_msgs})", label.as_ref())
-                }
+            let badge = if tab_id != "messages" || unread_msgs == 0 {
+                String::new()
+            } else if unread_msgs > 99 {
+                String::from("99+")
             } else {
-                label.into_owned()
+                unread_msgs.to_string()
             };
             let is_active = state.main_menu.active_tab == tab_id;
-            let col = if tab_id == "messages" && unread_msgs > 0 && !is_active {
-                AMBER
-            } else {
-                accent
-            };
-            if dock_nav_btn(ui, &btn_id, icon, &dyn_lbl, is_active, col) {
+            if dock_nav_btn(ui, &btn_id, icon, label.as_ref(), &badge, is_active, accent) {
                 push_click(actions);
                 nav_reset_to_tab(state, tab_id, actions);
             }
@@ -1177,43 +1391,93 @@ fn render_main_top_navigation(
 
         ui.col(|_| {}).grow(1.0);
 
-        // Exit (2-step tap: quit game | hold: disconnect from instance)
-        let exit_charging = state.main_gestures.is_charging("mm_dock_exit");
-        let exit_lbl = if exit_charging {
-            crate::i18n::t("dock.disconnecting")
-        } else if state.main_menu.quit_confirm {
-            crate::i18n::t("dock.confirm_q")
+        // Short labels keep both buttons inside the dock once the text-size setting grows
+        let compact = crate::theme::text_box(100.0) > 115.0;
+        let confirm_lbl = crate::i18n::t("dock.confirm_q");
+        let leave_armed = state.main_menu.leave_confirm;
+        let leave_lbl = if leave_armed {
+            confirm_lbl.clone()
+        } else if compact {
+            crate::i18n::t("mmchrome.leave_short")
         } else {
-            crate::i18n::t("dock.exit")
+            crate::i18n::t("mmchrome.leave_instance")
         };
-        let exit_tip = crate::i18n::t("dock.exit_tip");
-        let exit_g = dock_nav_btn_gestures(
+        let leave_tip = crate::i18n::t(if leave_armed {
+            "mmchrome.leave_armed_tip"
+        } else {
+            "mmchrome.leave_tip"
+        });
+        if dock_exit_btn(
             ui,
             state,
-            "mm_dock_exit",
+            "mm_dock_leave",
             icons::LOGOUT,
-            exit_lbl.as_ref(),
-            state.main_menu.quit_confirm || exit_charging,
-            if exit_charging || state.main_menu.quit_confirm { AMBER } else { RED },
-            Some(0.95),
+            leave_lbl.as_ref(),
+            leave_tip.as_ref(),
+            leave_armed,
             AMBER,
-            Some(exit_tip.as_ref()),
-        );
-        if exit_g.long_pressed {
-            state.main_menu.quit_confirm = false;
-            push_click(actions);
-            actions.push(UiAction::DisconnectInstance);
-        } else if exit_g.clicked {
-            if state.main_menu.quit_confirm {
+        ) {
+            if leave_armed {
+                state.main_menu.leave_confirm = false;
+                push_click(actions);
+                actions.push(UiAction::DisconnectInstance);
+            } else {
+                state.main_menu.leave_confirm = true;
+                state.main_menu.quit_confirm = false;
+                actions.push(UiAction::PlayUiSound {
+                    sound: String::from("Select"),
+                });
+            }
+        }
+
+        let quit_armed = state.main_menu.quit_confirm;
+        let quit_lbl = if quit_armed {
+            confirm_lbl
+        } else if compact {
+            crate::i18n::t("mmchrome.quit_short")
+        } else {
+            crate::i18n::t("mmchrome.quit_game")
+        };
+        let quit_tip = crate::i18n::t(if quit_armed {
+            "mmchrome.quit_armed_tip"
+        } else {
+            "mmchrome.quit_tip"
+        });
+        if dock_exit_btn(
+            ui,
+            state,
+            "mm_dock_quit",
+            POWER,
+            quit_lbl.as_ref(),
+            quit_tip.as_ref(),
+            quit_armed,
+            RED,
+        ) {
+            if quit_armed {
                 state.main_menu.quit_confirm = false;
                 push_click(actions);
                 actions.push(UiAction::QuitApplication);
             } else {
                 state.main_menu.quit_confirm = true;
+                state.main_menu.leave_confirm = false;
                 actions.push(UiAction::PlayUiSound {
                     sound: String::from("Select"),
                 });
             }
+        }
+
+        // Onboarding spotlights both exit buttons through one rect
+        let leave_rect = state.main_menu.spotlight_rects.get("mm_dock_leave").copied();
+        let quit_rect = state.main_menu.spotlight_rects.get("mm_dock_quit").copied();
+        if let (Some(a), Some(b)) = (leave_rect, quit_rect) {
+            let x = a.x.min(b.x);
+            let y = a.y.min(b.y);
+            let right = (a.x + a.w).max(b.x + b.w);
+            let bottom = (a.y + a.h).max(b.y + b.h);
+            state
+                .main_menu
+                .spotlight_rects
+                .insert("mm_dock_exit", lumenic::Rect::new(x, y, right - x, bottom - y));
         }
     })
     .w_frac(1.0)
@@ -1254,7 +1518,7 @@ fn render_game_instance_info_modal(
                                 .fg(TEXT_PRIMARY)
                                 .grow(1.0);
                             if ui
-                                .btn_with("mm_info_modal_close", |ui| {
+                                .tap_btn_with("mm_info_modal_close", |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                 })
                                 .p(5.0)
@@ -1354,7 +1618,7 @@ fn render_game_instance_info_modal(
                         }
 
                         if ui
-                            .btn_with("mm_modal_open_inst", |ui| {
+                            .tap_btn_with("mm_modal_open_inst", |ui| {
                                 ui.row(|ui| {
                                     icons::icon(ui, icons::INSTANCE, 14.0).fg(accent);
                                     ui.txt("Open Instance Roster")
