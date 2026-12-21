@@ -73,17 +73,76 @@ fn mock_art_rgba(track: usize, size: u32) -> Vec<u8> {
     rgba
 }
 
-fn ensure_mock_art(app: &mut App, state: &mut AppState) {
-    let key = state.host.media.art_key.clone();
-    let Some(track) = key.strip_prefix("mock:art:").and_then(|t| t.parse::<usize>().ok()) else {
-        return;
-    };
-    if state.main_textures.get(&key).is_some() {
-        return;
+fn mock_pfp_rgba(index: usize, size: u32) -> Vec<u8> {
+    let (a, b) = DEMO_ART_PALETTES[(index + 1) % DEMO_ART_PALETTES.len()];
+    let half = size as f32 * 0.5;
+    let mut rgba = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let t = y as f32 / size as f32;
+            let dx = x as f32 - half;
+            let head = ((dx).powi(2) + (y as f32 - half * 0.82).powi(2)).sqrt() < half * 0.34;
+            let body = y as f32 > half * 1.3 && dx.abs() < half * 0.7 - (y as f32 - half * 1.3) * 0.25;
+            let shade = if head || body { 0.0 } else { 1.0 };
+            for c in 0..3 {
+                let bg = a[c] as f32 * (1.0 - t) + b[c] as f32 * t;
+                let v = bg * shade + 235.0 * (1.0 - shade);
+                rgba.push(v.clamp(0.0, 255.0) as u8);
+            }
+            rgba.push(255);
+        }
     }
-    const SIZE: u32 = 256;
-    if let Ok(tex) = app.create_texture_rgba(SIZE, SIZE, &mock_art_rgba(track, SIZE)) {
-        state.main_textures.insert(app, key, tex);
+    rgba
+}
+
+fn mock_world_rgba(index: usize, width: u32, height: u32) -> Vec<u8> {
+    let (a, b) = DEMO_ART_PALETTES[index % DEMO_ART_PALETTES.len()];
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let t = y as f32 / height as f32;
+            let sun = ((x as f32 - width as f32 * 0.7).powi(2) + (y as f32 - height as f32 * 0.35).powi(2)).sqrt()
+                < height as f32 * 0.16;
+            let ridge = height as f32 * (0.62 + 0.12 * ((x as f32 / width as f32) * 9.0).sin());
+            let ground = y as f32 > ridge;
+            for c in 0..3 {
+                let sky = a[c] as f32 * (1.0 - t) + b[c] as f32 * t;
+                let v = if sun {
+                    250.0
+                } else if ground {
+                    sky * 0.35
+                } else {
+                    sky
+                };
+                rgba.push(v.clamp(0.0, 255.0) as u8);
+            }
+            rgba.push(255);
+        }
+    }
+    rgba
+}
+
+fn ensure_mock_art(app: &mut App, state: &mut AppState) {
+    let mut keys: Vec<String> = vec![state.host.media.art_key.clone()];
+    keys.extend(state.host.online_friends.iter().map(|f| f.image_key.clone()));
+    keys.extend(state.host.active_worlds.iter().map(|w| w.image_key.clone()));
+    for key in keys {
+        if key.is_empty() || state.main_textures.get(&key).is_some() {
+            continue;
+        }
+        let parse = |prefix: &str| key.strip_prefix(prefix).and_then(|t| t.parse::<usize>().ok());
+        let (w, h, rgba) = if let Some(n) = parse("mock:art:") {
+            (256, 256, mock_art_rgba(n, 256))
+        } else if let Some(n) = parse("mock:pfp:") {
+            (96, 96, mock_pfp_rgba(n, 96))
+        } else if let Some(n) = parse("mock:world:") {
+            (144, 96, mock_world_rgba(n, 144, 96))
+        } else {
+            continue;
+        };
+        if let Ok(tex) = app.create_texture_rgba(w, h, &rgba) {
+            state.main_textures.insert(app, key, tex);
+        }
     }
 }
 
@@ -135,6 +194,7 @@ struct SnapOpts {
     enabled: bool,
     surface: String,
     tab: Option<String>,
+    qm_tab: Option<String>,
     user: Option<String>,
     user_tab: u8,
     locale: String,
@@ -151,6 +211,7 @@ impl Default for SnapOpts {
             enabled: false,
             surface: String::from("all"),
             tab: None,
+            qm_tab: None,
             user: None,
             user_tab: 0,
             locale: String::from("en"),
@@ -176,6 +237,9 @@ fn parse_snap_opts() -> SnapOpts {
             }
             "--tab" => {
                 opts.tab = args.next();
+            }
+            "--qm-tab" => {
+                opts.qm_tab = args.next();
             }
             "--user" => {
                 opts.user = args.next();
@@ -312,6 +376,14 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     if let Some(ref tab) = opts.tab {
         ctx.state.main_menu.active_tab = tab.clone();
     }
+    if let Some(ref tab_id) = opts.qm_tab {
+        let tab_id = if tab_id == "audio" {
+            String::from(lumenic_cvr_ui::quick_audio::AUDIO_TAB_ID)
+        } else {
+            tab_id.clone()
+        };
+        handle_actions(ctx, vec![UiAction::UiLibSelectTab { tab_id }]);
+    }
     if let Some(ref user_id) = opts.user {
         ctx.state.main_menu.user_detail_tab = opts.user_tab.into();
         handle_actions(
@@ -344,9 +416,10 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     };
 
     let mut host = OffscreenHost::new().map_err(|e| format!("OffscreenHost::new: {e}"))?;
-    let tag = match (&opts.user, opts.tab.as_deref()) {
-        (Some(_), _) => format!("user{}", opts.user_tab),
-        (None, t) => t.unwrap_or("home").to_string(),
+    let tag = match (&opts.user, opts.tab.as_deref(), opts.qm_tab.as_deref()) {
+        (Some(_), _, _) => format!("user{}", opts.user_tab),
+        (None, t, Some(q)) => format!("{}_{q}", t.unwrap_or("home")),
+        (None, t, None) => t.unwrap_or("home").to_string(),
     };
 
     if opts.surface == "main" || opts.surface == "all" {
@@ -669,12 +742,18 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                 ctx.last_action = format!("Mirror: {}", ctx.state.host.mirror_open);
             }
             UiAction::SetAudioVolume { key, value } => {
-                let v = value.clamp(0, 100);
-                match key.as_str() {
-                    "master" => ctx.state.host.audio_master = v,
-                    "voice" => ctx.state.host.audio_voice = v,
-                    "video" | "video_player" => ctx.state.host.audio_video_player = v,
-                    _ => {}
+                let v = value.clamp(0, ctx.state.host.audio.max);
+                let idx = match key.as_str() {
+                    "AudioMasterLevel" => Some(0),
+                    "AudioPlayerVoiceLevel" => Some(1),
+                    "AudioAvatarLevel" => Some(2),
+                    "AudioPropLevel" => Some(3),
+                    "AudioWorldSFXLevel" => Some(4),
+                    "AudioVideoPlayerLevel" => Some(5),
+                    _ => None,
+                };
+                if let Some(i) = idx {
+                    ctx.state.host.audio.levels[i] = v;
                 }
                 ctx.last_action = format!("Volume {key}: {v}%");
             }
@@ -1547,10 +1626,12 @@ fn build_mock_host() -> HostStateSnapshot {
         voice_ping: 18,
         flight_allowed: true,
         fbt_available: true,
-        audio_master: 85,
-        audio_voice: 90,
-        audio_video_player: 65,
-        colorize_menu: true,
+        audio: lumenic_cvr_ui::state::AudioMix {
+            levels: [85, 90, 40, 55, 60, 65],
+            focus_mode: true,
+            ..Default::default()
+        },
+        colorize_menu: false,
         accent_r: 168,
         accent_g: 85,
         accent_b: 247,
@@ -1592,18 +1673,21 @@ fn build_mock_host() -> HostStateSnapshot {
                 name: String::from("Kestrel"),
                 world_name: String::from("Rainy Rooftop"),
                 status: String::from("In Instance"),
+                image_key: String::from("mock:pfp:0"),
             },
             OnlineFriendItem {
                 id: String::from("u-2"),
                 name: String::from("Maren"),
                 world_name: String::from("Obsidian Loft"),
                 status: String::from("Here"),
+                image_key: String::from("mock:pfp:1"),
             },
             OnlineFriendItem {
                 id: String::from("u-3"),
                 name: String::from("Taro"),
                 world_name: String::from("Neon Arcade"),
                 status: String::from("In Instance"),
+                image_key: String::new(),
             },
         ],
         active_worlds: vec![
@@ -1612,18 +1696,21 @@ fn build_mock_host() -> HostStateSnapshot {
                 name: String::from("Neon Arcade"),
                 player_count: 22,
                 region: String::from("EU"),
+                image_key: String::from("mock:world:0"),
             },
             ActiveWorldItem {
                 id: String::from("w-1"),
                 name: String::from("Obsidian Loft"),
                 player_count: 14,
                 region: String::from("EU"),
+                image_key: String::from("mock:world:1"),
             },
             ActiveWorldItem {
                 id: String::from("w-5"),
                 name: String::from("Orbital Station 04"),
                 player_count: 11,
                 region: String::from("US"),
+                image_key: String::new(),
             },
         ],
         activity_feed: vec![
@@ -1684,9 +1771,37 @@ fn build_mock_host() -> HostStateSnapshot {
                     ..Default::default()
                 },
                 UiLibTab {
+                    id: String::from(lumenic_cvr_ui::quick_audio::AUDIO_TAB_ID),
+                    label: String::from("Audio"),
+                    mod_name: String::from("Audio"),
+                    kind: String::from("audio"),
+                    ..Default::default()
+                },
+                UiLibTab {
                     id: String::from("mod:lumenic"),
                     label: String::from("LensErrorsMods"),
                     mod_name: String::from("LumenicMenu"),
+                    kind: String::from("mod"),
+                    ..Default::default()
+                },
+                UiLibTab {
+                    id: String::from("mod:bettersit"),
+                    label: String::from("BetterSit"),
+                    mod_name: String::from("BetterSit"),
+                    kind: String::from("mod"),
+                    ..Default::default()
+                },
+                UiLibTab {
+                    id: String::from("mod:worldtools"),
+                    label: String::from("World Tools"),
+                    mod_name: String::from("WorldTools"),
+                    kind: String::from("mod"),
+                    ..Default::default()
+                },
+                UiLibTab {
+                    id: String::from("mod:avatarmotion"),
+                    label: String::from("Avatar Motion Extras"),
+                    mod_name: String::from("AvatarMotion"),
                     kind: String::from("mod"),
                     ..Default::default()
                 },

@@ -114,6 +114,50 @@ internal sealed class HostStateBuilder
         public object uix_categories;
     }
 
+    private sealed class AudioMixDto
+    {
+        // Order: master, voices, avatars, props, world, video players.
+        public int[] levels;
+        public int max;
+        public bool focus_mode;
+        public bool focus_content;
+        public bool voice_leveling;
+        public bool ducking;
+        public int focus_distance_dm;
+        public int focus_outside;
+    }
+
+    private static readonly string[] AudioLevelKeys =
+    {
+        "AudioMasterLevel",
+        "AudioPlayerVoiceLevel",
+        "AudioAvatarLevel",
+        "AudioPropLevel",
+        "AudioWorldSFXLevel",
+        "AudioVideoPlayerLevel",
+    };
+
+    private static readonly int[] AudioLevelDefaults = { 100, 100, 50, 50, 50, 50 };
+
+    private static AudioMixDto BuildAudioMix(CVRSettings settings)
+    {
+        var levels = new int[AudioLevelKeys.Length];
+        for (int i = 0; i < levels.Length; i++)
+            levels[i] = settings != null ? settings.GetSettingsInt(AudioLevelKeys[i], AudioLevelDefaults[i]) : AudioLevelDefaults[i];
+
+        return new AudioMixDto
+        {
+            levels = levels,
+            max = 150,
+            focus_mode = settings != null && settings.GetSettingsBool("AudioFocusMode"),
+            focus_content = settings == null || settings.GetSettingsBool("AudioFocusContent", true),
+            voice_leveling = settings == null || settings.GetSettingsBool("AudioPlayerVoiceAttenuationNormalization", true),
+            ducking = settings != null && settings.GetSettingsBool("AudioExperimentalDucking"),
+            focus_distance_dm = Mathf.RoundToInt((settings != null ? settings.GetSettingsFloat("AudioFocusDistance", 2f) : 2f) * 10f),
+            focus_outside = settings != null ? settings.GetSettingsInt("AudioFocusOutsideVolume", 10) : 10,
+        };
+    }
+
     private sealed class CoreStateDto
     {
         public bool is_vr;
@@ -136,10 +180,7 @@ internal sealed class HostStateBuilder
         public bool quick_mirror_open;
         public bool prop_delete_mode;
 
-        public int audio_master;
-        public int audio_voice;
-        public int audio_video_player;
-        public int audio_volume_max;
+        public AudioMixDto audio;
         public uint nav_seq;
         public uint mm_open_seq;
         public string nav_tab;
@@ -353,8 +394,8 @@ internal sealed class HostStateBuilder
             }
             var socialDom = new SocialDomainDto
             {
-                online_friends = mod.Social?.BuildOnlineFriendsLeaflet() ?? new List<object>(),
-                active_worlds = mod.Social?.BuildActiveWorldsLeaflet() ?? new List<object>(),
+                online_friends = mod.Social?.BuildOnlineFriendsLeaflet(mainVisible ? images : null) ?? new List<object>(),
+                active_worlds = mod.Social?.BuildActiveWorldsLeaflet(mainVisible ? images : null) ?? new List<object>(),
                 activity_feed = mod.Social?.BuildActivityFeed() ?? new List<object>(),
                 social = mod.Social?.BuildSocialSnapshot(mainVisible ? images : null)
             };
@@ -438,18 +479,6 @@ internal sealed class HostStateBuilder
         var body = IKSystem.Instance?.BodySystem;
         bool fbtAvail = body != null && (body.IsCalibrated || body.FullBodyAvailable);
         bool fbtEnabled = body != null && body.FullBodyEnabled;
-
-        // [CVR-COMPAT: audio-level-settings]
-        int audioVolumeMax = GameCompat.GetMaxAudioVolumePercent(settings);
-        int audioMaster = settings != null
-            ? settings.GetSettingsInt(GameCompat.ResolveAudioSettingKey(settings, "AudioMaster"), 100)
-            : 100;
-        int audioVoice = settings != null
-            ? settings.GetSettingsInt(GameCompat.ResolveAudioSettingKey(settings, "AudioPlayerVoice"), 100)
-            : 100;
-        int audioVideo = settings != null
-            ? settings.GetSettingsInt(GameCompat.ResolveAudioSettingKey(settings, "AudioVideoPlayer"), 100)
-            : 100;
 
         Color32 p1 = PlayerColorsManager.CurrentColors.PrimaryColor;
         Color32 p2 = PlayerColorsManager.CurrentColors.SecondaryColor;
@@ -595,10 +624,7 @@ internal sealed class HostStateBuilder
             // CVR's PlayerSetup.EnterPropDeleteMode sets propGuidForSpawn = "DETELE" (upstream spelling).
             prop_delete_mode = string.Equals(PlayerSetup.Instance?.propGuidForSpawn, "DETELE", StringComparison.Ordinal),
 
-            audio_master = audioMaster,
-            audio_voice = audioVoice,
-            audio_video_player = audioVideo,
-            audio_volume_max = audioVolumeMax,
+            audio = BuildAudioMix(settings),
             nav_seq = mod.NavSeq,
             mm_open_seq = mod.MmOpenSeq,
             nav_tab = mod.NavTab ?? string.Empty,

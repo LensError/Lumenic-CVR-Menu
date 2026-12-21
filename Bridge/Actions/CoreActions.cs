@@ -38,6 +38,16 @@ internal static class CoreActions
     private static readonly MethodInfo HandleUiConfirmMethod =
         AccessTools.Method(typeof(ViewManager), "HandleUiConfirm", new[] { typeof(string), typeof(string), typeof(string) });
 
+    private static readonly string[] AudioVolumeKeys =
+    {
+        "AudioMasterLevel",
+        "AudioPlayerVoiceLevel",
+        "AudioAvatarLevel",
+        "AudioPropLevel",
+        "AudioWorldSFXLevel",
+        "AudioVideoPlayerLevel",
+    };
+
     private static float _lastVrHoverHapticTime = -10f;
     private const float VrHoverHapticCooldownSecs = 0.035f;
 
@@ -353,16 +363,16 @@ internal static class CoreActions
         map["SetAudioVolume"] = (obj, mod) =>
         {
             string key = obj.Value<string>("key");
-            if (key == "AudioMaster" || key == "AudioPlayerVoice" || key == "AudioVideoPlayer")
-            {
-                var settings = MetaPort.Instance?.settings;
-                // [CVR-COMPAT: audio-level-settings]
-                int maxVol = GameCompat.GetMaxAudioVolumePercent(settings);
-                string resolvedKey = GameCompat.ResolveAudioSettingKey(settings, key);
-                int clamped = Mathf.Clamp(obj.Value<int>("value"), 0, maxVol);
-                settings?.SetSetting(resolvedKey, clamped.ToString());
-                mod.MarkStateDirty(StateDomain.Core | StateDomain.Settings);
-            }
+            if (Array.IndexOf(AudioVolumeKeys, key) < 0)
+                return;
+
+            var settings = MetaPort.Instance?.settings;
+            if (settings == null)
+                return;
+
+            settings.SetSetting(key, Mathf.Clamp(obj.Value<int>("value"), 0, 150).ToString());
+            settings.settingsHaveChanged = true;
+            mod.MarkStateDirty(StateDomain.Core | StateDomain.Settings);
         };
 
         map["NotificationButtonClick"] = (obj, mod) =>

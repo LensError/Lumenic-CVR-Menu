@@ -38,22 +38,60 @@ fn leaflet_header(
     .gap(6.0);
 }
 
-fn all_button(ui: &mut UiContext, id: &str) -> bool {
-    let all = crate::i18n::t("common.all");
-    ui.btn_with(id, |ui| {
-        ui.txt(&format!("{all} >"))
-            .sz(small_fs(9.5))
-            .semibold()
-            .fg(TEXT_MUTED);
+fn leaflet_header_with(
+    ui: &mut UiContext,
+    icon: &str,
+    title: &str,
+    accent: Color,
+    trailing: impl FnOnce(&mut UiContext),
+) {
+    ui.row(|ui| {
+        icons::icon(ui, icon, 13.0).fg(accent);
+        ui.txt(title)
+            .sz(crate::theme::fs(11.0))
+            .bold()
+            .fg(TEXT_PRIMARY)
+            .ellipsis()
+            .grow(1.0);
+        trailing(ui);
     })
-    .min_h(36.0)
-    .px(7.0)
-    .py(3.0)
-    .bg(tile_idle_bg())
-    .hover_bg(tile_idle_hover())
-    .bd(1.0, border_subtle())
-    .bevel_rounded(4.5, 1.0)
-    .clicked()
+    .w_frac(1.0)
+    .align_center()
+    .gap(6.0);
+}
+
+fn header_icon_button(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    id: &str,
+    icon: &str,
+    tip: &str,
+    active: bool,
+    accent: Color,
+    spotlight: Option<&'static str>,
+) -> bool {
+    let btn = ui
+        .btn_with(id, |ui| {
+            icons::icon(ui, icon, 16.0).fg(if active { accent } else { TEXT_MUTED });
+        })
+        .min_w(36.0)
+        .min_h(36.0)
+        .center()
+        .bg(if active {
+            tint_alpha(accent, 50)
+        } else {
+            tile_idle_bg()
+        })
+        .hover_bg(tile_idle_hover())
+        .bd(1.0, if active { tint_alpha(accent, 195) } else { border_subtle() })
+        .bevel_rounded(4.5, 1.0);
+    if let (Some(key), Some(r)) = (spotlight, btn.prev_rect()) {
+        state.main_menu.spotlight_rects.insert(key, r);
+    }
+    if btn.hovered() {
+        state.main_menu.hovered_tooltip = tip.to_owned();
+    }
+    btn.clicked()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -792,6 +830,91 @@ fn playback_state_label(state: &str) -> std::borrow::Cow<'_, str> {
 
 const MAX_LEAFLET_ROWS: usize = 12;
 
+const CARD_ROW_H: f32 = 42.0;
+const AVATAR_SIZE: f32 = 32.0;
+
+fn friend_avatar(
+    ui: &mut UiContext,
+    state: &AppState,
+    friend: &crate::state::OnlineFriendItem,
+    accent: Color,
+) {
+    let ring = tint_alpha(EMERALD, 200);
+    match state
+        .main_textures
+        .get(&friend.image_key)
+        .filter(|_| !friend.image_key.is_empty())
+    {
+        Some(tex) => {
+            ui.img(tex)
+                .w(AVATAR_SIZE)
+                .h(AVATAR_SIZE)
+                .fit(ImageFit::Cover)
+                .hexagon_pointy()
+                .r(3.0)
+                .bd(2.0, ring);
+        }
+        None => {
+            let initial = friend
+                .name
+                .chars()
+                .next()
+                .unwrap_or('?')
+                .to_uppercase()
+                .to_string();
+            ui.col(|ui| {
+                ui.txt(&initial)
+                    .sz(crate::theme::fs(13.0))
+                    .bold()
+                    .align(TextAlign::Center)
+                    .fg(accent);
+            })
+            .center()
+            .w(AVATAR_SIZE)
+            .h(AVATAR_SIZE)
+            .bg(tint_alpha(accent, 34))
+            .bd(2.0, ring)
+            .hexagon_pointy()
+            .r(3.0);
+        }
+    }
+}
+
+fn world_thumb(
+    ui: &mut UiContext,
+    state: &AppState,
+    world: &crate::state::ActiveWorldItem,
+    accent: Color,
+) {
+    match state
+        .main_textures
+        .get(&world.image_key)
+        .filter(|_| !world.image_key.is_empty())
+    {
+        Some(tex) => {
+            ui.img(tex)
+                .w(WORLD_THUMB.0)
+                .h(WORLD_THUMB.1)
+                .fit(ImageFit::Cover)
+                .bevel_rounded(5.0, 1.2)
+                .bd(1.0, border_subtle());
+        }
+        None => {
+            ui.col(|ui| {
+                icons::icon(ui, icons::WORLD, 15.0).fg(accent);
+            })
+            .center()
+            .w(WORLD_THUMB.0)
+            .h(WORLD_THUMB.1)
+            .bg(tint_alpha(accent, 24))
+            .bd(1.0, border_subtle())
+            .bevel_rounded(5.0, 1.2);
+        }
+    }
+}
+
+const WORLD_THUMB: (f32, f32) = (48.0, 32.0);
+
 fn friends_leaflet(
     ui: &mut UiContext,
     state: &mut AppState,
@@ -804,15 +927,24 @@ fn friends_leaflet(
             "mm.friends_count",
             &[("count", &friends.len().to_string())],
         );
-        ui.row(|ui| {
-            leaflet_header(ui, icons::PLAYERS, &title, None, accent);
-            if all_button(ui, "mm_leaf_friends_all") {
-                push_click(actions);
-                super::nav_reset_to_tab(state, "friends", actions);
-            }
-        })
-        .align_center()
-        .gap(6.0);
+        let all = crate::i18n::t("common.all");
+        let mut open_all = false;
+        leaflet_header_with(ui, icons::PLAYERS, &title, accent, |ui| {
+            open_all = header_icon_button(
+                ui,
+                state,
+                "mm_leaf_friends_all",
+                icons::CHEVRON_RIGHT,
+                all.as_ref(),
+                false,
+                accent,
+                None,
+            );
+        });
+        if open_all {
+            push_click(actions);
+            super::nav_reset_to_tab(state, "friends", actions);
+        }
 
         ui.scroll("mm_leaf_friends_scroll", |ui| {
             if friends.is_empty() {
@@ -827,41 +959,41 @@ fn friends_leaflet(
                     if ui
                         .btn_with(&format!("mm_leaf_friend_{}", friend.id), |ui| {
                             ui.row(|ui| {
-                                ui.txt("")
-                                    .w(6.0)
-                                    .h(6.0)
-                                    .bg(EMERALD)
-                                    .circle();
+                                friend_avatar(ui, state, friend, accent);
                                 ui.col(|ui| {
                                     ui.txt(&friend.name)
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_PRIMARY)
                                         .ellipsis();
-                                    let location = if friend.world_name.is_empty() {
-                                        if friend.status.is_empty() {
-                                            online.as_ref()
-                                        } else {
-                                            &friend.status
-                                        }
+                                    let (location, location_col) = if friend.world_name.is_empty() {
+                                        (
+                                            if friend.status.is_empty() {
+                                                online.as_ref()
+                                            } else {
+                                                friend.status.as_str()
+                                            },
+                                            EMERALD,
+                                        )
                                     } else {
-                                        &friend.world_name
+                                        (friend.world_name.as_str(), TEXT_MUTED)
                                     };
                                     ui.txt(location)
                                         .sz(small_fs(9.0))
-                                        .fg(TEXT_MUTED)
+                                        .fg(location_col)
                                         .ellipsis();
                                 })
                                 .gap(1.0)
                                 .grow(1.0);
                             })
                             .align_center()
-                            .gap(7.0)
+                            .gap(8.0)
                             .grow(1.0);
                         })
                         .grow(1.0)
+                        .min_h(crate::theme::text_box(CARD_ROW_H))
                         .px(7.0)
-                        .py(5.0)
+                        .py(4.0)
                         .bg(card_inner_bg())
                         .hover_bg(tile_idle_hover())
                         .bd(1.0, border_subtle())
@@ -906,15 +1038,24 @@ fn worlds_leaflet(
             "mm.worlds_count",
             &[("count", &worlds.len().to_string())],
         );
-        ui.row(|ui| {
-            leaflet_header(ui, icons::WORLD, &title, None, accent);
-            if all_button(ui, "mm_leaf_worlds_all") {
-                push_click(actions);
-                super::nav_reset_to_tab(state, "worlds", actions);
-            }
-        })
-        .align_center()
-        .gap(6.0);
+        let all = crate::i18n::t("common.all");
+        let mut open_all = false;
+        leaflet_header_with(ui, icons::WORLD, &title, accent, |ui| {
+            open_all = header_icon_button(
+                ui,
+                state,
+                "mm_leaf_worlds_all",
+                icons::CHEVRON_RIGHT,
+                all.as_ref(),
+                false,
+                accent,
+                None,
+            );
+        });
+        if open_all {
+            push_click(actions);
+            super::nav_reset_to_tab(state, "worlds", actions);
+        }
 
         ui.scroll("mm_leaf_worlds_scroll", |ui| {
             if worlds.is_empty() {
@@ -933,9 +1074,10 @@ fn worlds_leaflet(
                     if ui
                         .btn_with(&format!("mm_leaf_world_{}", world.id), |ui| {
                             ui.row(|ui| {
+                                world_thumb(ui, state, world, accent);
                                 ui.col(|ui| {
                                     ui.txt(&world.name)
-                                        .sz(crate::theme::fs(10.5))
+                                        .sz(crate::theme::fs(11.0))
                                         .semibold()
                                         .fg(TEXT_PRIMARY)
                                         .ellipsis();
@@ -951,17 +1093,23 @@ fn worlds_leaflet(
                                 .gap(1.0)
                                 .grow(1.0);
                                 ui.txt(&players)
-                                    .sz(small_fs(9.5))
+                                    .sz(small_fs(9.0))
                                     .bold()
-                                    .fg(accent);
+                                    .fg(accent)
+                                    .px(6.0)
+                                    .py(2.0)
+                                    .bg(tint_alpha(accent, 34))
+                                    .bd(1.0, tint_alpha(accent, 90))
+                                    .bevel_rounded(5.0, 1.0);
                             })
                             .align_center()
-                            .gap(6.0)
+                            .gap(8.0)
                             .grow(1.0);
                         })
                         .grow(1.0)
+                        .min_h(crate::theme::text_box(CARD_ROW_H))
                         .px(7.0)
-                        .py(5.0)
+                        .py(4.0)
                         .bg(card_inner_bg())
                         .hover_bg(tile_idle_hover())
                         .bd(1.0, border_subtle())
@@ -1012,8 +1160,9 @@ fn quick_tools_leaflet(
 
     ui.col(|ui| {
         let title = crate::i18n::t("mm.quick_tools");
-        ui.row(|ui| {
-            leaflet_header(ui, icons::BOLT, title.as_ref(), None, accent);
+        let mut toggle_reorder = false;
+        let mut reset_order = false;
+        leaflet_header_with(ui, icons::BOLT, title.as_ref(), accent, |ui| {
             if reorder {
                 let hint = if state.main_menu.mm_tools_reorder_selected.is_some() {
                     crate::i18n::t("common.tap_target")
@@ -1021,66 +1170,48 @@ fn quick_tools_leaflet(
                     crate::i18n::t("common.tap_to_swap")
                 };
                 ui.txt(hint.as_ref()).sz(small_fs(9.0)).fg(accent);
-                if ui
-                    .btn_with("mm_tools_reset_order", |ui| {
-                        let rst = crate::i18n::t("common.reset");
-                        ui.txt(rst.as_ref())
-                            .sz(small_fs(9.0))
-                            .semibold()
-                            .fg(TEXT_MUTED);
-                    })
-                    .min_h(36.0)
-                    .px(7.0)
-                    .py(3.0)
-                    .bg(tile_idle_bg())
-                    .hover_bg(tile_idle_hover())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(4.5, 1.0)
-                    .clicked()
-                {
-                    push_click(actions);
-                    state.main_menu.mm_tools_reorder_selected = None;
-                    state.host.mm_quick_tools_order.clear();
-                    actions.push(UiAction::SetTileOrder {
-                        target: String::from("mm_quick_tools"),
-                        order: Vec::new(),
-                    });
-                }
+                let rst = crate::i18n::t("common.reset");
+                reset_order = header_icon_button(
+                    ui,
+                    state,
+                    "mm_tools_reset_order",
+                    icons::RESET,
+                    rst.as_ref(),
+                    false,
+                    accent,
+                    None,
+                );
             }
             let action = crate::i18n::t(if reorder {
                 "common.done"
             } else {
                 "common.reorder"
             });
-            let toggle = ui
-                .btn_with("mm_tools_reorder_toggle", |ui| {
-                    ui.txt(action.as_ref())
-                        .sz(small_fs(9.0))
-                        .semibold()
-                        .fg(TEXT_MUTED);
-                })
-                .min_h(36.0)
-                .px(7.0)
-                .py(3.0)
-                .bg(if reorder {
-                    tint_alpha(accent, 50)
-                } else {
-                    tile_idle_bg()
-                })
-                .hover_bg(tile_idle_hover())
-                .bd(1.0, if reorder { tint_alpha(accent, 195) } else { border_subtle() })
-                .bevel_rounded(4.5, 1.0);
-            if let Some(r) = toggle.prev_rect() {
-                state.main_menu.spotlight_rects.insert("mm_tools_reorder", r);
-            }
-            if toggle.clicked() {
-                push_click(actions);
-                state.main_menu.mm_tools_reorder_mode = !reorder;
-                state.main_menu.mm_tools_reorder_selected = None;
-            }
-        })
-        .align_center()
-        .gap(6.0);
+            toggle_reorder = header_icon_button(
+                ui,
+                state,
+                "mm_tools_reorder_toggle",
+                if reorder { icons::CHECK } else { icons::SWAP_VERT },
+                action.as_ref(),
+                reorder,
+                accent,
+                Some("mm_tools_reorder"),
+            );
+        });
+        if reset_order {
+            push_click(actions);
+            state.main_menu.mm_tools_reorder_selected = None;
+            state.host.mm_quick_tools_order.clear();
+            actions.push(UiAction::SetTileOrder {
+                target: String::from("mm_quick_tools"),
+                order: Vec::new(),
+            });
+        }
+        if toggle_reorder {
+            push_click(actions);
+            state.main_menu.mm_tools_reorder_mode = !reorder;
+            state.main_menu.mm_tools_reorder_selected = None;
+        }
 
         let mut swap: Option<(usize, usize)> = None;
         let visible_indices: Vec<usize> = (0..order.len())
@@ -1300,6 +1431,17 @@ fn notifications_leaflet(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    // Estimated content height as a share of the column, capped at 2/3 so the activity feed keeps room.
+    let estimate = 56.0
+        + state
+            .host
+            .notifications
+            .iter()
+            .map(|n| 80.0 + if n.buttons.is_empty() { 0.0 } else { 30.0 })
+            .sum::<f32>();
+    let column_h = (ui.viewport_size()[1] - 140.0).max(300.0);
+    let share = (estimate / column_h).clamp(0.12, 2.0 / 3.0);
+    let weight = share / (1.0 - share);
     ui.col(|ui| {
         let title = crate::i18n::t("qm.notifications");
         leaflet_header(
@@ -1409,7 +1551,7 @@ fn notifications_leaflet(
         .gap(5.0)
         .no_scrollbar();
     })
-    .grow(0.9)
+    .grow(weight)
     .p(9.0)
     .gap(7.0)
     .bg(card_bg())
@@ -1508,7 +1650,7 @@ pub(super) fn render_home_dashboard(
                     friends_leaflet(ui, state, accent, actions);
                     worlds_leaflet(ui, state, accent, actions);
                 })
-                .h(180.0)
+                .h(3.0 * crate::theme::text_box(CARD_ROW_H) + 76.0)
                 .gap(8.0);
                 crate::ext_view::render_section(
                     ui,

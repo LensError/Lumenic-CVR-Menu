@@ -6,6 +6,7 @@ pub mod i18n;
 pub mod icons;
 pub mod main_menu;
 pub mod onboarding;
+pub mod quick_audio;
 pub mod quick_menu;
 pub mod settings_view;
 pub mod social_view;
@@ -2150,6 +2151,7 @@ mod tests {
                 name: String::from("Kestrel"),
                 world_name: String::from("Rainy Rooftop"),
                 status: String::new(),
+                image_key: String::new(),
             }];
             let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
             let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
@@ -2300,6 +2302,67 @@ mod tests {
                 "Escape must clear text focus"
             );
 
+            lumenic_cvr_destroy(handle);
+        }
+    }
+
+    #[test]
+    fn ffi_audio_page_channel_icon_toggles_mute() {
+        let handle = lumenic_cvr_create(1280, 800, 860, 960, 1.0);
+        assert!(!handle.is_null());
+
+        unsafe {
+            {
+                let hnd = &mut *handle;
+                hnd.state.host.uilib.tabs = vec![state::UiLibTab {
+                    id: String::from(quick_audio::AUDIO_TAB_ID),
+                    label: String::from("Audio"),
+                    active: true,
+                    kind: String::from("audio"),
+                    ..Default::default()
+                }];
+                hnd.state.host.audio.levels[0] = 80;
+            }
+
+            let click_first_mute = |expect: i32| {
+                let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
+                let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
+                let (cx, cy) = {
+                    let hnd = &*handle;
+                    let surf = hnd.host.surface(hnd.quick_surface).unwrap();
+                    let b = surf
+                        .ui()
+                        .semantics()
+                        .iter()
+                        .filter(|n| n.role == lumenic::Role::Button)
+                        .filter(|n| (n.bounds.w - n.bounds.h).abs() < 1.0 && n.bounds.w > 30.0)
+                        .min_by(|a, b| a.bounds.y.total_cmp(&b.bounds.y))
+                        .map(|n| n.bounds)
+                        .expect("expected a square channel icon button on the Audio page");
+                    (b.x + b.w * 0.5, b.y + b.h * 0.5)
+                };
+                (&mut *handle).actions.clear();
+                lumenic_cvr_pointer_move(handle, SURFACE_QUICK, cx, cy);
+                let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
+                lumenic_cvr_pointer_down(handle, SURFACE_QUICK, 0);
+                let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
+                lumenic_cvr_pointer_up(handle, SURFACE_QUICK, 0);
+                let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
+                let hnd = &*handle;
+                assert!(
+                    hnd.actions.iter().any(|a| matches!(
+                        a,
+                        state::UiAction::SetAudioVolume { key, value }
+                            if key == "AudioMasterLevel" && *value == expect
+                    )),
+                    "expected SetAudioVolume AudioMasterLevel={expect}, got {:?}",
+                    hnd.actions
+                );
+                assert_eq!(hnd.state.host.audio.levels[0], expect);
+            };
+
+            click_first_mute(0);
+            click_first_mute(80);
             lumenic_cvr_destroy(handle);
         }
     }
@@ -2502,7 +2565,7 @@ mod tests {
 
     #[test]
     fn ffi_audit_max_font_scale_bounds() {
-        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        let handle = lumenic_cvr_create(1280, 800, 860, 960, 1.0);
         assert!(!handle.is_null());
 
         unsafe {
@@ -2579,7 +2642,7 @@ mod tests {
 
             let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
             let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
-            check_surface("QM", (&*handle).host.surface((&*handle).quick_surface).unwrap(), 800.0);
+            check_surface("QM", (&*handle).host.surface((&*handle).quick_surface).unwrap(), 860.0);
 
             for tab in ["home", "friends", "worlds", "avatars", "props", "settings"] {
                 (&mut *handle).state.main_menu.active_tab = String::from(tab);
@@ -2665,9 +2728,9 @@ mod tests {
                 hnd.state.host.accent2_r = 255;
                 hnd.state.host.accent2_g = 80;
                 hnd.state.host.accent2_b = 0;
-                hnd.state.host.audio_master = 50;
-                hnd.state.quick.master_slider = 50.0;
-                hnd.state.quick.last_host_master = 50;
+                hnd.state.host.audio.levels[0] = 50;
+                hnd.state.quick.audio_sliders[0] = 50.0;
+                hnd.state.quick.audio_last_host[0] = 50;
             }
             let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
             let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, true);
@@ -2725,7 +2788,7 @@ mod tests {
                 lumenic_cvr_pointer_move(handle, SURFACE_QUICK, start_x + (i as f32) * 16.0, cy);
                 let _ = lumenic_cvr_step(handle, SURFACE_QUICK, 0.016, false);
             }
-            let val_after = (&*handle).state.quick.master_slider;
+            let val_after = (&*handle).state.quick.audio_sliders[0];
             lumenic_cvr_pointer_up(handle, SURFACE_QUICK, 0);
 
             assert!(val_after > 65.0, "dragging QM slider right should increase value past 65, got {val_after}");

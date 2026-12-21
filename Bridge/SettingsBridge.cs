@@ -607,12 +607,22 @@ internal static class SettingsBridge
         public string[] choice_labels = Array.Empty<string>();
     }
 
+    // The game only persists settings when settingsHaveChanged is raised, as its own pages do.
+    private static void WriteSetting(string key, string value)
+    {
+        var settings = MetaPort.Instance?.settings;
+        if (settings == null)
+            return;
+        settings.SetSetting(key, value);
+        settings.settingsHaveChanged = true;
+        InvalidateCache();
+    }
+
     public static void SetBool(string key, bool value)
     {
         if (!string.IsNullOrWhiteSpace(key))
         {
-            MetaPort.Instance?.settings?.SetSetting(key, value ? "True" : "False");
-            InvalidateCache();
+            WriteSetting(key, value ? "True" : "False");
         }
     }
 
@@ -620,8 +630,7 @@ internal static class SettingsBridge
     {
         if (!string.IsNullOrWhiteSpace(key))
         {
-            MetaPort.Instance?.settings?.SetSetting(key, value.ToString(CultureInfo.InvariantCulture));
-            InvalidateCache();
+            WriteSetting(key, value.ToString(CultureInfo.InvariantCulture));
         }
     }
 
@@ -629,8 +638,7 @@ internal static class SettingsBridge
     {
         if (!string.IsNullOrWhiteSpace(key) && !float.IsNaN(value) && !float.IsInfinity(value))
         {
-            MetaPort.Instance?.settings?.SetSetting(key, value.ToString("0.###", CultureInfo.InvariantCulture));
-            InvalidateCache();
+            WriteSetting(key, value.ToString("0.###", CultureInfo.InvariantCulture));
         }
     }
 
@@ -638,8 +646,7 @@ internal static class SettingsBridge
     {
         if (!string.IsNullOrWhiteSpace(key))
         {
-            MetaPort.Instance?.settings?.SetSetting(key, value ?? string.Empty);
-            InvalidateCache();
+            WriteSetting(key, value ?? string.Empty);
         }
     }
 

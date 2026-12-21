@@ -707,12 +707,23 @@ fn render_main_header(
     ui.row(|ui| {
         let search_bar_rect = ui
             .row(|ui| {
-                icons::icon(ui, icons::SEARCH, 15.0).fg(accent);
+                let go_clicked = ui
+                    .btn_with("mm_btn_global_search", |ui| {
+                        icons::icon(ui, icons::SEARCH, 14.0).fg(accent);
+                    })
+                    .center()
+                    .w(crate::theme::text_box(24.0))
+                    .h(crate::theme::text_box(24.0))
+                    .py(0.0)
+                    .bg(Color::TRANSPARENT)
+                    .hover_bg(tint_alpha(accent, 52))
+                    .bevel_rounded(7.0, 1.2)
+                    .clicked();
                 let search_ph = crate::i18n::t("mm.search_placeholder");
                 let mut inp = ui
                     .input("mm_search_input", &mut state.main_menu.search_input)
                     .placeholder(search_ph.as_ref())
-                    .bg(card_inner_bg())
+                    .bg(Color::TRANSPARENT)
                     .fg(TEXT_PRIMARY)
                     .grow(1.0);
                 let submitted = inp.submitted();
@@ -734,23 +745,6 @@ fn render_main_header(
                     actions,
                 );
 
-                let go_clicked = ui
-                    .btn_with("mm_btn_global_search", |ui| {
-                        let s_lbl = crate::i18n::t("common.search");
-                        ui.txt(s_lbl.as_ref())
-                            .sz(crate::theme::fs(11.0))
-                            .semibold()
-                            .fg(TEXT_PRIMARY);
-                    })
-                    .px(11.0)
-                    .h(crate::theme::text_box(30.0))
-                    .py(0.0)
-                    .bg(tint_alpha(accent, 48))
-                    .hover_bg(tint_alpha(accent, 82))
-                    .bd(1.0, border_subtle())
-                    .bevel_corners_rounded(5.0, 5.0, 5.0, 5.0, 1.2)
-                    .clicked();
-
                 if submitted || go_clicked {
                     let q = state.main_menu.search_input.text();
                     if !q.trim().is_empty() {
@@ -764,47 +758,42 @@ fn render_main_header(
                 }
             })
             .align_center()
-            .grow(1.0)
+            .w(crate::theme::text_box(270.0))
             .h(crate::theme::text_box(32.0))
-            .px(10.0)
+            .px(6.0)
             .py(0.0)
-            .gap(8.0)
+            .gap(4.0)
             .bg(tile_idle_bg())
             .bd(1.0, border_subtle())
-            .bevel_corners_rounded(6.0, 6.0, 6.0, 6.0, 1.3)
+            .bevel_rounded(9.0, 2.0)
             .prev_rect();
         if let Some(r) = search_bar_rect {
             state.main_menu.spotlight_rects.insert("mm_search_bar", r);
         }
+
+        ui.col(|_| {}).grow(1.0);
 
         let (mic_icon, mic_key, mic_color) = if state.host.is_muted {
             (icons::MIC_OFF, "dock.unmute", RED)
         } else {
             (icons::MIC, "dock.mute", EMERALD)
         };
-        let mic_lbl = crate::i18n::t(mic_key);
-        if ui
+        let mic_resp = ui
             .btn_with("mm_header_mute", |ui| {
-                ui.row(|ui| {
-                    icons::icon(ui, mic_icon, 14.0).fg(mic_color);
-                    ui.txt(mic_lbl.as_ref())
-                        .sz(crate::theme::fs(10.5))
-                        .semibold()
-                        .fg(TEXT_PRIMARY);
-                })
-                .align_center()
-                .gap(5.0);
+                icons::icon(ui, mic_icon, 15.0).fg(mic_color);
             })
-            .w(crate::theme::text_box(92.0))
-            .px(10.0)
+            .center()
+            .w(crate::theme::text_box(34.0))
             .h(crate::theme::text_box(32.0))
             .py(0.0)
             .bg(tint_alpha(mic_color, 28))
             .hover_bg(tint_alpha(mic_color, 54))
             .bd(1.0, tint_alpha(mic_color, 120))
-            .bevel_corners_rounded(5.0, 5.0, 5.0, 5.0, 1.2)
-            .clicked()
-        {
+            .bevel_rounded(9.0, 2.0);
+        if mic_resp.hovered() {
+            state.main_menu.hovered_tooltip = crate::i18n::t(mic_key).into_owned();
+        }
+        if mic_resp.clicked() {
             push_click(actions);
             actions.push(UiAction::ToggleMute);
         }
@@ -839,14 +828,15 @@ fn render_main_header(
                 .align_center()
                 .gap(4.0);
             })
-            .w(crate::theme::text_box(104.0))
+            .center()
+            .min_w(crate::theme::text_box(100.0))
             .h(crate::theme::text_box(32.0))
-            .px(6.0)
+            .px(8.0)
             .py(0.0)
             .bg(card_inner_bg())
             .hover_bg(tile_idle_hover())
             .bd(1.0, border_subtle())
-            .bevel_corners_rounded(5.0, 5.0, 5.0, 5.0, 1.2)
+            .bevel_rounded(9.0, 2.0)
             .clicked()
         {
             push_click(actions);
@@ -860,30 +850,33 @@ fn render_main_header(
                 &state.host.clock_text
             };
             ui.txt(clock)
-                .sz(crate::theme::fs(14.0))
+                .sz(crate::theme::fs(12.0))
                 .bold()
-                .align(TextAlign::Right)
+                .align(TextAlign::Center)
                 .fg(TEXT_PRIMARY)
                 .w_frac(1.0);
             if !state.host.date_text.is_empty() {
                 ui.txt(&state.host.date_text)
-                    .sz(crate::theme::fs(9.5))
-                    .align(TextAlign::Right)
+                    .sz(crate::theme::fs(8.5))
+                    .align(TextAlign::Center)
                     .fg(TEXT_MUTED)
                     .w_frac(1.0);
             }
         })
-        .w(crate::theme::text_box(90.0))
-        .gap(1.0);
+        .center()
+        .min_w(crate::theme::text_box(78.0))
+        .h(crate::theme::text_box(32.0))
+        .px(8.0)
+        .py(0.0)
+        .gap(0.0)
+        .bg(card_inner_bg())
+        .bd(1.0, border_subtle())
+        .bevel_rounded(9.0, 2.0);
     })
     .align_center()
+    .w_frac(1.0)
     .px(12.0)
-    .py(4.0)
-    .gap(10.0)
-    .bg(card_bg())
-    .bd(1.0, border_subtle())
-    .bevel_rounded(10.0, 2.0)
-    .shadow(14.0, SHADOW_CARD);
+    .gap(6.0);
 }
 
 fn dock_nav_btn_gestures(

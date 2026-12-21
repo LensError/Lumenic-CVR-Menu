@@ -864,6 +864,22 @@ internal sealed class UiLibBridge
                 continue;
             }
 
+            if (id == "CVRUI-QMUI-Audio-Audio")
+            {
+                // The native Audio view reads CVR settings directly, so the page elements are never rendered.
+                tabs.Insert(Math.Min(tabs.Count, 4), new
+                {
+                    id,
+                    label = "Audio",
+                    mod_name = "CVR",
+                    icon_key = string.Empty,
+                    active = _activeTabId == id,
+                    kind = "audio",
+                    status_dots = Array.Empty<string>()
+                });
+                continue;
+            }
+
             string iconKey = images.RequestUiLibIcon(NativeBridge.SurfaceQuick, modName, tabIcon);
 
             tabs.Add(new

@@ -26,6 +26,7 @@ pub struct OnlineFriendItem {
     pub name: String,
     pub world_name: String,
     pub status: String,
+    pub image_key: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -35,6 +36,7 @@ pub struct ActiveWorldItem {
     pub name: String,
     pub player_count: i32,
     pub region: String,
+    pub image_key: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -601,6 +603,47 @@ pub struct LegalDocDto {
     pub error: String,
     pub blocks: Vec<LegalBlockDto>,
 }
+
+/// Index of each channel in `AudioMix::levels`.
+pub const AUDIO_MASTER: usize = 0;
+pub const AUDIO_VOICE: usize = 1;
+pub const AUDIO_AVATAR: usize = 2;
+pub const AUDIO_PROP: usize = 3;
+pub const AUDIO_WORLD: usize = 4;
+pub const AUDIO_VIDEO: usize = 5;
+pub const AUDIO_CHANNELS: usize = 6;
+
+/// CVR audio mixer state. Levels are percentages (0..=`max`); focus distance is in decimeters.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct AudioMix {
+    pub levels: [i32; AUDIO_CHANNELS],
+    pub max: i32,
+    pub focus_mode: bool,
+    pub focus_content: bool,
+    pub voice_leveling: bool,
+    pub ducking: bool,
+    pub focus_distance_dm: i32,
+    pub focus_outside: i32,
+}
+
+impl Default for AudioMix {
+    fn default() -> Self {
+        Self {
+            levels: AUDIO_DEFAULT_LEVELS,
+            max: 150,
+            focus_mode: false,
+            focus_content: true,
+            voice_leveling: true,
+            ducking: false,
+            focus_distance_dm: 20,
+            focus_outside: 10,
+        }
+    }
+}
+
+/// CVR default levels, used by the Audio page "Reset" button.
+pub const AUDIO_DEFAULT_LEVELS: [i32; AUDIO_CHANNELS] = [100, 100, 50, 50, 50, 50];
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]

@@ -93,20 +93,7 @@ pub fn render_quick_menu(
     state: &mut AppState,
     actions: &mut Vec<UiAction>,
 ) {
-    let vol_max = state.host.audio_volume_max.max(100);
-    // Sync volume sliders whenever CVR settings change externally.
-    if state.host.audio_master != state.quick.last_host_master {
-        state.quick.last_host_master = state.host.audio_master;
-        state.quick.master_slider = state.host.audio_master.clamp(0, vol_max) as f32;
-    }
-    if state.host.audio_voice != state.quick.last_host_voice {
-        state.quick.last_host_voice = state.host.audio_voice;
-        state.quick.voice_slider = state.host.audio_voice.clamp(0, vol_max) as f32;
-    }
-    if state.host.audio_video_player != state.quick.last_host_video {
-        state.quick.last_host_video = state.host.audio_video_player;
-        state.quick.video_slider = state.host.audio_video_player.clamp(0, vol_max) as f32;
-    }
+    crate::quick_audio::sync_sliders(state);
 
     crate::theme::begin_frame(state);
     crate::i18n::set_active_locale(&state.host.ui_language);
@@ -116,6 +103,14 @@ pub fn render_quick_menu(
     let active_ext_page = state.extensions.qm_active_page.take();
     let ext_tabs = std::mem::take(&mut state.extensions.qm_tabs);
     let tabs = std::mem::take(&mut state.host.uilib.tabs);
+    let audio_tab_id = tabs
+        .iter()
+        .find(|t| t.kind == "audio")
+        .map_or("", |t| t.id.as_str());
+    if state.quick.audio_tab_id != audio_tab_id {
+        state.quick.audio_tab_id = audio_tab_id.to_owned();
+    }
+    let audio_tab_active = tabs.iter().any(|t| t.kind == "audio" && t.active);
 
     // Menu-wide textured cursor-follow glow shader positioned behind all cards
     let shader_uniforms = crate::widgets::compute_bg_glow_uniforms(
@@ -133,7 +128,7 @@ pub fn render_quick_menu(
         // 1. TOP TELEMETRY & PLAYER PFP CARD
         // =====================================================================
         ui.row(|ui| {
-            // Clickable Player PFP + Greeting + World (opens local player's own QM Player Details page)
+            // Profile bead: opens the local player's own QM page
             if ui
                 .btn_with("qm_btn_local_profile", |ui| {
                     ui.row(|ui| {
@@ -144,11 +139,11 @@ pub fn render_quick_menu(
                         };
                         if let Some(tex) = state.quick_textures.get(pfp_key) {
                             ui.img(tex)
-                                .w(40.0)
-                                .h(40.0)
+                                .w(26.0)
+                                .h(26.0)
                                 .fit(ImageFit::Cover)
-                                .hexagon_pointy().r(3.5)
-                                .bd(2.0, border_subtle());
+                                .hexagon_pointy().r(3.0)
+                                .bd(1.5, border_subtle());
                         } else {
                             let initial = state
                                 .host
@@ -160,17 +155,17 @@ pub fn render_quick_menu(
                                 .to_string();
                             ui.col(|ui| {
                                 ui.txt(&initial)
-                                    .sz(crate::theme::fs(16.0))
+                                    .sz(crate::theme::fs(12.0))
                                     .bold()
                                     .align(TextAlign::Center)
                                     .fg(accent);
                             })
                             .center()
-                            .w(40.0)
-                            .h(40.0)
+                            .w(26.0)
+                            .h(26.0)
                             .bg(tint_alpha(accent, 34))
-                            .bd(2.0, border_subtle())
-                            .hexagon_pointy().r(3.5);
+                            .bd(1.5, border_subtle())
+                            .hexagon_pointy().r(3.0);
                         }
 
                         ui.col(|ui| {
@@ -180,36 +175,39 @@ pub fn render_quick_menu(
                                 &state.host.username
                             };
                             let greeting = format!("Welcome, {user}");
-                            ui.txt(&greeting).sz(crate::theme::fs(14.5)).bold().fg(TEXT_PRIMARY);
+                            ui.txt(&greeting)
+                                .sz(crate::theme::fs(11.5))
+                                .bold()
+                                .fg(TEXT_PRIMARY)
+                                .ellipsis()
+                                .w_frac(1.0);
 
                             let world_raw = if state.host.world_name.is_empty() {
                                 "Local World"
                             } else {
                                 &state.host.world_name
                             };
-                            let world: String = if world_raw.chars().count() > 46 {
-                                let mut s: String = world_raw.chars().take(43).collect();
-                                s.push_str("...");
-                                s
-                            } else {
-                                world_raw.to_owned()
-                            };
-                            ui.txt(&world).sz(crate::theme::fs(11.0)).fg(TEXT_MUTED);
+                            ui.txt(world_raw)
+                                .sz(crate::theme::fs(9.5))
+                                .fg(TEXT_MUTED)
+                                .ellipsis()
+                                .w_frac(1.0);
                         })
-                        .gap(1.5)
+                        .gap(0.0)
                         .grow(1.0);
                     })
                     .align_center()
-                    .gap(9.0)
+                    .gap(7.0)
                     .grow(1.0);
                 })
-                .px(4.0)
-                .py(2.0)
-                .bg(Color::TRANSPARENT)
-                .hover_bg(Color::rgba(148, 163, 184, 24))
-                .borderless()
-                .bevel_rounded(7.0, 1.3)
-                .grow(1.0)
+                .w(crate::theme::text_box(280.0))
+                .h(crate::theme::text_box(34.0))
+                .px(6.0)
+                .py(0.0)
+                .bg(tile_idle_bg())
+                .hover_bg(tile_idle_hover())
+                .bd(1.0, border_subtle())
+                .bevel_rounded(9.0, 2.0)
                 .clicked()
             {
                 state.quick.go_home_confirm = false;
@@ -218,94 +216,144 @@ pub fn render_quick_menu(
                 actions.push(UiAction::OpenLocalPlayerQmPage);
             }
 
-            // Slim clickable Telemetry Pill (FPS + Ping -> System Info modal) + Right-Aligned Clock
-            ui.row(|ui| {
-                let fps_col = if state.host.fps >= 60 {
-                    EMERALD
-                } else if state.host.fps >= 36 {
-                    AMBER
-                } else {
-                    RED
-                };
-                let fps_txt = format!("{} FPS", state.host.fps.max(0));
-                let ping_txt = format!("{} ms", state.host.game_ping.max(0));
+            ui.col(|_| {}).grow(1.0);
 
-                if ui
-                    .btn_with("qm_btn_fps_info", |ui| {
-                        ui.row(|ui| {
-                            ui.col(|_| {})
-                                .w(6.0)
-                                .h(6.0)
-                                .r(3.0)
-                                .bg(fps_col);
-                            ui.txt(&fps_txt).sz(crate::theme::fs(11.5)).bold().fg(fps_col);
-                            ui.col(|_| {})
-                                .w(1.0)
-                                .h(12.0)
-                                .bg(Color::rgba(148, 163, 184, 65));
-                            ui.txt(&ping_txt).sz(crate::theme::fs(11.0)).semibold().fg(TEXT_MUTED);
-                        })
-                        .align_center()
-                        .gap(6.0);
-                    })
-                    .h(crate::theme::text_box(36.0))
-                    .bg(if state.quick.show_info_modal {
-                        tint_alpha(accent, 45)
-                    } else {
-                        card_inner_bg()
-                    })
-                    .hover_bg(tile_idle_hover())
-                    .bd(1.0, if state.quick.show_info_modal { tint_alpha(accent, 175) } else { border_subtle() })
-                    .px(10.0)
-                    .py(0.0)
-                    .bevel_rounded(6.0, 1.3)
-                    .clicked()
-                {
-                    push_click(actions);
-                    state.quick.show_info_modal = !state.quick.show_info_modal;
-                }
-
-                ui.col(|_| {})
-                    .w(1.0)
-                    .h(crate::theme::text_box(28.0))
-                    .bg(Color::rgba(148, 163, 184, 55));
-
-                ui.col(|ui| {
-                    let clock = if state.host.clock_text.is_empty() {
-                        "--:--"
-                    } else {
-                        &state.host.clock_text
-                    };
-                    ui.txt(clock)
-                        .sz(crate::theme::fs(15.5))
-                        .bold()
-                        .align(TextAlign::Right)
-                        .fg(TEXT_PRIMARY)
-                        .w_frac(1.0);
-                    if !state.host.date_text.is_empty() {
-                        ui.txt(&state.host.date_text)
-                            .sz(crate::theme::fs(10.0))
-                            .medium()
-                            .align(TextAlign::Right)
-                            .fg(TEXT_MUTED)
-                            .w_frac(1.0);
-                    }
+            let (mic_icon, mic_key, mic_color) = if state.host.is_muted {
+                (icons::MIC_OFF, "dock.unmute", RED)
+            } else {
+                (icons::MIC, "dock.mute", EMERALD)
+            };
+            let mic_resp = ui
+                .btn_with("qm_header_mute", |ui| {
+                    icons::icon(ui, mic_icon, 16.0).fg(mic_color);
                 })
-                .w(crate::theme::text_box(78.0))
-                .pt(2.0)
-                .gap(1.0);
+                .center()
+                .w(crate::theme::text_box(36.0))
+                .h(crate::theme::text_box(34.0))
+                .py(0.0)
+                .bg(tint_alpha(mic_color, 28))
+                .hover_bg(tint_alpha(mic_color, 54))
+                .bd(1.0, tint_alpha(mic_color, 120))
+                .bevel_rounded(9.0, 2.0);
+            if mic_resp.hovered() {
+                state.quick.hovered_tooltip = crate::i18n::t(mic_key).into_owned();
+            }
+            if mic_resp.clicked() {
+                push_click(actions);
+                actions.push(UiAction::ToggleMute);
+            }
+
+            let fps_col = if state.host.fps >= 60 {
+                EMERALD
+            } else if state.host.fps >= 36 {
+                AMBER
+            } else {
+                RED
+            };
+            if ui
+                .btn_with("qm_btn_fps_info", |ui| {
+                    ui.row(|ui| {
+                        ui.col(|_| {}).w(5.0).h(5.0).r(2.5).bg(fps_col);
+                        ui.txt(&format!("{} FPS", state.host.fps.max(0)))
+                            .sz(crate::theme::fs(10.0))
+                            .bold()
+                            .fg(fps_col);
+                        ui.col(|_| {})
+                            .w(1.0)
+                            .h(10.0)
+                            .bg(Color::rgba(148, 163, 184, 65));
+                        ui.txt(&format!("{} ms", state.host.game_ping.max(0)))
+                            .sz(crate::theme::fs(10.0))
+                            .fg(TEXT_MUTED);
+                    })
+                    .align_center()
+                    .gap(4.0);
+                })
+                .center()
+                .h(crate::theme::text_box(34.0))
+                .px(8.0)
+                .py(0.0)
+                .bg(if state.quick.show_info_modal {
+                    tint_alpha(accent, 45)
+                } else {
+                    card_inner_bg()
+                })
+                .hover_bg(tile_idle_hover())
+                .bd(
+                    1.0,
+                    if state.quick.show_info_modal {
+                        tint_alpha(accent, 175)
+                    } else {
+                        border_subtle()
+                    },
+                )
+                .bevel_rounded(9.0, 2.0)
+                .clicked()
+            {
+                push_click(actions);
+                state.quick.show_info_modal = !state.quick.show_info_modal;
+            }
+
+            ui.col(|ui| {
+                let clock = if state.host.clock_text.is_empty() {
+                    "--:--"
+                } else {
+                    &state.host.clock_text
+                };
+                ui.txt(clock)
+                    .sz(crate::theme::fs(12.0))
+                    .bold()
+                    .align(TextAlign::Center)
+                    .fg(TEXT_PRIMARY)
+                    .w_frac(1.0);
+                if !state.host.date_text.is_empty() {
+                    ui.txt(&state.host.date_text)
+                        .sz(crate::theme::fs(8.5))
+                        .align(TextAlign::Center)
+                        .fg(TEXT_MUTED)
+                        .w_frac(1.0);
+                }
             })
-            .align_center()
-            .gap(10.0);
+            .center()
+            .min_w(crate::theme::text_box(78.0))
+            .h(crate::theme::text_box(34.0))
+            .px(8.0)
+            .py(0.0)
+            .gap(0.0)
+            .bg(card_inner_bg())
+            .bd(1.0, border_subtle())
+            .bevel_rounded(9.0, 2.0);
+
+            let open_resp = ui
+                .btn_with("qm_header_open_main", |ui| {
+                    icons::icon(ui, icons::OPEN_NEW, 16.0).fg(accent);
+                })
+                .center()
+                .w(crate::theme::text_box(36.0))
+                .h(crate::theme::text_box(34.0))
+                .py(0.0)
+                .bg(tint_alpha(accent, 28))
+                .hover_bg(tint_alpha(accent, 54))
+                .bd(1.0, tint_alpha(accent, 120))
+                .bevel_rounded(9.0, 2.0);
+            if open_resp.hovered() {
+                state.quick.hovered_tooltip =
+                    crate::i18n::t("qm.open_main_menu").into_owned();
+            }
+            if open_resp.clicked() {
+                state.quick.go_home_confirm = false;
+                state.quick.show_info_modal = false;
+                push_click(actions);
+                crate::main_menu::nav_reset_to_tab(state, "home", actions);
+                actions.push(UiAction::OpenMainMenuPage {
+                    page: String::from("home"),
+                });
+            }
         })
         .align_center()
-        .px(11.0)
-        .py(7.0)
-        .gap(10.0)
-        .bg(card_bg())
-        .bd(1.0, border_subtle())
-        .bevel_rounded(10.9, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .w_frac(1.0)
+        .px(12.0)
+        .gap(6.0);
 
         // =====================================================================
         // 2. NATIVE FOLDER TABS + CONTENT TRAY
@@ -325,6 +373,8 @@ pub fn render_quick_menu(
             ui.col(|ui| {
                 if let Some(ref ext_page) = active_ext_page {
                     crate::ext_view::render_ext_page(ui, state, "quick", ext_page, accent, actions);
+                } else if audio_tab_active {
+                    crate::quick_audio::render_audio_page(ui, state, actions, accent);
                 } else if let Some(ref page) = active_uilib_page {
                     render_uilib_page(ui, state, page, accent, actions);
                 } else {
@@ -340,23 +390,21 @@ pub fn render_quick_menu(
             .bd(1.5, border_subtle())
             .bevel_rounded(10.1, 2.0)
             .shadow(12.0, SHADOW_CARD);
+
+            // Mod and extension folder tabs hang below the panel (mirror of the top tabs)
+            render_quick_addon_tabs(
+                ui,
+                state,
+                actions,
+                &tabs,
+                &ext_tabs,
+                active_ext_page.as_ref(),
+                accent,
+            );
         })
         .grow(1.0)
         .w_frac(1.0)
         .gap(-2.0);
-
-        // =====================================================================
-        // 3. UILIB AND EXTENSION TAB BAR
-        // =====================================================================
-        render_quick_addon_tabs(
-            ui,
-            state,
-            actions,
-            &tabs,
-            &ext_tabs,
-            active_ext_page.as_ref(),
-            accent,
-        );
         state.host.uilib.active_page = active_uilib_page;
         state.extensions.qm_active_page = active_ext_page;
         state.extensions.qm_tabs = ext_tabs;
@@ -364,9 +412,9 @@ pub fn render_quick_menu(
     })
             .w_frac(1.0)
             .h_frac(1.0)
-            .px(24.0)
-            .py(38.0)
-            .gap(10.0);
+            .px(16.0)
+            .py(16.0)
+            .gap(6.0);
 
             if !state.host.disclaimer_accepted {
                 crate::settings_view::render_first_use_disclaimer_modal(
@@ -578,10 +626,40 @@ fn render_system_info_modal(
     .grow(1.0);
 }
 
+pub(crate) fn qm_header_icon_btn(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    id: &str,
+    icon: &str,
+    tip: &str,
+    active: bool,
+    accent: Color,
+) -> bool {
+    let btn = ui
+        .btn_with(id, |ui| {
+            icons::icon(ui, icon, 14.0).fg(if active { accent } else { TEXT_MUTED });
+        })
+        .min_w(26.0)
+        .min_h(26.0)
+        .center()
+        .bg(if active {
+            tint_alpha(accent, 50)
+        } else {
+            tile_idle_bg()
+        })
+        .hover_bg(tile_idle_hover())
+        .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
+        .bevel_rounded(4.5, 1.0);
+    if btn.hovered() {
+        state.quick.hovered_tooltip = tip.to_owned();
+    }
+    btn.clicked()
+}
+
 fn is_folder_uilib_tab(tab: &crate::state::UiLibTab) -> bool {
     matches!(
         tab.kind.as_str(),
-        "home" | "players" | "props" | "toolbox"
+        "home" | "players" | "props" | "toolbox" | "audio"
     )
 }
 
@@ -722,6 +800,8 @@ fn render_quick_native_tab(
                     "props" if del_active => icons::TRASH,
                     "props" => icons::CUBE,
                     "toolbox" => icons::TOOLBOX,
+                    "audio" if state.host.audio.focus_mode => icons::FOCUS,
+                    "audio" => icons::VOLUME,
                     _ => icons::PUZZLE,
                 };
                 icons::icon(ui, icon, 16.0).fg(if is_highlighted {
@@ -892,11 +972,7 @@ fn render_quick_addon_tabs(
                     let is_active = active_ext_page
                         .is_some_and(|page| page.ext_id == etab.ext_id && page.tab_id == etab.id);
                     let (bg, hover_bg, bd) = if is_active {
-                        (
-                            tint_alpha(accent, 52),
-                            tint_alpha(accent, 75),
-                            tint_alpha(accent, 210),
-                        )
+                        (card_bg(), tint_alpha(accent, 52), tint_alpha(accent, 175))
                     } else {
                         (tile_idle_bg(), tile_idle_hover(), border_subtle())
                     };
@@ -966,20 +1042,20 @@ fn render_quick_addon_tabs(
                     });
                     if icon_only && etab.badge.is_empty() {
                         ext_btn = ext_btn
-                            .w(crate::theme::text_box(36.0))
-                            .h(crate::theme::text_box(36.0))
+                            .w(crate::theme::text_box(32.0))
+                            .h(crate::theme::text_box(32.0))
                             .p(5.0);
                     } else if icon_only {
                         ext_btn = ext_btn
                             .min_w(crate::theme::text_box(50.0))
-                            .h(crate::theme::text_box(36.0))
+                            .h(crate::theme::text_box(32.0))
                             .px(7.0)
                             .py(5.0);
                     } else {
                         ext_btn = ext_btn
                             .min_w(crate::theme::text_box(82.0))
                             .max_w(crate::theme::text_box(142.0))
-                            .h(crate::theme::text_box(36.0))
+                            .h(crate::theme::text_box(32.0))
                             .px(9.0)
                             .py(5.0);
                     }
@@ -987,7 +1063,7 @@ fn render_quick_addon_tabs(
                         .bg(bg)
                         .hover_bg(hover_bg)
                         .bd(if is_active { 1.5 } else { 1.0 }, bd)
-                        .bevel_rounded(7.0, 1.3);
+                        .bevel_corners_rounded(3.0, 3.0, 7.0, 7.0, 1.8);
                     if icon_only && ext_resp.hovered() && !etab.label.is_empty() {
                         state.quick.hovered_tooltip = etab.label.clone();
                     }
@@ -1005,11 +1081,7 @@ fn render_quick_addon_tabs(
                     let tab_btn_id = format!("qm_mod_tab_{}", tab.id);
                     let is_active = tab.active && active_ext_page.is_none();
                     let (bg, hover_bg, bd) = if is_active {
-                        (
-                            tint_alpha(accent, 52),
-                            tint_alpha(accent, 75),
-                            tint_alpha(accent, 210),
-                        )
+                        (card_bg(), tint_alpha(accent, 52), tint_alpha(accent, 175))
                     } else {
                         (tile_idle_bg(), tile_idle_hover(), border_subtle())
                     };
@@ -1073,20 +1145,20 @@ fn render_quick_addon_tabs(
                     });
                     if icon_only && tab.status_dots.is_empty() {
                         tab_btn = tab_btn
-                            .w(crate::theme::text_box(36.0))
-                            .h(crate::theme::text_box(36.0))
+                            .w(crate::theme::text_box(32.0))
+                            .h(crate::theme::text_box(32.0))
                             .p(5.0);
                     } else if icon_only {
                         tab_btn = tab_btn
                             .min_w(crate::theme::text_box(50.0))
-                            .h(crate::theme::text_box(36.0))
+                            .h(crate::theme::text_box(32.0))
                             .px(7.0)
                             .py(5.0);
                     } else {
                         tab_btn = tab_btn
                             .min_w(crate::theme::text_box(82.0))
                             .max_w(crate::theme::text_box(142.0))
-                            .h(crate::theme::text_box(36.0))
+                            .h(crate::theme::text_box(32.0))
                             .px(9.0)
                             .py(5.0);
                     }
@@ -1094,7 +1166,7 @@ fn render_quick_addon_tabs(
                         .bg(bg)
                         .hover_bg(hover_bg)
                         .bd(if is_active { 1.5 } else { 1.0 }, bd)
-                        .bevel_rounded(7.0, 1.3);
+                        .bevel_corners_rounded(3.0, 3.0, 7.0, 7.0, 1.8);
                     if icon_only && tab_resp.hovered() {
                         let tip = if !tab.mod_name.is_empty() {
                             &tab.mod_name
@@ -1135,7 +1207,7 @@ fn render_quick_addon_tabs(
                         .bg(tint_alpha(accent, 68))
                         .hover_bg(tint_alpha(accent, 105))
                         .bd(1.0, border_subtle())
-                        .bevel_rounded(7.0, 1.3)
+                        .bevel_corners_rounded(3.0, 3.0, 7.0, 7.0, 1.8)
                         .shadow(8.0, Color::rgba(0, 0, 0, 140))
                         .clicked()
                     {
@@ -1148,13 +1220,8 @@ fn render_quick_addon_tabs(
     })
     .align_center()
     .w_frac(1.0)
-    .px(8.0)
-    .py(5.0)
-    .gap(6.0)
-    .bg(card_bg())
-    .bd(1.0, border_subtle())
-    .bevel_rounded(10.1, 2.0)
-    .shadow(12.0, SHADOW_CARD);
+    .px(12.0)
+    .gap(6.0);
 }
 
 fn render_home_center(
@@ -1350,19 +1417,16 @@ fn render_home_center(
                         };
                         ui.txt(hint.as_ref()).sz(crate::theme::fs(9.5)).fg(accent);
 
-                        if ui
-                            .btn_with("qm_act_reset_order", |ui| {
-                                let rst = crate::i18n::t("common.reset");
-                                ui.txt(rst.as_ref()).sz(crate::theme::fs(9.5)).semibold().fg(TEXT_MUTED);
-                            })
-                            .px(7.0)
-                            .py(3.0)
-                            .bg(tile_idle_bg())
-                            .hover_bg(tile_idle_hover())
-                            .bd(1.0, border_subtle())
-                            .bevel_rounded(4.5, 1.0)
-                            .clicked()
-                        {
+                        let rst = crate::i18n::t("common.reset");
+                        if qm_header_icon_btn(
+                            ui,
+                            state,
+                            "qm_act_reset_order",
+                            icons::RESET,
+                            rst.as_ref(),
+                            false,
+                            accent,
+                        ) {
                             push_click(actions);
                             state.quick.qm_reorder_selected = None;
                             state.host.qm_quick_actions_order.clear();
@@ -1373,30 +1437,20 @@ fn render_home_center(
                         }
                     }
 
-                    if ui
-                        .btn_with("qm_act_reorder_toggle", |ui| {
-                            let r_lbl = if reorder_mode {
-                                crate::i18n::t("common.done")
-                            } else {
-                                crate::i18n::t("common.reorder")
-                            };
-                            ui.txt(r_lbl.as_ref())
-                                .sz(crate::theme::fs(9.5))
-                                .semibold()
-                                .fg(if reorder_mode { TEXT_PRIMARY } else { TEXT_MUTED });
-                        })
-                        .px(8.0)
-                        .py(3.0)
-                        .bg(if reorder_mode {
-                            tint_alpha(accent, 52)
-                        } else {
-                            tile_idle_bg()
-                        })
-                        .hover_bg(tile_idle_hover())
-                        .bd(1.0, if reorder_mode { tint_alpha(accent, 175) } else { border_subtle() })
-                        .bevel_rounded(4.5, 1.0)
-                        .clicked()
-                    {
+                    let r_lbl = if reorder_mode {
+                        crate::i18n::t("common.done")
+                    } else {
+                        crate::i18n::t("common.reorder")
+                    };
+                    if qm_header_icon_btn(
+                        ui,
+                        state,
+                        "qm_act_reorder_toggle",
+                        if reorder_mode { icons::CHECK } else { icons::SWAP_VERT },
+                        r_lbl.as_ref(),
+                        reorder_mode,
+                        accent,
+                    ) {
                         push_click(actions);
                         state.quick.qm_reorder_mode = !reorder_mode;
                         state.quick.qm_reorder_selected = None;
@@ -1977,30 +2031,20 @@ fn render_home_center(
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
 
-                        if ui
-                            .btn_with("qm_pin_edit_toggle", |ui| {
-                                let ed_lbl = if edit_mode {
-                                    crate::i18n::t("common.done")
-                                } else {
-                                    crate::i18n::t("common.edit")
-                                };
-                                ui.txt(ed_lbl.as_ref())
-                                    .sz(crate::theme::fs(9.5))
-                                    .semibold()
-                                    .fg(if edit_mode { TEXT_PRIMARY } else { TEXT_MUTED });
-                            })
-                            .px(7.0)
-                            .py(3.0)
-                            .bg(if edit_mode {
-                                tint_alpha(accent, 50)
-                            } else {
-                                tile_idle_bg()
-                            })
-                            .hover_bg(tile_idle_hover())
-                            .bd(1.0, if edit_mode { tint_alpha(accent, 175) } else { border_subtle() })
-                            .bevel_rounded(4.5, 1.0)
-                            .clicked()
-                        {
+                        let ed_lbl = if edit_mode {
+                            crate::i18n::t("common.done")
+                        } else {
+                            crate::i18n::t("common.edit")
+                        };
+                        if qm_header_icon_btn(
+                            ui,
+                            state,
+                            "qm_pin_edit_toggle",
+                            if edit_mode { icons::CHECK } else { icons::EDIT },
+                            ed_lbl.as_ref(),
+                            edit_mode,
+                            accent,
+                        ) {
                             push_click(actions);
                             state.quick.qm_pinned_edit = !edit_mode;
                         }
@@ -2194,186 +2238,7 @@ fn render_home_center(
             .w_frac(1.0)
             .gap(8.0);
 
-            // Bottom Right Card: Quick Audio Sliders (Master + Voice + Video Player)
-            ui.col(|ui| {
-                ui.row(|ui| {
-                    icons::icon(ui, icons::VOLUME, 15.0).fg(accent);
-                    let qa_lbl = crate::i18n::t("qm.quick_audio");
-                    ui.txt(qa_lbl.as_ref())
-                        .sz(crate::theme::fs(12.5))
-                        .semibold()
-                        .fg(TEXT_PRIMARY)
-                        .grow(1.0);
-
-                    if ui
-                        .btn_with("qm_btn_audio_settings", |ui| {
-                            ui.row(|ui| {
-                                icons::icon(ui, icons::SETTINGS, 12.0).fg(accent);
-                                let oim_lbl = crate::i18n::t("common.open_in_menu");
-                                ui.txt(oim_lbl.as_ref())
-                                    .sz(crate::theme::fs(10.0))
-                                    .semibold()
-                                    .fg(TEXT_PRIMARY);
-                            })
-                            .center()
-                            .gap(4.0);
-                        })
-                        .px(7.5)
-                        .py(3.5)
-                        .bg(tile_idle_bg())
-                        .hover_bg(tint_alpha(accent, 64))
-                        .bd(1.0, border_subtle())
-                        .bevel_rounded(5.0, 1.2)
-                        .clicked()
-                    {
-                        state.quick.go_home_confirm = false;
-                        state.main_menu.active_tab = String::from("settings");
-                        state.main_menu.settings_tab = crate::settings_view::tab_index("audio");
-                        push_click(actions);
-                        actions.push(UiAction::OpenMainMenuPage {
-                            page: String::from("settings"),
-                        });
-                    }
-                })
-                .align_center()
-                .gap(6.0);
-
-                let vol_max = state.host.audio_volume_max.max(100);
-                let vols: [(&str, &str, &str, &mut f32, &mut i32, &mut i32, &mut i32); 3] = [
-                    (
-                        "qm_vol_master",
-                        "qm.vol_master",
-                        "AudioMaster",
-                        &mut state.quick.master_slider,
-                        &mut state.quick.last_host_master,
-                        &mut state.host.audio_master,
-                        &mut state.quick.saved_master_vol,
-                    ),
-                    (
-                        "qm_vol_voice",
-                        "qm.vol_voice",
-                        "AudioPlayerVoice",
-                        &mut state.quick.voice_slider,
-                        &mut state.quick.last_host_voice,
-                        &mut state.host.audio_voice,
-                        &mut state.quick.saved_voice_vol,
-                    ),
-                    (
-                        "qm_vol_video",
-                        "qm.vol_video",
-                        "AudioVideoPlayer",
-                        &mut state.quick.video_slider,
-                        &mut state.quick.last_host_video,
-                        &mut state.host.audio_video_player,
-                        &mut state.quick.saved_video_vol,
-                    ),
-                ];
-                for (id, label_key, key, slider_val, last_host, host_val, saved_vol) in vols {
-                    let label_cow = crate::i18n::t(label_key);
-                    let label = label_cow.as_ref();
-                    let before = (slider_val.round() as i32).clamp(0, vol_max);
-                    let muted = before == 0;
-                    let txt = if muted {
-                        crate::i18n::t("qm.vol_muted").into_owned()
-                    } else {
-                        format!("{before}%")
-                    };
-                    ui.row(|ui| {
-                        let mute_btn_id = format!("{id}_mute");
-                        if ui
-                            .btn_with(&mute_btn_id, |ui| {
-                                icons::icon(
-                                    ui,
-                                    if muted {
-                                        icons::VOLUME_OFF
-                                    } else {
-                                        icons::VOLUME
-                                    },
-                                    14.0,
-                                )
-                                .fg(if muted { RED } else { accent });
-                            })
-                            .w(24.0)
-                            .h(24.0)
-                            .p(0.0)
-                            .center()
-                            .bg(if muted {
-                                tint_alpha(RED, 34)
-                            } else {
-                                tile_idle_bg()
-                            })
-                            .hover_bg(if muted {
-                                tint_alpha(RED, 58)
-                            } else {
-                                tile_idle_hover()
-                            })
-                            .bd(
-                                1.0,
-                                if muted {
-                                    tint_alpha(RED, 165)
-                                } else {
-                                    border_subtle()
-                                },
-                            )
-                            .bevel_rounded(6.0, 1.2)
-                            .clicked()
-                        {
-                            push_click(actions);
-                            let next = if muted {
-                                (*saved_vol).clamp(1, vol_max)
-                            } else {
-                                *saved_vol = before.clamp(1, vol_max);
-                                0
-                            };
-                            *slider_val = next as f32;
-                            *last_host = next;
-                            *host_val = next;
-                            actions.push(UiAction::SetAudioVolume {
-                                key: String::from(key),
-                                value: next,
-                            });
-                        }
-
-                        ui.col(|ui| {
-                            if crate::widgets::styled_slider(
-                                ui,
-                                id,
-                                label,
-                                &txt,
-                                slider_val,
-                                0.0..=(vol_max as f32),
-                                if muted { RED } else { accent },
-                                true,
-                                true,
-                            )
-                            .changed
-                            {
-                                let next = (slider_val.round() as i32).clamp(0, vol_max);
-                                if next > 0 {
-                                    *saved_vol = next;
-                                }
-                                if next != before {
-                                    *last_host = next;
-                                    *host_val = next;
-                                    actions.push(UiAction::SetAudioVolume {
-                                        key: String::from(key),
-                                        value: next,
-                                    });
-                                }
-                            }
-                        })
-                        .grow(1.0);
-                    })
-                    .align_center()
-                    .gap(7.0);
-                }
-            })
-            .p(11.0)
-            .gap(5.0)
-            .bg(card_bg())
-            .bd(1.0, border_subtle())
-            .bevel_rounded(10.9, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            crate::quick_audio::render_home_card(ui, state, actions, accent);
         })
         .grow(1.0)
         .gap(9.0);

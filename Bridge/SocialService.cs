@@ -46,6 +46,7 @@ internal sealed class SocialService
         public string Name;
         public int PlayerCount;
         public string Region;
+        public string ImageUrl = string.Empty;
     }
 
     private sealed class UserBadgeDto
@@ -1572,7 +1573,7 @@ internal sealed class SocialService
         }
     }
 
-    public List<object> BuildOnlineFriendsLeaflet()
+    public List<object> BuildOnlineFriendsLeaflet(ImageLoaderService images = null)
     {
         var list = new List<object>();
         try
@@ -1580,7 +1581,7 @@ internal sealed class SocialService
             var friends = new List<Friend_t>();
             Friends.UpdateFriendsList(in friends);
             Dictionary<string, UserOnlineChangeCohtml> onlineMap = GetOnlineStateMap();
-            var online = new List<(string Id, string Name, string WorldName, string Status)>();
+            var online = new List<(string Id, string Name, string WorldName, string Status, string ImageUrl)>();
 
             foreach (Friend_t f in friends)
             {
@@ -1593,7 +1594,8 @@ internal sealed class SocialService
                     f.UserId,
                     f.UserName ?? string.Empty,
                     worldName,
-                    st.IsConnected ? (string.IsNullOrEmpty(worldName) ? "Private Instance" : "In World") : "Online"));
+                    st.IsConnected ? (string.IsNullOrEmpty(worldName) ? "Private Instance" : "In World") : "Online",
+                    f.UserImageUrl ?? string.Empty));
             }
 
             online.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
@@ -1605,7 +1607,8 @@ internal sealed class SocialService
                     id = o.Id,
                     name = o.Name,
                     world_name = o.WorldName,
-                    status = o.Status
+                    status = o.Status,
+                    image_key = images != null ? images.RequestThumbnail(NativeBridge.SurfaceMain, o.ImageUrl) : string.Empty
                 });
             }
         }
@@ -1616,7 +1619,7 @@ internal sealed class SocialService
         return list;
     }
 
-    public List<object> BuildActiveWorldsLeaflet()
+    public List<object> BuildActiveWorldsLeaflet(ImageLoaderService images = null)
     {
         lock (_lock)
         {
@@ -1625,7 +1628,8 @@ internal sealed class SocialService
                 id = w.Id,
                 name = w.Name,
                 player_count = w.PlayerCount,
-                region = w.Region
+                region = w.Region,
+                image_key = images != null ? images.RequestThumbnail(NativeBridge.SurfaceMain, w.ImageUrl) : string.Empty
             }).ToList();
         }
     }
@@ -2125,7 +2129,8 @@ internal sealed class SocialService
                         Id = e.Id,
                         Name = e.Name,
                         PlayerCount = e.PlayerCount,
-                        Region = "Active"
+                        Region = "Active",
+                        ImageUrl = e.Image?.ToString() ?? string.Empty
                     });
                 }
                 lock (_lock)

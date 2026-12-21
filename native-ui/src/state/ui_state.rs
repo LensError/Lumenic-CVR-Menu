@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use lumenic::{Rect, TextEditState};
 
 use super::actions::UiAction;
+use super::dtos::{AUDIO_CHANNELS, AUDIO_DEFAULT_LEVELS};
 use super::host::HostStateSnapshot;
 use super::textures::SurfaceTextureCache;
 
@@ -237,15 +238,15 @@ impl Default for MainMenuState {
 /// Local UI state for the Quick Menu & UILib bridge.
 pub struct QuickMenuState {
     pub go_home_confirm: bool,
-    pub master_slider: f32,
-    pub voice_slider: f32,
-    pub video_slider: f32,
-    pub last_host_master: i32,
-    pub last_host_voice: i32,
-    pub last_host_video: i32,
-    pub saved_master_vol: i32,
-    pub saved_voice_vol: i32,
-    pub saved_video_vol: i32,
+    /// Per-channel slider shadow, last host value seen, and volume to restore on unmute.
+    pub audio_sliders: [f32; AUDIO_CHANNELS],
+    pub audio_last_host: [i32; AUDIO_CHANNELS],
+    pub audio_saved: [i32; AUDIO_CHANNELS],
+    pub focus_distance_slider: f32,
+    pub focus_outside_slider: f32,
+    pub focus_last_host: (i32, i32),
+    /// UILib tab id of CVR's Audio page (empty when the game has none).
+    pub audio_tab_id: String,
     /// Per-element UILib slider shadow values (element_id -> (current, last_synced_host)).
     pub uilib_sliders: HashMap<String, (f32, f32)>,
     /// Number input modal state.
@@ -278,15 +279,13 @@ impl Default for QuickMenuState {
     fn default() -> Self {
         Self {
             go_home_confirm: false,
-            master_slider: 100.0,
-            voice_slider: 100.0,
-            video_slider: 100.0,
-            last_host_master: 100,
-            last_host_voice: 100,
-            last_host_video: 100,
-            saved_master_vol: 100,
-            saved_voice_vol: 100,
-            saved_video_vol: 100,
+            audio_sliders: AUDIO_DEFAULT_LEVELS.map(|v| v as f32),
+            audio_last_host: AUDIO_DEFAULT_LEVELS,
+            audio_saved: AUDIO_DEFAULT_LEVELS,
+            focus_distance_slider: 2.0,
+            focus_outside_slider: 10.0,
+            focus_last_host: (20, 10),
+            audio_tab_id: String::new(),
             uilib_sliders: HashMap::new(),
             modal_number_edit: TextEditState::new(),
             modal_number_revision: 0,
