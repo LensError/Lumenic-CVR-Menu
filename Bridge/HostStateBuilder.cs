@@ -315,9 +315,13 @@ internal sealed class HostStateBuilder
 
         if (mainVisible && ((dirty & StateDomain.Media) != 0 || string.IsNullOrEmpty(_lastMediaJson)))
         {
-            object mediaSnap = Settings.EnableMediaMetadata
+            MediaBridgeSnapshot mediaSnap = Settings.EnableMediaMetadata
                 ? mod.MediaMetadata?.Snapshot ?? new MediaBridgeSnapshot()
                 : new MediaBridgeSnapshot();
+            if (mediaSnap.art_bytes != null && mediaSnap.art_key.Length > 0)
+            {
+                images.RequestBytes(NativeBridge.SurfaceMain, mediaSnap.art_key, mediaSnap.art_bytes);
+            }
             string mediaJson = JsonConvert.SerializeObject(mediaSnap);
             PushIfChanged(bridge, NativeBridge.DomainMedia, "Media", mediaJson, ref _lastMediaJson);
         }

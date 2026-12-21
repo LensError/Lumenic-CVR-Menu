@@ -36,16 +36,76 @@ struct DemoContext {
     media_mode: u8,
     media_track: usize,
     media_playing: bool,
+    media_base_secs: f32,
+    media_anchor: std::time::Instant,
 }
 
-const DEMO_TRACKS: [(&str, &str, &str); 3] = [
-    ("Midnight City", "M83", "Spotify"),
-    ("Resonance", "HOME", "Chrome"),
-    ("Nightcall", "Kavinsky", "Spotify"),
+const DEMO_TRACKS: [(&str, &str, &str, u32); 3] = [
+    ("Midnight City", "M83", "Spotify", 243),
+    ("Resonance", "HOME", "Chrome", 210),
+    ("Nightcall", "Kavinsky", "Spotify", 258),
 ];
 
+const DEMO_ART_PALETTES: [([u8; 3], [u8; 3]); 3] = [
+    ([124, 58, 237], [14, 165, 233]),
+    ([244, 114, 182], [251, 191, 36]),
+    ([16, 185, 129], [30, 64, 175]),
+];
+
+fn mock_art_rgba(track: usize, size: u32) -> Vec<u8> {
+    let (a, b) = DEMO_ART_PALETTES[track % DEMO_ART_PALETTES.len()];
+    let half = size as f32 * 0.5;
+    let mut rgba = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let t = (x + y) as f32 / (2.0 * size as f32);
+            let d = ((x as f32 - half).powi(2) + (y as f32 - half).powi(2)).sqrt() / half;
+            let ring = (1.0 - ((d - 0.62).abs() / 0.07)).clamp(0.0, 1.0) * 0.35;
+            let disc = if d < 0.3 { 0.55 } else { 0.0 };
+            for c in 0..3 {
+                let base = a[c] as f32 * (1.0 - t) + b[c] as f32 * t;
+                let v = base * (1.0 - disc) + 255.0 * ring;
+                rgba.push(v.clamp(0.0, 255.0) as u8);
+            }
+            rgba.push(255);
+        }
+    }
+    rgba
+}
+
+fn ensure_mock_art(app: &mut App, state: &mut AppState) {
+    let key = state.host.media.art_key.clone();
+    let Some(track) = key.strip_prefix("mock:art:").and_then(|t| t.parse::<usize>().ok()) else {
+        return;
+    };
+    if state.main_textures.get(&key).is_some() {
+        return;
+    }
+    const SIZE: u32 = 256;
+    if let Ok(tex) = app.create_texture_rgba(SIZE, SIZE, &mock_art_rgba(track, SIZE)) {
+        state.main_textures.insert(app, key, tex);
+    }
+}
+
+fn demo_media_position(ctx: &DemoContext) -> f32 {
+    let (.., duration) = DEMO_TRACKS[ctx.media_track % DEMO_TRACKS.len()];
+    let elapsed = if ctx.media_playing {
+        ctx.media_anchor.elapsed().as_secs_f32()
+    } else {
+        0.0
+    };
+    (ctx.media_base_secs + elapsed).min(duration as f32)
+}
+
+fn restart_demo_media_clock(ctx: &mut DemoContext, base_secs: f32) {
+    ctx.media_base_secs = base_secs;
+    ctx.media_anchor = std::time::Instant::now();
+}
+
 fn apply_demo_media(ctx: &mut DemoContext) {
-    let (title, artist, source) = DEMO_TRACKS[ctx.media_track % DEMO_TRACKS.len()];
+    let track = ctx.media_track % DEMO_TRACKS.len();
+    let (title, artist, source, duration) = DEMO_TRACKS[track];
+    let position = demo_media_position(ctx) as u32;
     ctx.state.host.media = match ctx.media_mode {
         0 => MediaSnapshot {
             supported: true,
@@ -54,6 +114,9 @@ fn apply_demo_media(ctx: &mut DemoContext) {
             artist: String::from(artist),
             source: String::from(source),
             playback_state: String::from(if ctx.media_playing { "Playing" } else { "Paused" }),
+            art_key: format!("mock:art:{track}"),
+            position_secs: position,
+            duration_secs: duration,
             ..Default::default()
         },
         1 => MediaSnapshot {
@@ -64,10 +127,16 @@ fn apply_demo_media(ctx: &mut DemoContext) {
     };
 }
 
+// Logical canvas sizes, mirroring MenuSurfaceHost (reference height 720 / 860 boosted to 800 / 960).
+const MM_SIZE: (u32, u32) = (1280, 800);
+const QM_SIZE: (u32, u32) = (860, 960);
+
 struct SnapOpts {
     enabled: bool,
     surface: String,
     tab: Option<String>,
+    user: Option<String>,
+    user_tab: u8,
     locale: String,
     font_scale: f32,
     media: String,
@@ -82,6 +151,8 @@ impl Default for SnapOpts {
             enabled: false,
             surface: String::from("all"),
             tab: None,
+            user: None,
+            user_tab: 0,
             locale: String::from("en"),
             font_scale: 1.0,
             media: String::from("playing"),
@@ -105,6 +176,14 @@ fn parse_snap_opts() -> SnapOpts {
             }
             "--tab" => {
                 opts.tab = args.next();
+            }
+            "--user" => {
+                opts.user = args.next();
+            }
+            "--user-tab" => {
+                if let Some(v) = args.next().and_then(|v| v.parse::<u8>().ok()) {
+                    opts.user_tab = v;
+                }
             }
             "--locale" => {
                 if let Some(v) = args.next() {
@@ -180,6 +259,7 @@ fn render_surface_png(
         actions.clear();
         host.step_frame_forced(sid, 0.016, |ui, app| {
             if is_main {
+                ensure_mock_art(app, state);
                 render_main_menu(ui, app, state, &mut actions);
             } else {
                 render_quick_menu(ui, app, state, &mut actions);
@@ -205,10 +285,10 @@ fn render_surface_png(
 fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), String> {
     ctx.state.host.ui_language = opts.locale.clone();
     ctx.state.host.font_scale = opts.font_scale;
-    ctx.state.host.mm_width = 1280;
-    ctx.state.host.mm_height = 720;
-    ctx.state.host.qm_width = 800;
-    ctx.state.host.qm_height = 800;
+    ctx.state.host.mm_width = MM_SIZE.0;
+    ctx.state.host.mm_height = MM_SIZE.1;
+    ctx.state.host.qm_width = QM_SIZE.0;
+    ctx.state.host.qm_height = QM_SIZE.1;
 
     match opts.media.as_str() {
         "playing" => {
@@ -232,6 +312,25 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     if let Some(ref tab) = opts.tab {
         ctx.state.main_menu.active_tab = tab.clone();
     }
+    if let Some(ref user_id) = opts.user {
+        ctx.state.main_menu.user_detail_tab = opts.user_tab.into();
+        handle_actions(
+            ctx,
+            vec![
+                UiAction::SocialLoadUserDetail {
+                    user_id: user_id.clone(),
+                },
+                UiAction::SocialLoadUserContent {
+                    user_id: user_id.clone(),
+                    kind: String::from("avatars"),
+                },
+                UiAction::SocialLoadUserContent {
+                    user_id: user_id.clone(),
+                    kind: String::from("props"),
+                },
+            ],
+        );
+    }
     if opts.onboarding {
         ctx.state.host.onboarding_completed = false;
         ctx.state.main_menu.onboarding_stage =
@@ -245,7 +344,10 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     };
 
     let mut host = OffscreenHost::new().map_err(|e| format!("OffscreenHost::new: {e}"))?;
-    let tag = opts.tab.as_deref().unwrap_or("home");
+    let tag = match (&opts.user, opts.tab.as_deref()) {
+        (Some(_), _) => format!("user{}", opts.user_tab),
+        (None, t) => t.unwrap_or("home").to_string(),
+    };
 
     if opts.surface == "main" || opts.surface == "all" {
         let filename = if opts.onboarding {
@@ -257,8 +359,8 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
             &mut host,
             &mut ctx.state,
             true,
-            1280,
-            720,
+            MM_SIZE.0,
+            MM_SIZE.1,
             clear,
             &opts.out_dir.join(filename),
         )?;
@@ -270,8 +372,8 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
             &mut host,
             &mut ctx.state,
             false,
-            800,
-            800,
+            QM_SIZE.0,
+            QM_SIZE.1,
             clear,
             &opts.out_dir.join(filename),
         )?;
@@ -312,6 +414,8 @@ fn main() {
         media_mode: 0,
         media_track: 0,
         media_playing: true,
+        media_base_secs: 84.0,
+        media_anchor: std::time::Instant::now(),
     };
     apply_demo_media(&mut ctx);
     rebuild_demo_extensions(&mut ctx, false);
@@ -338,6 +442,13 @@ fn main() {
 
 fn render_demo(ui: &mut UiContext, app: &mut App, ctx: &mut DemoContext) {
     let [vw, vh] = ui.viewport_size();
+    if ctx.media_mode == 0 && ctx.media_playing {
+        let pos = demo_media_position(ctx) as u32;
+        if pos != ctx.state.host.media.position_secs {
+            apply_demo_media(ctx);
+        }
+    }
+    ensure_mock_art(app, &mut ctx.state);
 
     ui.col(|ui| {
         render_toolbar(ui, ctx);
@@ -348,12 +459,14 @@ fn render_demo(ui: &mut UiContext, app: &mut App, ctx: &mut DemoContext) {
 
             let (target_w, target_h) = match ctx.surface {
                 DemoSurface::MainMenu => {
-                    let scale = (avail_w / 1280.0).min(avail_h / 720.0).min(1.0);
-                    (1280.0 * scale, 720.0 * scale)
+                    let (w, h) = (MM_SIZE.0 as f32, MM_SIZE.1 as f32);
+                    let scale = (avail_w / w).min(avail_h / h).min(1.0);
+                    (w * scale, h * scale)
                 }
                 DemoSurface::QuickMenu => {
-                    let side = avail_w.min(avail_h).min(800.0);
-                    (side, side)
+                    let (w, h) = (QM_SIZE.0 as f32, QM_SIZE.1 as f32);
+                    let scale = (avail_w / w).min(avail_h / h).min(1.0);
+                    (w * scale, h * scale)
                 }
             };
 
@@ -423,7 +536,7 @@ fn render_toolbar(ui: &mut UiContext, ctx: &mut DemoContext) {
         if toolbar_btn(
             ui,
             "demo_main_menu",
-            "Main Menu (1280x720)",
+            "Main Menu (1280x800)",
             ctx.surface == DemoSurface::MainMenu,
         ) {
             ctx.surface = DemoSurface::MainMenu;
@@ -431,7 +544,7 @@ fn render_toolbar(ui: &mut UiContext, ctx: &mut DemoContext) {
         if toolbar_btn(
             ui,
             "demo_quick_menu",
-            "Quick Menu (800x800)",
+            "Quick Menu (860x960)",
             ctx.surface == DemoSurface::QuickMenu,
         ) {
             ctx.surface = DemoSurface::QuickMenu;
@@ -509,17 +622,21 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
             UiAction::MediaPrev => {
                 ctx.media_track = (ctx.media_track + DEMO_TRACKS.len() - 1) % DEMO_TRACKS.len();
                 ctx.media_playing = true;
+                restart_demo_media_clock(ctx, 0.0);
                 apply_demo_media(ctx);
                 ctx.last_action = String::from("Media: previous");
             }
             UiAction::MediaNext => {
                 ctx.media_track = (ctx.media_track + 1) % DEMO_TRACKS.len();
                 ctx.media_playing = true;
+                restart_demo_media_clock(ctx, 0.0);
                 apply_demo_media(ctx);
                 ctx.last_action = String::from("Media: next");
             }
             UiAction::MediaPlayPause => {
+                let pos = demo_media_position(ctx);
                 ctx.media_playing = !ctx.media_playing;
+                restart_demo_media_clock(ctx, pos);
                 apply_demo_media(ctx);
                 ctx.last_action = format!("Media playing: {}", ctx.media_playing);
             }
@@ -595,6 +712,12 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                     let open = !tab_id.is_empty();
                     rebuild_demo_extensions(ctx, open);
                     ctx.last_action = format!("Ext tab (quick): {tab_id}");
+                }
+                if surface == "main" {
+                    let open = !tab_id.is_empty();
+                    rebuild_demo_extensions(ctx, open);
+                    ctx.state.extensions.mm_active_page = ctx.state.extensions.qm_active_page.clone();
+                    ctx.last_action = format!("Ext tab (main): {tab_id}");
                 }
             }
             UiAction::ExtEvent {
@@ -1950,6 +2073,8 @@ fn rebuild_demo_extensions(ctx: &mut DemoContext, open_video_tab: bool) {
             },
         },
     ];
+
+    ctx.state.extensions.mm_tabs = ctx.state.extensions.qm_tabs.clone();
 
     // Compact Now Playing banner mounted on qm.home.banner
     let banner_node = ExtNode {

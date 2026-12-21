@@ -1,7 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using ABI_RC.Core.InteractionSystem;
+using ABI_RC.Core.Savior;
 using ABI_RC.Core.UI;
+using HarmonyLib;
 using MelonLoader;
 using UnityEngine;
 
@@ -16,6 +21,9 @@ internal sealed class MenuSurfaceHost : IDisposable
     public readonly uint SurfaceId;
     public readonly string Name;
     private readonly float _referenceLogicalHeight;
+    private readonly float _boostedLogicalHeight;
+    private static readonly FieldInfo AspectField = AccessTools.Field(typeof(MenuPositionHelperBase), "_menuAspectRatio");
+    private static readonly Dictionary<CohtmlControlledView, Vector3> AppliedQuadFactor = new Dictionary<CohtmlControlledView, Vector3>();
 
     private Texture2D _texture;
     private byte[] _pixelBuffer;
@@ -55,11 +63,48 @@ internal sealed class MenuSurfaceHost : IDisposable
     public float LastUploadMs { get; private set; }
     public float LastBlitMs { get; private set; }
 
-    public MenuSurfaceHost(uint surfaceId, string name, float referenceLogicalHeight)
+    public MenuSurfaceHost(uint surfaceId, string name, float referenceLogicalHeight, float boostedLogicalHeight)
     {
         SurfaceId = surfaceId;
         Name = name;
         _referenceLogicalHeight = Mathf.Max(320f, referenceLogicalHeight);
+        _boostedLogicalHeight = Mathf.Max(_referenceLogicalHeight, boostedLogicalHeight);
+    }
+
+    public float HeightBoost => _boostedLogicalHeight / _referenceLogicalHeight;
+
+    public float ToSurfaceY(float viewY) => viewY * HeightBoost;
+
+    // The surface gets HeightBoost times more logical height at the same pixel density. VR grows the
+    // quad taller so text keeps its physical size; desktop keeps the on-screen height (the game fits
+    // the quad to the window) and narrows it instead.
+    private static void ApplyQuadShape(CohtmlControlledView view, float boost)
+    {
+        bool isVr = MetaPort.Instance != null && MetaPort.Instance.isUsingVr;
+        Vector3 desired = isVr ? new Vector3(1f, boost, 1f) : new Vector3(1f / boost, 1f, 1f);
+        if (!AppliedQuadFactor.TryGetValue(view, out Vector3 applied))
+            applied = Vector3.one;
+        if ((desired - applied).sqrMagnitude < 1e-8f)
+            return;
+
+        Transform quad = view.transform;
+        Vector3 ls = quad.localScale;
+        ls.x *= desired.x / applied.x;
+        ls.y *= desired.y / applied.y;
+        quad.localScale = ls;
+        AppliedQuadFactor[view] = desired;
+        SyncMenuAspect(view, ls);
+    }
+
+    // MenuPositionHelperBase caches the quad aspect once at Start for its desktop screen-fit rule.
+    private static void SyncMenuAspect(CohtmlControlledView view, Vector3 quadScale)
+    {
+        if (quadScale.y <= 0f)
+            return;
+
+        MenuPositionHelperBase helper = view.GetComponentInParent<MenuPositionHelperBase>();
+        if (helper != null)
+            AspectField?.SetValue(helper, quadScale.x / quadScale.y);
     }
 
     public float ComputeEffectiveScale(int physicalHeight)
@@ -142,8 +187,10 @@ internal sealed class MenuSurfaceHost : IDisposable
             return false;
 
         int targetW = Math.Max(1, view.Width);
-        int targetH = Math.Max(1, view.Height);
-        float targetScale = ComputeEffectiveScale(targetH);
+        float boost = HeightBoost;
+        ApplyQuadShape(view, boost);
+        int targetH = Math.Max(1, Mathf.RoundToInt(view.Height * boost));
+        float targetScale = ComputeEffectiveScale(view.Height);
         bool targetLinear = Settings.LinearTextureMode;
 
         // Leave-check runs in OnLateUpdate after ControllerRay.LateUpdate.
@@ -299,6 +346,8 @@ internal sealed class MenuSurfaceHost : IDisposable
     {
         if (view == null)
             return;
+
+        ApplyQuadShape(view, 1f);
 
         // Trigger a single vanilla Cohtml redraw without latching ForceRender forever.
         view.m_HasDrawn = false;

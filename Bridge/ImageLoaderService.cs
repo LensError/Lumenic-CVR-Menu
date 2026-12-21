@@ -176,6 +176,26 @@ internal sealed class ImageLoaderService : IDisposable
         return key;
     }
 
+    /// <summary>
+    /// Uploads already-fetched encoded image bytes under a key. Idempotent: a key that is queued or
+    /// already uploaded on the surface is skipped. Call on the main thread.
+    /// </summary>
+    public void RequestBytes(uint surfaceId, string key, byte[] bytes)
+    {
+        if (_disposed || bytes == null || bytes.Length == 0 || string.IsNullOrEmpty(key))
+            return;
+
+        lock (_cacheLock)
+        {
+            if (_queuedUploads.Contains((surfaceId, key)))
+                return;
+        }
+        if (IsUploaded(surfaceId, key))
+            return;
+
+        StoreAndEnqueue(surfaceId, key, bytes, 0);
+    }
+
     public void RequestUrl(uint surfaceId, string key, string url)
     {
         if (_disposed || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(url))

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -21,6 +22,19 @@ internal static class LumenicMediaBridge
     private static PropertyInfo _artistProperty;
     private static PropertyInfo _albumProperty;
     private static PropertyInfo _playbackStatusProperty;
+    private static PropertyInfo _thumbnailProperty;
+    private static MethodInfo _openReadAsync;
+    private static MethodInfo _asStreamForRead;
+    private static MethodInfo _getTimelineProperties;
+    private static PropertyInfo _positionProperty;
+    private static PropertyInfo _startTimeProperty;
+    private static PropertyInfo _endTimeProperty;
+    private static PropertyInfo _lastUpdatedProperty;
+    private const int MaxArtBytes = 3 * 1024 * 1024;
+    private const int MaxArtAttempts = 10;
+    private static string _artTrackKey = string.Empty;
+    private static int _artAttempts;
+    private static string _artId = string.Empty;
     private static bool _reflectionInitialized;
     private static bool _reflectionSupported;
     private static object _manager;
@@ -100,7 +114,41 @@ internal static class LumenicMediaBridge
                 _titleProperty = propertiesType.GetProperty("Title");
                 _artistProperty = propertiesType.GetProperty("Artist");
                 _albumProperty = propertiesType.GetProperty("AlbumTitle");
+                _thumbnailProperty = propertiesType.GetProperty("Thumbnail");
+                if (_thumbnailProperty != null)
+                {
+                    _openReadAsync = _thumbnailProperty.PropertyType.GetMethod("OpenReadAsync");
+                }
             }
+        }
+
+        _getTimelineProperties = _sessionType.GetMethod("GetTimelineProperties");
+        if (_getTimelineProperties != null)
+        {
+            Type timelineType = _getTimelineProperties.ReturnType;
+            _positionProperty = timelineType.GetProperty("Position");
+            _startTimeProperty = timelineType.GetProperty("StartTime");
+            _endTimeProperty = timelineType.GetProperty("EndTime");
+            _lastUpdatedProperty = timelineType.GetProperty("LastUpdatedTime");
+        }
+
+        try
+        {
+            Type streamExtensions = Type.GetType(
+                "System.IO.WindowsRuntimeStreamExtensions, System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089");
+            if (streamExtensions != null)
+            {
+                _asStreamForRead = streamExtensions
+                    .GetMethods(BindingFlags.Public | BindingFlags.Static)
+                    .FirstOrDefault(method =>
+                        method.Name == "AsStreamForRead"
+                        && method.GetParameters().Length == 1
+                        && method.GetParameters()[0].ParameterType.Name == "IInputStream");
+            }
+        }
+        catch
+        {
+            _asStreamForRead = null;
         }
 
         _sourceAppProperty = _sessionType.GetProperty("SourceAppUserModelId");
@@ -167,7 +215,10 @@ internal static class LumenicMediaBridge
         string rawSource = _sourceAppProperty == null ? null : _sourceAppProperty.GetValue(session, null) as string;
         string source = ResolveSource(rawSource);
         string playback = ReadPlaybackState(session);
-        return CreateLine(true, true, title, artist, album, source, playback);
+        SnapshotLine line = CreateLine(true, true, title, artist, album, source, playback);
+        ReadTimeline(session, playback, ref line);
+        ReadArt(properties, title + "|" + artist + "|" + album + "|" + source, ref line);
+        return line;
     }
 
     private static object Await(object operation, Type operationType)
@@ -243,6 +294,131 @@ internal static class LumenicMediaBridge
         }
     }
 
+    private static void ReadTimeline(object session, string playback, ref SnapshotLine line)
+    {
+        if (_getTimelineProperties == null)
+        {
+            return;
+        }
+        try
+        {
+            object timeline = _getTimelineProperties.Invoke(session, null);
+            if (timeline == null || !(_positionProperty != null && _endTimeProperty != null))
+            {
+                return;
+            }
+
+            double start = _startTimeProperty == null ? 0.0 : ToSeconds(_startTimeProperty.GetValue(timeline, null));
+            double end = ToSeconds(_endTimeProperty.GetValue(timeline, null));
+            double position = ToSeconds(_positionProperty.GetValue(timeline, null));
+            double duration = end - start;
+            if (duration <= 0.5)
+            {
+                return;
+            }
+
+            // Apps update Position only occasionally; extrapolate from LastUpdatedTime while playing.
+            if (playback == "Playing" && _lastUpdatedProperty != null)
+            {
+                object updated = _lastUpdatedProperty.GetValue(timeline, null);
+                if (updated is DateTimeOffset)
+                {
+                    double age = (DateTimeOffset.UtcNow - (DateTimeOffset)updated).TotalSeconds;
+                    if (age > 0 && age < 6 * 3600)
+                    {
+                        position += age;
+                    }
+                }
+            }
+
+            position = Math.Max(0.0, Math.Min(position - start, duration));
+            line.PositionSecs = (int)position;
+            line.DurationSecs = (int)duration;
+        }
+        catch
+        {
+            line.PositionSecs = 0;
+            line.DurationSecs = 0;
+        }
+    }
+
+    private static double ToSeconds(object timeSpan)
+    {
+        return timeSpan is TimeSpan ? ((TimeSpan)timeSpan).TotalSeconds : 0.0;
+    }
+
+    // The artwork bytes travel once per track; later lines only repeat the id.
+    private static void ReadArt(object properties, string trackKey, ref SnapshotLine line)
+    {
+        if (trackKey != _artTrackKey)
+        {
+            _artTrackKey = trackKey;
+            _artAttempts = 0;
+            _artId = string.Empty;
+        }
+
+        line.ArtId = _artId;
+        if (_artId.Length > 0 || _artAttempts >= MaxArtAttempts
+            || properties == null || _thumbnailProperty == null || _openReadAsync == null || _asStreamForRead == null)
+        {
+            return;
+        }
+
+        _artAttempts++;
+        try
+        {
+            object reference = _thumbnailProperty.GetValue(properties, null);
+            if (reference == null)
+            {
+                return;
+            }
+
+            object stream = Await(_openReadAsync.Invoke(reference, null), _openReadAsync.ReturnType);
+            if (stream == null)
+            {
+                return;
+            }
+
+            try
+            {
+                using (Stream input = (Stream)_asStreamForRead.Invoke(null, new[] { stream }))
+                using (var memory = new MemoryStream())
+                {
+                    var buffer = new byte[16384];
+                    int read;
+                    while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        memory.Write(buffer, 0, read);
+                        if (memory.Length > MaxArtBytes)
+                        {
+                            return;
+                        }
+                    }
+
+                    if (memory.Length > 0)
+                    {
+                        byte[] bytes = memory.ToArray();
+                        _artId = ((uint)trackKey.GetHashCode()).ToString() + "-" + bytes.Length;
+                        line.ArtId = _artId;
+                        line.ArtBytes = bytes;
+                    }
+                }
+            }
+            finally
+            {
+                IDisposable closable = stream as IDisposable;
+                if (closable != null)
+                {
+                    closable.Dispose();
+                }
+            }
+        }
+        catch
+        {
+            // Artwork is optional; the card falls back to the note glyph.
+        }
+    }
+
     private static string ResolveSource(string sourceAppId)
     {
         if (string.IsNullOrWhiteSpace(sourceAppId))
@@ -301,14 +477,18 @@ internal static class LumenicMediaBridge
     private static void WriteSnapshot(SnapshotLine line)
     {
         Console.WriteLine(
-            "{0}|{1}|{2}|{3}|{4}|{5}|{6}",
+            "{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}|{9}|{10}",
             line.Supported ? "1" : "0",
             line.HasSession ? "1" : "0",
             Encode(line.Title),
             Encode(line.Artist),
             Encode(line.Album),
             Encode(line.Source),
-            Encode(line.PlaybackState));
+            Encode(line.PlaybackState),
+            line.PositionSecs,
+            line.DurationSecs,
+            Encode(line.ArtId),
+            line.ArtBytes == null ? string.Empty : Convert.ToBase64String(line.ArtBytes));
     }
 
     private static string Encode(string value)
@@ -327,5 +507,9 @@ internal static class LumenicMediaBridge
         public string Album;
         public string Source;
         public string PlaybackState;
+        public int PositionSecs;
+        public int DurationSecs;
+        public string ArtId;
+        public byte[] ArtBytes;
     }
 }

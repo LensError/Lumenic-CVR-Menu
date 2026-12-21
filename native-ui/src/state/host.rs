@@ -185,6 +185,9 @@ pub struct MediaSnapshot {
     pub album: String,
     pub source: String,
     pub playback_state: String,
+    pub art_key: String,
+    pub position_secs: u32,
+    pub duration_secs: u32,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

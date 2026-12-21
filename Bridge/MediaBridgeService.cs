@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using Newtonsoft.Json;
 
 namespace LumenicMenu.Bridge;
 
@@ -17,6 +18,12 @@ internal sealed class MediaBridgeSnapshot
     public string album = string.Empty;
     public string source = string.Empty;
     public string playback_state = string.Empty;
+    public string art_key = string.Empty;
+    public int position_secs;
+    public int duration_secs;
+
+    [JsonIgnore]
+    public byte[] art_bytes;
 }
 
 /// <summary>
@@ -40,6 +47,8 @@ internal sealed class MediaBridgeService : IDisposable
     private Process _process;
     private MediaBridgeSnapshot _snapshot = new MediaBridgeSnapshot();
     private string _helperPath;
+    private string _lastArtId = string.Empty;
+    private byte[] _lastArtBytes;
     // Bumped on every start and stop so a superseded reader thread can never publish or restart.
     private int _generation;
     private bool _active;
@@ -180,11 +189,23 @@ internal sealed class MediaBridgeService : IDisposable
     {
         try
         {
+            _lastArtId = string.Empty;
+            _lastArtBytes = null;
             string line;
             while ((line = process.StandardOutput.ReadLine()) != null)
             {
-                if (TryParse(line, out MediaBridgeSnapshot next))
+                if (TryParse(line, out MediaBridgeSnapshot next, out string artId, out byte[] artBytes))
                 {
+                    if (artBytes != null)
+                    {
+                        _lastArtId = artId;
+                        _lastArtBytes = artBytes;
+                    }
+                    if (artId.Length > 0 && artId == _lastArtId && _lastArtBytes != null)
+                    {
+                        next.art_key = "media:art:" + artId;
+                        next.art_bytes = _lastArtBytes;
+                    }
                     Publish(next, generation);
                 }
             }
@@ -251,11 +272,13 @@ internal sealed class MediaBridgeService : IDisposable
         }
     }
 
-    private static bool TryParse(string line, out MediaBridgeSnapshot snapshot)
+    private static bool TryParse(string line, out MediaBridgeSnapshot snapshot, out string artId, out byte[] artBytes)
     {
         snapshot = null;
+        artId = string.Empty;
+        artBytes = null;
         string[] parts = line.Split('|');
-        if (parts.Length != 7)
+        if (parts.Length != 11)
         {
             return false;
         }
@@ -268,9 +291,28 @@ internal sealed class MediaBridgeService : IDisposable
             artist = Decode(parts[3]),
             album = Decode(parts[4]),
             source = Decode(parts[5]),
-            playback_state = Decode(parts[6])
+            playback_state = Decode(parts[6]),
+            position_secs = ParseSeconds(parts[7]),
+            duration_secs = ParseSeconds(parts[8])
         };
+        artId = Decode(parts[9]);
+        if (parts[10].Length > 0)
+        {
+            try
+            {
+                artBytes = Convert.FromBase64String(parts[10]);
+            }
+            catch
+            {
+                artBytes = null;
+            }
+        }
         return true;
+    }
+
+    private static int ParseSeconds(string value)
+    {
+        return int.TryParse(value, out int secs) && secs > 0 ? secs : 0;
     }
 
     private static string Decode(string value)
@@ -297,7 +339,10 @@ internal sealed class MediaBridgeService : IDisposable
             && left.artist == right.artist
             && left.album == right.album
             && left.source == right.source
-            && left.playback_state == right.playback_state;
+            && left.playback_state == right.playback_state
+            && left.art_key == right.art_key
+            && left.position_secs == right.position_secs
+            && left.duration_secs == right.duration_secs;
     }
 
     private static MediaBridgeSnapshot Clone(MediaBridgeSnapshot source)
@@ -310,7 +355,11 @@ internal sealed class MediaBridgeService : IDisposable
             artist = source.artist,
             album = source.album,
             source = source.source,
-            playback_state = source.playback_state
+            playback_state = source.playback_state,
+            art_key = source.art_key,
+            position_secs = source.position_secs,
+            duration_secs = source.duration_secs,
+            art_bytes = source.art_bytes
         };
     }
 

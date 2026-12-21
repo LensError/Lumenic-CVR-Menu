@@ -103,8 +103,8 @@ public sealed class LumenicMenuMod : MelonMod
         SystemAlerts = new SystemAlertService(() => MarkStateDirty(StateDomain.Core));
         LegalDocs = new LegalDocsService(() => MarkStateDirty(StateDomain.Settings));
         Hud = new LumenicHudManager();
-        _mainSurface = new MenuSurfaceHost(NativeBridge.SurfaceMain, "MainMenu", referenceLogicalHeight: 720f);
-        _quickSurface = new MenuSurfaceHost(NativeBridge.SurfaceQuick, "QuickMenu", referenceLogicalHeight: 860f);
+        _mainSurface = new MenuSurfaceHost(NativeBridge.SurfaceMain, "MainMenu", referenceLogicalHeight: 720f, boostedLogicalHeight: 800f);
+        _quickSurface = new MenuSurfaceHost(NativeBridge.SurfaceQuick, "QuickMenu", referenceLogicalHeight: 860f, boostedLogicalHeight: 960f);
 
         _prevMainEnabled = Settings.EnableMainMenu;
         _prevQuickEnabled = Settings.EnableQuickMenu;
@@ -445,6 +445,7 @@ public sealed class LumenicMenuMod : MelonMod
             return;
 
         surf.HitThisFrame = true;
+        y = surf.ToSurfaceY(y);
         _bridge.PointerMove(surfaceId, x, y);
         if (isDown)
         {
@@ -486,7 +487,7 @@ public sealed class LumenicMenuMod : MelonMod
 
         surf.HitThisFrame = true;
         surf.HasDiscreteInput = true;
-        _bridge.PointerMove(surfaceId, x, y);
+        _bridge.PointerMove(surfaceId, x, surf.ToSurfaceY(y));
         _bridge.PointerDown(surfaceId, 0);
         _bridge.PointerUp(surfaceId, 0);
     }

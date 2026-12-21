@@ -539,67 +539,35 @@ pub fn render_main_menu(
                 .bevel_rounded(10.0, 2.0)
                 .shadow(12.0, SHADOW_CARD);
 
-                // Optional Main Menu extension tab strip (shown only when mods register MM tabs)
+                // Extension folder tabs hang below the content panel (mirror of the top nav)
                 if !state.extensions.mm_tabs.is_empty() {
-                    ui.row(|ui| {
-                        icons::icon(ui, icons::PUZZLE, 13.0).fg(accent);
-                        ui.hscroll("mm_ext_tabs_hscroll", |ui| {
-                            for etab in &state.extensions.mm_tabs {
-                                let is_active = active_mm_ext_page
-                                    .as_ref()
-                                    .is_some_and(|p| p.ext_id == etab.ext_id && p.tab_id == etab.id);
-                                if ui
-                                    .btn_with(&format!("mm_ext_tab_{}_{}", etab.ext_id, etab.id), |ui| {
-                                        ui.row(|ui| {
-                                            let ic = if etab.icon.is_empty() { icons::PUZZLE } else { &etab.icon };
-                                            icons::icon(ui, ic, 14.0)
-                                                .fg(if is_active { accent } else { TEXT_MUTED });
-                                            ui.txt(&etab.label)
-                                                .sz(crate::theme::fs(11.0))
-                                                .semibold()
-                                                .fg(if is_active { TEXT_PRIMARY } else { TEXT_MUTED });
-                                            if !etab.badge.is_empty() {
-                                                ui.txt(&etab.badge)
-                                                    .sz(crate::theme::fs(9.5))
-                                                    .bold()
-                                                    .fg(Color::rgb(12, 18, 28))
-                                                    .bg(accent)
-                                                    .px(4.5)
-                                                    .py(1.0)
-                                                    .bevel_rounded(3.5, 1.0);
-                                            }
-                                        })
-                                        .align_center()
-                                        .gap(5.0);
-                                    })
-                                    .px(10.0)
-                                    .py(4.5)
-                                    .bg(if is_active { tint_alpha(accent, 52) } else { tile_idle_bg() })
-                                    .hover_bg(tile_idle_hover())
-                                    .bd(1.0, if is_active { tint_alpha(accent, 175) } else { border_subtle() })
-                                    .bevel_rounded(6.0, 1.3)
-                                    .clicked()
-                                {
-                                    push_click(actions);
-                                    actions.push(UiAction::ExtSelectTab {
-                                        surface: String::from("main"),
-                                        tab_id: format!("{}:{}", etab.ext_id, etab.id),
-                                    });
-                                }
+                    ui.hscroll("mm_ext_tabs_hscroll", |ui| {
+                        for etab in &state.extensions.mm_tabs {
+                            let is_active = active_mm_ext_page
+                                .as_ref()
+                                .is_some_and(|p| p.ext_id == etab.ext_id && p.tab_id == etab.id);
+                            let icon = if etab.icon.is_empty() { icons::PUZZLE } else { &etab.icon };
+                            if ext_folder_tab_btn(
+                                ui,
+                                &format!("mm_ext_tab_{}_{}", etab.ext_id, etab.id),
+                                icon,
+                                &etab.label,
+                                &etab.badge,
+                                is_active,
+                                accent,
+                            ) {
+                                push_click(actions);
+                                actions.push(UiAction::ExtSelectTab {
+                                    surface: String::from("main"),
+                                    tab_id: format!("{}:{}", etab.ext_id, etab.id),
+                                });
                             }
-                        })
-                        .grow(1.0)
-                        .gap(6.0)
-                        .no_scrollbar();
+                        }
                     })
-                    .align_center()
                     .w_frac(1.0)
-                    .px(10.0)
-                    .py(5.0)
-                    .gap(8.0)
-                    .bg(card_bg())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(8.0, 1.5);
+                    .px(12.0)
+                    .gap(4.0)
+                    .no_scrollbar();
                 }
                 state.extensions.mm_active_page = active_mm_ext_page;
                 })
@@ -1055,6 +1023,66 @@ fn dock_nav_btn(
     .hover_bg(hover_bg)
     .bd(if active { 1.5 } else { 1.0 }, bd)
     .bevel_corners_rounded(7.0, 7.0, 3.0, 3.0, 1.8)
+    .clicked()
+}
+
+fn ext_folder_tab_btn(
+    ui: &mut UiContext,
+    id: &str,
+    icon: &str,
+    label: &str,
+    badge: &str,
+    active: bool,
+    accent: Color,
+) -> bool {
+    let (bg, hover_bg, bd, fg, icon_col) = if active {
+        (
+            card_bg(),
+            tint_alpha(accent, 52),
+            tint_alpha(accent, 175),
+            TEXT_PRIMARY,
+            accent,
+        )
+    } else {
+        (
+            tile_idle_bg(),
+            tile_idle_hover(),
+            border_subtle(),
+            TEXT_MUTED,
+            Color::rgb(203, 213, 225),
+        )
+    };
+
+    ui.btn_with(id, |ui| {
+        ui.row(|ui| {
+            icons::icon(ui, icon, 15.0).fg(icon_col);
+            ui.txt(label)
+                .sz(crate::theme::fs(12.0))
+                .semibold()
+                .fg(fg);
+            if !badge.is_empty() {
+                ui.txt(badge)
+                    .sz(crate::theme::fs(9.5))
+                    .bold()
+                    .fg(Color::rgb(12, 18, 28))
+                    .bg(accent)
+                    .px(4.5)
+                    .py(1.0)
+                    .bevel_rounded(3.5, 1.0);
+            }
+        })
+        .center()
+        .grow(1.0)
+        .gap(6.0);
+    })
+    .min_w(crate::theme::text_box(72.0))
+    .h(crate::theme::text_box(32.0))
+    .px(9.0)
+    .py(5.0)
+    .bg(bg)
+    .hover_bg(hover_bg)
+    .bd(if active { 1.5 } else { 1.0 }, bd)
+    .bevel_corners_rounded(3.0, 3.0, 7.0, 7.0, 1.8)
     .clicked()
 }
 

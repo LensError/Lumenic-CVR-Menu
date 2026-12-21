@@ -812,13 +812,8 @@ pub fn render_ext_node(
             let r = rad(node.style.radius.unwrap_or(track_h * 0.5));
             let sb = ui
                 .row(|ui| {
-                    if frac > 0.001 {
-                        ui.col(|_| {})
-                            .w_frac(frac)
-                            .h_frac(1.0)
-                            .bg(fill_col)
-                            .r(r);
-                    }
+                    ui.col(|_| {}).grow(frac).h_frac(1.0).bg(fill_col);
+                    ui.col(|_| {}).grow((1.0 - frac).max(0.0001)).h_frac(1.0);
                 })
                 .w_frac(1.0)
                 .h(track_h)

@@ -68,6 +68,7 @@ fn action_button(
     color: Color,
     hold_secs: Option<f32>,
     hint: Option<&str>,
+    tile: bool,
 ) -> crate::widgets::ButtonGestureResult {
     let feedback = state.main_gestures.feedback_label(id).map(str::to_owned);
     let (bg, hover, border, icon_col) = if !enabled {
@@ -93,34 +94,61 @@ fn action_button(
         )
     };
 
-    let resp = ui
+    let title = feedback.as_deref().unwrap_or(label);
+    let title_col = if enabled { TEXT_PRIMARY } else { TEXT_DIM };
+    let hint = hint.filter(|_| feedback.is_none());
+    let btn = ui
         .btn_with(id, |ui| {
-            ui.row(|ui| {
-                icons::icon(ui, icon, 13.0).fg(icon_col);
+            if tile {
                 ui.col(|ui| {
-                    ui.txt(feedback.as_deref().unwrap_or(label))
-                        .sz(crate::theme::fs(10.0))
+                    icons::icon(ui, icon, 20.0).fg(icon_col);
+                    ui.txt(title)
+                        .sz(crate::theme::fs(11.0))
                         .semibold()
-                        .fg(if enabled { TEXT_PRIMARY } else { TEXT_DIM })
-                        .ellipsis()
+                        .align(TextAlign::Center)
+                        .fg(title_col)
+                        .wrap()
                         .w_frac(1.0);
-                    if let Some(hint) = hint.filter(|_| feedback.is_none()) {
+                    if let Some(hint) = hint {
                         ui.txt(hint)
                             .sz(small_fs(9.0))
+                            .align(TextAlign::Center)
                             .fg(TEXT_MUTED)
-                            .ellipsis()
+                            .wrap()
                             .w_frac(1.0);
                     }
                 })
-                .gap(1.0)
+                .center()
+                .gap(3.0)
                 .grow(1.0);
-            })
-            .align_center()
-            .gap(6.0)
-            .grow(1.0);
+            } else {
+                ui.row(|ui| {
+                    icons::icon(ui, icon, 13.0).fg(icon_col);
+                    ui.col(|ui| {
+                        ui.txt(title)
+                            .sz(crate::theme::fs(10.0))
+                            .semibold()
+                            .fg(title_col)
+                            .ellipsis()
+                            .w_frac(1.0);
+                        if let Some(hint) = hint {
+                            ui.txt(hint)
+                                .sz(small_fs(9.0))
+                                .fg(TEXT_MUTED)
+                                .ellipsis()
+                                .w_frac(1.0);
+                        }
+                    })
+                    .gap(1.0)
+                    .grow(1.0);
+                })
+                .align_center()
+                .gap(6.0)
+                .grow(1.0);
+            }
         })
         .grow(1.0)
-        .min_h(34.0)
+        .min_h(if tile { crate::theme::tile_min_h() } else { 34.0 })
         .px(7.0)
         .py(5.0)
         .bg(bg)
@@ -128,6 +156,7 @@ fn action_button(
         .bd(1.0, border)
         .bevel_rounded(6.0, 1.2)
         .opacity(if enabled { 1.0 } else { 0.52 });
+    let resp = if tile { btn.h_frac(1.0) } else { btn };
     let rect = resp.prev_rect();
     let g = crate::widgets::eval_button_gestures(
         &mut state.main_gestures,
@@ -343,6 +372,7 @@ fn session_leaflet(
     state: &mut AppState,
     accent: Color,
     actions: &mut Vec<UiAction>,
+    tile: bool,
 ) {
     ui.col(|ui| {
         let session = crate::i18n::t("mm.session_actions");
@@ -371,6 +401,7 @@ fn session_leaflet(
                 AMBER,
                 Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
                 Some(hint.as_ref()),
+                tile,
             );
             if g.long_pressed {
                 push_click(actions);
@@ -399,13 +430,15 @@ fn session_leaflet(
                 accent,
                 None,
                 None,
+                tile,
             );
             if g.clicked {
                 push_click(actions);
                 actions.push(UiAction::RecalibrateAvatar);
             }
         })
-        .gap(6.0);
+        .gap(6.0)
+        .grow(if tile { 1.0 } else { 0.0 });
 
         ui.row(|ui| {
             let hold_hint = crate::i18n::t("mm.hold_confirm");
@@ -435,6 +468,7 @@ fn session_leaflet(
                     RED,
                     Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
                     Some(hold_hint.as_ref()),
+                    tile,
                 );
                 if g.long_pressed {
                     push_click(actions);
@@ -444,7 +478,8 @@ fn session_leaflet(
                 }
             }
         })
-        .gap(6.0);
+        .gap(6.0)
+        .grow(if tile { 1.0 } else { 0.0 });
 
         ui.row(|ui| {
             let delete_my = crate::i18n::t("mm.delete_my_props");
@@ -459,6 +494,7 @@ fn session_leaflet(
                 accent,
                 None,
                 None,
+                tile,
             );
             if g.clicked {
                 push_click(actions);
@@ -481,14 +517,17 @@ fn session_leaflet(
                 RED,
                 None,
                 None,
+                tile,
             );
             if g.clicked {
                 push_click(actions);
                 actions.push(UiAction::TogglePropDeleteMode);
             }
         })
-        .gap(6.0);
+        .gap(6.0)
+        .grow(if tile { 1.0 } else { 0.0 });
     })
+    .grow(if tile { 1.0 } else { 0.0 })
     .p(9.0)
     .gap(6.0)
     .bg(card_bg())
@@ -497,149 +536,248 @@ fn session_leaflet(
     .shadow(12.0, SHADOW_CARD);
 }
 
-fn media_leaflet(
+fn media_is_live(state: &AppState) -> bool {
+    state.host.enable_media_metadata && state.host.media.supported && state.host.media.has_session
+}
+
+fn media_texts(state: &AppState) -> (std::borrow::Cow<'_, str>, Option<std::borrow::Cow<'_, str>>) {
+    let media = &state.host.media;
+    if !state.host.enable_media_metadata {
+        (crate::i18n::t("mm.media_controls_only"), None)
+    } else if !media.supported {
+        (
+            crate::i18n::t("mm.media_controls_only"),
+            Some(crate::i18n::t("mm.media_unavailable")),
+        )
+    } else if !media.has_session {
+        (
+            crate::i18n::t("mm.nothing_playing"),
+            Some(crate::i18n::t("mm.nothing_playing_hint")),
+        )
+    } else {
+        let head = if !media.title.is_empty() {
+            std::borrow::Cow::Borrowed(media.title.as_str())
+        } else if !media.source.is_empty() {
+            std::borrow::Cow::Borrowed(media.source.as_str())
+        } else {
+            crate::i18n::t("mm.media_playing")
+        };
+        let sub = if !media.artist.is_empty() {
+            std::borrow::Cow::Borrowed(media.artist.as_str())
+        } else if !media.album.is_empty() {
+            std::borrow::Cow::Borrowed(media.album.as_str())
+        } else {
+            crate::i18n::t("mm.unknown_artist")
+        };
+        (head, Some(sub))
+    }
+}
+
+fn fmt_clock(secs: u32) -> String {
+    let (h, m, s) = (secs / 3600, (secs / 60) % 60, secs % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
+}
+
+fn media_transport_row(
     ui: &mut UiContext,
     media: &crate::state::MediaSnapshot,
-    enable_media_metadata: bool,
+    live: bool,
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    let playing = media.playback_state == "Playing";
+    ui.row(|ui| {
+        for (id, icon, action, primary) in [
+            ("mm_leaf_media_prev", icons::PREV, UiAction::MediaPrev, false),
+            (
+                "mm_leaf_media_play",
+                if !live {
+                    icons::PLAY_PAUSE
+                } else if playing {
+                    icons::PAUSE
+                } else {
+                    icons::PLAY
+                },
+                UiAction::MediaPlayPause,
+                live,
+            ),
+            ("mm_leaf_media_next", icons::NEXT, UiAction::MediaNext, false),
+        ] {
+            if ui
+                .btn_with(id, |ui| {
+                    icons::icon(ui, icon, if live { 18.0 } else { 14.0 })
+                        .fg(if primary { accent } else { TEXT_PRIMARY });
+                })
+                .grow(if primary { 1.6 } else { 1.0 })
+                .min_h(if live { 40.0 } else { 34.0 })
+                .center()
+                .py(6.0)
+                .bg(if primary { tint_alpha(accent, 48) } else { tile_idle_bg() })
+                .hover_bg(if primary { tint_alpha(accent, 72) } else { tile_idle_hover() })
+                .bd(1.0, if primary { tint_alpha(accent, 180) } else { border_subtle() })
+                .bevel_rounded(5.5, 1.2)
+                .clicked()
+            {
+                push_click(actions);
+                actions.push(action);
+            }
+        }
+    })
+    .gap(6.0);
+}
+
+fn media_progress(ui: &mut UiContext, media: &crate::state::MediaSnapshot, accent: Color) {
+    if media.duration_secs == 0 {
+        return;
+    }
+    let pos = media.position_secs.min(media.duration_secs);
+    let frac = pos as f32 / media.duration_secs as f32;
+    ui.col(|ui| {
+        ui.row(|ui| {
+            ui.col(|_| {}).grow(frac).h_frac(1.0).bg(accent);
+            ui.col(|_| {}).grow((1.0 - frac).max(0.0001)).h_frac(1.0);
+        })
+        .w_frac(1.0)
+        .h(6.0)
+        .bg(card_inner_bg())
+        .bd(1.0, border_subtle())
+        .r(3.0)
+        .clip();
+        ui.row(|ui| {
+            ui.txt(&fmt_clock(pos)).sz(small_fs(9.0)).fg(TEXT_MUTED).grow(1.0);
+            ui.txt(&fmt_clock(media.duration_secs))
+                .sz(small_fs(9.0))
+                .fg(TEXT_MUTED);
+        })
+        .w_frac(1.0);
+    })
+    .w_frac(1.0)
+    .gap(3.0);
+}
+
+fn media_leaflet(
+    ui: &mut UiContext,
+    state: &AppState,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let media = &state.host.media;
+    let live = media_is_live(state);
+    let (headline, detail) = media_texts(state);
+
     ui.col(|ui| {
         let title = crate::i18n::t("mm.media");
         leaflet_header(ui, icons::VOLUME, title.as_ref(), None, accent);
 
-        ui.row(|ui| {
-            media_art_fallback(ui, media, accent);
+        if live {
+            if state.host.font_scale <= 1.2 {
+                ui.col(|ui| {
+                    match state
+                        .main_textures
+                        .get(&media.art_key)
+                        .filter(|_| !media.art_key.is_empty())
+                    {
+                        Some(tex) => {
+                            ui.img(tex)
+                                .w_frac(1.0)
+                                .h_frac(1.0)
+                                .fit(ImageFit::Contain)
+                                .bevel_rounded(7.0, 1.4);
+                        }
+                        None => {
+                            icons::icon(ui, icons::MUSIC_NOTE, 44.0).fg(accent);
+                        }
+                    }
+                })
+                .center()
+                .grow(1.0)
+                .w_frac(1.0)
+                .min_h(64.0)
+                .bg(card_inner_bg())
+                .bd(1.0, border_subtle())
+                .bevel_rounded(8.0, 1.4);
+            }
 
             ui.col(|ui| {
-                let (headline, detail): (std::borrow::Cow<str>, Option<std::borrow::Cow<str>>) =
-                    if !enable_media_metadata {
-                        (crate::i18n::t("mm.media_controls_only"), None)
-                    } else if !media.supported {
-                        (
-                            crate::i18n::t("mm.media_controls_only"),
-                            Some(crate::i18n::t("mm.media_unavailable")),
-                        )
-                    } else if !media.has_session {
-                        (
-                            crate::i18n::t("mm.nothing_playing"),
-                            Some(crate::i18n::t("mm.nothing_playing_hint")),
-                        )
-                    } else {
-                        let head = if !media.title.is_empty() {
-                            std::borrow::Cow::Borrowed(media.title.as_str())
-                        } else if !media.source.is_empty() {
-                            std::borrow::Cow::Borrowed(media.source.as_str())
-                        } else {
-                            crate::i18n::t("mm.media_playing")
-                        };
-                        let sub = if !media.artist.is_empty() {
-                            std::borrow::Cow::Borrowed(media.artist.as_str())
-                        } else if !media.album.is_empty() {
-                            std::borrow::Cow::Borrowed(media.album.as_str())
-                        } else {
-                            crate::i18n::t("mm.unknown_artist")
-                        };
-                        (head, Some(sub))
-                    };
                 ui.txt(headline.as_ref())
-                    .sz(crate::theme::fs(11.5))
-                    .semibold()
+                    .sz(crate::theme::fs(13.0))
+                    .bold()
                     .fg(TEXT_PRIMARY)
                     .ellipsis()
                     .w_frac(1.0);
-                if let Some(detail) = detail {
+                if let Some(detail) = &detail {
                     ui.txt(detail.as_ref())
-                        .sz(small_fs(9.5))
+                        .sz(small_fs(10.5))
                         .fg(TEXT_MUTED)
                         .ellipsis()
                         .w_frac(1.0);
                 }
-                if media.supported && media.has_session {
-                    ui.row(|ui| {
-                        if !media.source.is_empty() {
-                            ui.txt(&media.source)
-                                .sz(small_fs(9.0))
-                                .semibold()
-                                .fg(accent);
-                        }
-                        if !media.playback_state.is_empty() {
-                            ui.txt(playback_state_label(&media.playback_state).as_ref())
-                                .sz(small_fs(9.0))
-                                .fg(TEXT_DIM);
-                        }
-                    })
-                    .align_center()
-                    .gap(6.0);
-                }
+                ui.row(|ui| {
+                    if !media.source.is_empty() {
+                        ui.txt(&media.source)
+                            .sz(small_fs(9.0))
+                            .semibold()
+                            .fg(accent);
+                    }
+                    if !media.playback_state.is_empty() {
+                        ui.txt(playback_state_label(&media.playback_state).as_ref())
+                            .sz(small_fs(9.0))
+                            .fg(TEXT_DIM);
+                    }
+                })
+                .align_center()
+                .gap(6.0);
             })
-            .grow(1.0)
+            .w_frac(1.0)
             .gap(2.0);
-        })
-        .align_center()
-        .gap(8.0);
 
-        ui.row(|ui| {
-            for (id, icon, action) in [
-                ("mm_leaf_media_prev", icons::PREV, UiAction::MediaPrev),
-                (
-                    "mm_leaf_media_play",
-                    icons::PLAY_PAUSE,
-                    UiAction::MediaPlayPause,
-                ),
-                ("mm_leaf_media_next", icons::NEXT, UiAction::MediaNext),
-            ] {
-                if ui
-                    .btn_with(id, |ui| {
-                        icons::icon(ui, icon, 14.0).fg(TEXT_PRIMARY);
-                    })
-                    .grow(1.0)
-                    .min_h(36.0)
-                    .py(6.0)
-                    .bg(tile_idle_bg())
-                    .hover_bg(tile_idle_hover())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(5.5, 1.2)
-                    .clicked()
-                {
-                    push_click(actions);
-                    actions.push(action);
-                }
-            }
-        })
-        .gap(6.0);
+            media_progress(ui, media, accent);
+        } else {
+            ui.row(|ui| {
+                ui.col(|ui| {
+                    icons::icon(ui, icons::VOLUME, 18.0).fg(TEXT_DIM);
+                })
+                .center()
+                .w(40.0)
+                .h(40.0)
+                .bg(card_inner_bg())
+                .bd(1.0, border_subtle())
+                .bevel_rounded(7.0, 1.4);
+                ui.col(|ui| {
+                    ui.txt(headline.as_ref())
+                        .sz(crate::theme::fs(11.5))
+                        .semibold()
+                        .fg(TEXT_PRIMARY)
+                        .ellipsis()
+                        .w_frac(1.0);
+                    if let Some(detail) = &detail {
+                        ui.txt(detail.as_ref())
+                            .sz(small_fs(9.5))
+                            .fg(TEXT_MUTED)
+                            .ellipsis()
+                            .w_frac(1.0);
+                    }
+                })
+                .grow(1.0)
+                .gap(2.0);
+            })
+            .align_center()
+            .gap(8.0);
+        }
+
+        media_transport_row(ui, media, live, accent, actions);
     })
+    .grow(if live { 1.0 } else { 0.0 })
     .p(9.0)
     .gap(7.0)
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 1.8)
     .shadow(12.0, SHADOW_CARD);
-}
-
-fn media_art_fallback(
-    ui: &mut UiContext,
-    media: &crate::state::MediaSnapshot,
-    accent: Color,
-) {
-    ui.col(|ui| {
-        icons::icon(
-            ui,
-            if media.supported && media.has_session {
-                icons::MUSIC_NOTE
-            } else {
-                icons::VOLUME
-            },
-            22.0,
-        )
-        .fg(if media.has_session { accent } else { TEXT_DIM });
-    })
-    .center()
-    .w(48.0)
-    .h(48.0)
-    .bg(card_inner_bg())
-    .bd(1.0, border_subtle())
-    .bevel_rounded(7.0, 1.4);
 }
 
 fn playback_state_label(state: &str) -> std::borrow::Cow<'_, str> {
@@ -1354,15 +1492,12 @@ pub(super) fn render_home_dashboard(
     ui.col(|ui| {
         ui.row(|ui| {
             ui.col(|ui| {
+                let media_live = media_is_live(state);
                 profile_leaflet(ui, state, accent, actions);
-                session_leaflet(ui, state, accent, actions);
-                media_leaflet(
-                    ui,
-                    &state.host.media,
-                    state.host.enable_media_metadata,
-                    accent,
-                    actions,
-                );
+                // Tiles need ~90px each; large font scales fall back to compact rows to avoid clipping.
+                let session_tiles = !media_live && state.host.font_scale <= 1.2;
+                session_leaflet(ui, state, accent, actions, session_tiles);
+                media_leaflet(ui, state, accent, actions);
             })
             .w(282.0)
             .h_frac(1.0)
