@@ -8,8 +8,7 @@ native-ui/dist/
 AGENTS.md
 release.ps1
 website/
-native-ui/Trunk.toml
-native-ui/demo.html
+.preview-shots/
 LumenX/
 .deltadrop*
 node_modules/
