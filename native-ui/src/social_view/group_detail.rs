@@ -1,3 +1,4 @@
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, ImageFit, TextAlign, UiContext};
 
@@ -228,7 +229,7 @@ pub fn render_group_detail_view(
                             .fg(TEXT_PRIMARY)
                             .px(6.0)
                             .py(1.5)
-                            .bg(tint_alpha(accent, 36))
+                            .bg(crate::theme::tint_bg(accent, 36))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(4.0, 1.0);
                     }
@@ -240,7 +241,7 @@ pub fn render_group_detail_view(
                             .fg(EMERALD)
                             .px(6.0)
                             .py(1.5)
-                            .bg(tint_alpha(EMERALD, 30))
+                            .bg(crate::theme::tint_bg(EMERALD, 30))
                             .bd(1.0, tint_alpha(EMERALD, 150))
                             .bevel_rounded(4.0, 1.0);
                     }
@@ -253,7 +254,7 @@ pub fn render_group_detail_view(
                             .fg(rcol)
                             .px(6.0)
                             .py(1.5)
-                            .bg(tint_alpha(rcol, 28))
+                            .bg(crate::theme::tint_bg(rcol, 28))
                             .bd(1.0, tint_alpha(rcol, 140))
                             .bevel_rounded(4.0, 1.0);
                     }
@@ -325,8 +326,8 @@ pub fn render_group_detail_view(
                         .min_h(super::tap_h())
                         .px(10.0)
                         .py(5.5)
-                        .bg(tint_alpha(col, 44))
-                        .hover_bg(tint_alpha(col, 78))
+                        .bg(crate::theme::tint_bg(col, 44))
+                        .hover_bg(crate::theme::tint_bg(col, 78))
                         .bd(1.0, tint_alpha(col, 185))
                         .bevel_rounded(5.5, 1.3)
                         .clicked()
@@ -361,8 +362,8 @@ pub fn render_group_detail_view(
                     .min_h(super::tap_h())
                     .px(10.0)
                     .py(5.5)
-                    .bg(tint_alpha(accent, 48))
-                    .hover_bg(tint_alpha(accent, 80))
+                    .bg(crate::theme::tint_bg(accent, 48))
+                    .hover_bg(crate::theme::tint_bg(accent, 80))
                     .bd(1.0, border_subtle())
                     .bevel_rounded(5.5, 1.3)
                     .clicked()
@@ -381,7 +382,7 @@ pub fn render_group_detail_view(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.0, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
 
         if gd.loading {
             ui.col(|ui| {
@@ -398,7 +399,7 @@ pub fn render_group_detail_view(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
         } else {
             // =================================================================
             // SUB-TAB SWITCHER
@@ -434,7 +435,7 @@ pub fn render_group_detail_view(
                         .px(10.0)
                         .py(6.0)
                         .bg(if active {
-                            tint_alpha(accent, 48)
+                            crate::theme::tint_bg(accent, 48)
                         } else {
                             tile_idle_bg()
                         })
@@ -454,7 +455,7 @@ pub fn render_group_detail_view(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(9.0, 1.8)
-            .shadow(10.0, SHADOW_CARD);
+            .shadow(10.0, SHADOW_CARD).card_glow();
 
             if !gd.status_msg.is_empty() || !gd.error.is_empty() {
                 ui.row(|ui| {
@@ -463,7 +464,7 @@ pub fn render_group_detail_view(
                             .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(EMERALD)
-                            .bg(tint_alpha(EMERALD, 28))
+                            .bg(crate::theme::tint_bg(EMERALD, 28))
                             .px(9.0)
                             .py(5.0)
                             .bevel_rounded(5.5, 1.3)
@@ -474,7 +475,7 @@ pub fn render_group_detail_view(
                             .sz(crate::theme::fs(11.0))
                             .semibold()
                             .fg(AMBER)
-                            .bg(tint_alpha(AMBER, 28))
+                            .bg(crate::theme::tint_bg(AMBER, 28))
                             .px(9.0)
                             .py(5.0)
                             .bevel_rounded(5.5, 1.3)
@@ -534,7 +535,7 @@ fn render_overview_tab(
                     .center()
                     .w(72.0)
                     .h(72.0)
-                    .bg(tint_alpha(accent, 28))
+                    .bg(crate::theme::tint_bg(accent, 28))
                     .bd(1.5, border_subtle())
                     .bevel_rounded(10.0, 2.0);
                 }
@@ -553,7 +554,7 @@ fn render_overview_tab(
                                 .fg(accent)
                                 .px(7.0)
                                 .py(2.0)
-                                .bg(tint_alpha(accent, 32))
+                                .bg(crate::theme::tint_bg(accent, 32))
                                 .bd(1.0, border_subtle())
                                 .bevel_rounded(4.5, 1.0);
                         }
@@ -630,8 +631,7 @@ fn render_overview_tab(
             .p(11.0)
             .bg(card_inner_bg())
             .bd(1.0, border_subtle())
-            .bevel_rounded(8.0, 1.5)
-            .no_scrollbar();
+            .bevel_rounded(8.0, 1.5);
         })
         .grow(1.45)
         .h_frac(1.0)
@@ -640,7 +640,7 @@ fn render_overview_tab(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.5, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
 
         // Right: Owner & Leadership + Your Membership Card
         ui.col(|ui| {
@@ -773,7 +773,7 @@ fn render_overview_tab(
                                             .fg(rcol)
                                             .px(6.0)
                                             .py(1.5)
-                                            .bg(tint_alpha(rcol, 24))
+                                            .bg(crate::theme::tint_bg(rcol, 24))
                                             .bd(1.0, tint_alpha(rcol, 115))
                                             .bevel_rounded(4.0, 1.0);
                                     })
@@ -796,8 +796,7 @@ fn render_overview_tab(
                         }
                     })
                     .grow(1.0)
-                    .gap(4.5)
-                    .no_scrollbar();
+                    .gap(4.5);
                 } else {
                     ui.txt("Browse the Members tab to meet everyone in this group.")
                         .sz(crate::theme::fs(11.0))
@@ -811,7 +810,7 @@ fn render_overview_tab(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
 
             // Your Membership & Quick Actions Card
             ui.col(|ui| {
@@ -840,7 +839,7 @@ fn render_overview_tab(
                         .fg(rcol)
                         .px(7.0)
                         .py(2.0)
-                        .bg(tint_alpha(rcol, 26))
+                        .bg(crate::theme::tint_bg(rcol, 26))
                         .bd(1.0, tint_alpha(rcol, 130))
                         .bevel_rounded(4.5, 1.0);
                 })
@@ -887,7 +886,7 @@ fn render_overview_tab(
                             .gap(5.0)
                             .grow(1.0)
                             .py(6.5)
-                            .bg(tint_alpha(EMERALD, 24))
+                            .bg(crate::theme::tint_bg(EMERALD, 24))
                             .bd(1.0, tint_alpha(EMERALD, 135))
                             .bevel_rounded(6.0, 1.3);
                         } else if ui
@@ -906,8 +905,8 @@ fn render_overview_tab(
                             .min_h(super::tap_h())
                             .grow(1.0)
                             .py(6.5)
-                            .bg(tint_alpha(accent, 44))
-                            .hover_bg(tint_alpha(accent, 78))
+                            .bg(crate::theme::tint_bg(accent, 44))
+                            .hover_bg(crate::theme::tint_bg(accent, 78))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(6.0, 1.3)
                             .clicked()
@@ -932,7 +931,7 @@ fn render_overview_tab(
                                 .px(12.0)
                                 .py(6.5)
                                 .bg(tile_idle_bg())
-                                .hover_bg(tint_alpha(AMBER, 78))
+                                .hover_bg(crate::theme::tint_bg(AMBER, 78))
                                 .bd(1.0, tint_alpha(AMBER, 175))
                                 .bevel_rounded(6.0, 1.3);
                             let hovered = resp.hovered();
@@ -1008,8 +1007,8 @@ fn render_overview_tab(
                                 .min_h(super::tap_h())
                                 .grow(1.0)
                                 .py(6.5)
-                                .bg(tint_alpha(col, 44))
-                                .hover_bg(tint_alpha(col, 78))
+                                .bg(crate::theme::tint_bg(col, 44))
+                                .hover_bg(crate::theme::tint_bg(col, 78))
                                 .bd(1.0, tint_alpha(col, 185))
                                 .bevel_rounded(6.0, 1.3)
                                 .clicked()
@@ -1051,7 +1050,7 @@ fn render_overview_tab(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
         })
         .grow(1.0)
         .h_frac(1.0)
@@ -1125,7 +1124,7 @@ fn render_members_tab(
             ui.row(|ui| {
                 icons::icon(ui, icons::SEARCH, 13.0).fg(TEXT_MUTED);
                 let mut s_inp = ui
-                    .input("mm_gd_member_search", &mut state.main_menu.group_member_search)
+                    .input("mm_gd_member_search", &mut state.main_menu.group_member_search).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                     .placeholder("Search members...")
                     .bg(card_inner_bg())
                     .fg(TEXT_PRIMARY)
@@ -1178,7 +1177,7 @@ fn render_members_tab(
                     .px(9.5)
                     .py(5.0)
                     .bg(if active {
-                        tint_alpha(accent, 50)
+                        crate::theme::tint_bg(accent, 50)
                     } else {
                         tile_idle_bg()
                     })
@@ -1214,7 +1213,7 @@ fn render_members_tab(
                     .px(10.0)
                     .py(5.0)
                     .bg(if manage_mode {
-                        tint_alpha(accent, 52)
+                        crate::theme::tint_bg(accent, 52)
                     } else {
                         tile_idle_bg()
                     })
@@ -1268,7 +1267,7 @@ fn render_members_tab(
                         .px(11.0)
                         .py(5.0)
                         .bg(tile_idle_bg())
-                        .hover_bg(tint_alpha(RED, 60))
+                        .hover_bg(crate::theme::tint_bg(RED, 60))
                         .bd(1.0, tint_alpha(RED, 165))
                         .bevel_rounded(5.5, 1.3)
                         .clicked()
@@ -1294,8 +1293,8 @@ fn render_members_tab(
                             .min_h(super::tap_h())
                             .px(9.5)
                             .py(4.5)
-                            .bg(tint_alpha(accent, 34))
-                            .hover_bg(tint_alpha(accent, 65))
+                            .bg(crate::theme::tint_bg(accent, 34))
+                            .hover_bg(crate::theme::tint_bg(accent, 65))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(5.0, 1.2)
                             .clicked()
@@ -1391,14 +1390,14 @@ fn render_members_tab(
                         .px(11.0)
                         .py(5.0)
                         .bg(if armed {
-                            tint_alpha(EMERALD, 75)
+                            crate::theme::tint_bg(EMERALD, 75)
                         } else if sel_count > 0 {
-                            tint_alpha(EMERALD, 40)
+                            crate::theme::tint_bg(EMERALD, 40)
                         } else {
                             tile_idle_bg()
                         })
                         .hover_bg(if sel_count > 0 {
-                            tint_alpha(EMERALD, 85)
+                            crate::theme::tint_bg(EMERALD, 85)
                         } else {
                             tile_idle_bg()
                         })
@@ -1578,7 +1577,7 @@ fn render_members_tab(
                                     .w(super::tap_h())
                                     .h(super::tap_h())
                                     .bg(if selected {
-                                        tint_alpha(EMERALD, 48)
+                                        crate::theme::tint_bg(EMERALD, 48)
                                     } else {
                                         tile_idle_bg()
                                     })
@@ -1641,7 +1640,7 @@ fn render_members_tab(
                                             .fg(role_col)
                                             .px(6.5)
                                             .py(2.0)
-                                            .bg(tint_alpha(role_col, 26))
+                                            .bg(crate::theme::tint_bg(role_col, 26))
                                             .bd(1.0, tint_alpha(role_col, 125))
                                             .bevel_rounded(4.5, 1.0);
                                     })
@@ -1724,11 +1723,11 @@ fn render_members_tab(
                                     .px(9.0)
                                     .py(5.0)
                                     .bg(if armed {
-                                        tint_alpha(RED, 75)
+                                        crate::theme::tint_bg(RED, 75)
                                     } else {
                                         tile_idle_bg()
                                     })
-                                    .hover_bg(tint_alpha(RED, 95))
+                                    .hover_bg(crate::theme::tint_bg(RED, 95))
                                     .bd(1.0, tint_alpha(RED, 160))
                                     .bevel_rounded(5.0, 1.3)
                                     .clicked()
@@ -1751,7 +1750,7 @@ fn render_members_tab(
                         .py(5.0)
                         .gap(6.0)
                         .bg(if selected {
-                            tint_alpha(EMERALD, 16)
+                            crate::theme::tint_bg(EMERALD, 16)
                         } else {
                             card_inner_bg()
                         })
@@ -1789,8 +1788,8 @@ fn render_members_tab(
                             .min_h(super::tap_h())
                             .px(14.0)
                             .py(6.0)
-                            .bg(tint_alpha(accent, 38))
-                            .hover_bg(tint_alpha(accent, 72))
+                            .bg(crate::theme::tint_bg(accent, 38))
+                            .hover_bg(crate::theme::tint_bg(accent, 72))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(6.0, 1.3)
                             .clicked()
@@ -1806,8 +1805,7 @@ fn render_members_tab(
                 }
             })
             .grow(1.0)
-            .gap(6.0)
-            .no_scrollbar();
+            .gap(6.0);
         }
     })
     .grow(1.0)
@@ -1816,7 +1814,7 @@ fn render_members_tab(
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.5, 2.0)
-    .shadow(14.0, SHADOW_CARD);
+    .shadow(14.0, SHADOW_CARD).card_glow();
 }
 
 // =============================================================================
@@ -1843,7 +1841,7 @@ fn render_manage_tab(
                 .fg(TEXT_MUTED);
             ui.row(|ui| {
                 let mut name_inp = ui
-                    .input("mm_grp_name_input", &mut state.main_menu.group_name_input)
+                    .input("mm_grp_name_input", &mut state.main_menu.group_name_input).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                     .placeholder("Group name...")
                     .bg(card_inner_bg())
                     .fg(TEXT_PRIMARY)
@@ -1869,8 +1867,8 @@ fn render_manage_tab(
                     .min_h(super::tap_h())
                     .px(11.0)
                     .py(6.5)
-                    .bg(tint_alpha(accent, 52))
-                    .hover_bg(tint_alpha(accent, 85))
+                    .bg(crate::theme::tint_bg(accent, 52))
+                    .hover_bg(crate::theme::tint_bg(accent, 85))
                     .bd(1.0, border_subtle())
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
@@ -1895,7 +1893,7 @@ fn render_manage_tab(
                 .fg(TEXT_MUTED)
                 .pt(4.0);
             let mut desc_inp = ui
-                .input("mm_grp_desc_input", &mut state.main_menu.group_desc_input)
+                .input("mm_grp_desc_input", &mut state.main_menu.group_desc_input).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                 .placeholder("Group description...")
                 .bg(card_inner_bg())
                 .fg(TEXT_PRIMARY)
@@ -1928,8 +1926,8 @@ fn render_manage_tab(
                 .min_h(super::tap_h())
                 .w_frac(1.0)
                 .py(7.0)
-                .bg(tint_alpha(EMERALD, 48))
-                .hover_bg(tint_alpha(EMERALD, 80))
+                .bg(crate::theme::tint_bg(EMERALD, 48))
+                .hover_bg(crate::theme::tint_bg(EMERALD, 80))
                 .bd(1.0, tint_alpha(EMERALD, 185))
                 .bevel_rounded(6.0, 1.3)
                 .clicked()
@@ -1974,11 +1972,11 @@ fn render_manage_tab(
                         .px(11.0)
                         .py(6.0)
                         .bg(if del_armed {
-                            tint_alpha(RED, 75)
+                            crate::theme::tint_bg(RED, 75)
                         } else {
                             tile_idle_bg()
                         })
-                        .hover_bg(tint_alpha(RED, 95))
+                        .hover_bg(crate::theme::tint_bg(RED, 95))
                         .bd(1.0, tint_alpha(RED, 175))
                         .bevel_rounded(5.5, 1.3)
                         .clicked()
@@ -1998,7 +1996,7 @@ fn render_manage_tab(
                 .align_center()
                 .p(9.0)
                 .gap(8.0)
-                .bg(tint_alpha(RED, 16))
+                .bg(crate::theme::tint_bg(RED, 16))
                 .bd(1.0, tint_alpha(RED, 110))
                 .bevel_rounded(7.0, 1.3);
             }
@@ -2010,7 +2008,7 @@ fn render_manage_tab(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.5, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
 
         // Right: Privacy & Visibility Controls
         ui.col(|ui| {
@@ -2049,7 +2047,7 @@ fn render_manage_tab(
                     .w(54.0)
                     .py(5.5)
                     .bg(if gd.setting_listed {
-                        tint_alpha(EMERALD, 45)
+                        crate::theme::tint_bg(EMERALD, 45)
                     } else {
                         tile_idle_bg()
                     })
@@ -2110,7 +2108,7 @@ fn render_manage_tab(
                             .grow(1.0)
                             .py(5.5)
                             .bg(if active {
-                                tint_alpha(accent, 50)
+                                crate::theme::tint_bg(accent, 50)
                             } else {
                                 tile_idle_bg()
                             })
@@ -2162,7 +2160,7 @@ fn render_manage_tab(
                             .grow(1.0)
                             .py(5.5)
                             .bg(if active {
-                                tint_alpha(accent, 50)
+                                crate::theme::tint_bg(accent, 50)
                             } else {
                                 tile_idle_bg()
                             })
@@ -2214,7 +2212,7 @@ fn render_manage_tab(
                             .grow(1.0)
                             .py(5.5)
                             .bg(if active {
-                                tint_alpha(accent, 50)
+                                crate::theme::tint_bg(accent, 50)
                             } else {
                                 tile_idle_bg()
                             })
@@ -2251,7 +2249,7 @@ fn render_manage_tab(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.5, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
     })
     .grow(1.0)
     .gap(10.0);

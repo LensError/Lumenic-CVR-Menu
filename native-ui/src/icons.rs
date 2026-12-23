@@ -83,3 +83,6 @@ pub const VOICE: &str = "record_voice_over";
 pub const VIDEO: &str = "smart_display";
 pub const LEVELING: &str = "equalizer";
 pub const DUCKING: &str = "hearing";
+pub const HISTORY: &str = "history";
+pub const BADGE: &str = "military_tech";
+pub const GROUPS: &str = "groups";

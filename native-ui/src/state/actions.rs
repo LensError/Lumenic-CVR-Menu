@@ -432,6 +432,7 @@ pub enum UiAction {
     SetOnboardingCompleted {
         completed: bool,
     },
+    DismissExtTabsHint,
     SetUiLanguage {
         code: String,
     },

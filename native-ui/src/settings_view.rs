@@ -1,3 +1,4 @@
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, TextAlign, UiContext};
 
@@ -8,7 +9,6 @@ use crate::theme::{
     TEXT_MUTED, TEXT_PRIMARY, tile_idle_bg, tile_idle_hover,
 };
 
-const HIT: f32 = 32.0;
 
 /// (id, icon, label key, group header key). Order is the sidebar order; headers are drawn
 /// whenever the group key changes. `settings_tab` indexes this flat list.
@@ -59,7 +59,7 @@ pub fn open_lumenic_section(state: &mut AppState, section: &str) {
         "updates" => LM_UPDATES,
         _ => LM_GENERAL,
     };
-    state.main_menu.settings_search_input.set_text("");
+    clear_settings_query(state);
 }
 
 /// Search-result jump target. `sub` is the sub-tab of the destination page (LumenicMenu section,
@@ -67,6 +67,13 @@ pub fn open_lumenic_section(state: &mut AppState, section: &str) {
 struct Jump {
     tab: usize,
     sub: usize,
+}
+
+/// The header search field doubles as the Settings filter while the Settings tab is shown.
+fn clear_settings_query(state: &mut AppState) {
+    if state.main_menu.active_tab == "settings" {
+        state.main_menu.search_input.set_text("");
+    }
 }
 
 fn apply_jump(state: &mut AppState, j: Jump) {
@@ -77,7 +84,7 @@ fn apply_jump(state: &mut AppState, j: Jump) {
         "about" => state.main_menu.legal_sub_tab = j.sub,
         _ => {}
     }
-    state.main_menu.settings_search_input.set_text("");
+    clear_settings_query(state);
 }
 
 fn goto_btn(ui: &mut UiContext, id: &str, accent: Color) -> bool {
@@ -95,9 +102,9 @@ fn goto_btn(ui: &mut UiContext, id: &str, accent: Color) -> bool {
     })
     .px(10.0)
     .py(5.0)
-    .min_h(HIT)
-    .bg(tint_alpha(accent, 34))
-    .hover_bg(tint_alpha(accent, 64))
+    .min_h(crate::theme::hit())
+    .bg(crate::theme::tint_bg(accent, 34))
+    .hover_bg(crate::theme::tint_bg(accent, 64))
     .bd(1.0, border_subtle())
     .bevel_rounded(6.0, 1.3)
     .clicked()
@@ -158,9 +165,9 @@ fn section_tab_row(
                 .grow(if scrolls { 0.0 } else { 1.0 })
                 .px(10.0)
                 .py(8.0)
-                .min_h(HIT)
+                .min_h(crate::theme::hit())
                 .bg(if is_active {
-                    tint_alpha(accent, 48)
+                    crate::theme::tint_bg(accent, 48)
                 } else {
                     card_inner_bg()
                 })
@@ -294,7 +301,7 @@ fn compact_toggle_cell(
                     .w(crate::theme::text_box(46.0))
                     .py(3.0)
                     .bg(if active {
-                        tint_alpha(EMERALD, 45)
+                        crate::theme::tint_bg(EMERALD, 45)
                     } else {
                         tile_idle_bg()
                     })
@@ -315,7 +322,7 @@ fn compact_toggle_cell(
         .grow(1.0)
         .px(8.0)
         .py(5.0)
-        .min_h(HIT)
+        .min_h(crate::theme::hit())
         .bg(card_inner_bg())
         .hover_bg(tile_idle_hover())
         .bd(1.0, border_subtle())
@@ -489,7 +496,7 @@ fn render_cvr_item(
                                 .align_center()
                                 .gap(6.0)
                                 .grow(1.0);
-                            }).min_h(32.0)
+                            }).min_h(crate::theme::hit())
                             .w_frac(1.0)
                             .px(9.0)
                             .py(5.0)
@@ -548,11 +555,11 @@ fn render_cvr_item(
                                             .align(TextAlign::Center)
                                             .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                             .grow(1.0);
-                                    }).min_h(32.0)
+                                    }).min_h(crate::theme::hit())
                                     .grow(1.0)
                                     .py(3.5)
                                     .bg(if active {
-                                        tint_alpha(accent, 52)
+                                        crate::theme::tint_bg(accent, 52)
                                     } else {
                                         tile_idle_bg()
                                     })
@@ -609,7 +616,7 @@ fn render_cvr_item(
                     if ui
                         .tap_btn_with(&format!("mm_sm_{}", item.key), |ui| {
                             ui.txt("-").sz(crate::theme::fs(11.0)).bold().fg(TEXT_PRIMARY);
-                        }).min_h(32.0)
+                        }).min_h(crate::theme::hit())
                         .w(24.0)
                         .py(3.0)
                         .bg(tile_idle_bg())
@@ -633,7 +640,7 @@ fn render_cvr_item(
                     if ui
                         .tap_btn_with(&format!("mm_sp_{}", item.key), |ui| {
                             ui.txt("+").sz(crate::theme::fs(11.0)).bold().fg(TEXT_PRIMARY);
-                        }).min_h(32.0)
+                        }).min_h(crate::theme::hit())
                         .w(24.0)
                         .py(3.0)
                         .bg(tile_idle_bg())
@@ -678,7 +685,7 @@ fn render_cvr_item(
                     if ui
                         .tap_btn_with(&format!("mm_fm_{}", item.key), |ui| {
                             ui.txt("-").sz(crate::theme::fs(11.0)).bold().fg(TEXT_PRIMARY);
-                        }).min_h(32.0)
+                        }).min_h(crate::theme::hit())
                         .w(24.0)
                         .py(3.0)
                         .bg(tile_idle_bg())
@@ -703,7 +710,7 @@ fn render_cvr_item(
                     if ui
                         .tap_btn_with(&format!("mm_fp_{}", item.key), |ui| {
                             ui.txt("+").sz(crate::theme::fs(11.0)).bold().fg(TEXT_PRIMARY);
-                        }).min_h(32.0)
+                        }).min_h(crate::theme::hit())
                         .w(24.0)
                         .py(3.0)
                         .bg(tile_idle_bg())
@@ -816,20 +823,15 @@ fn search_matches_static(q: &str, words: &str, extra: &[&str]) -> bool {
     words.contains(q) || extra.iter().any(|w| q.contains(w))
 }
 
-/// Renders the Settings page: grouped sidebar, section tabs, and a cross-category search whose
-/// results carry a breadcrumb and an Open button that jumps to the owning page.
+/// Renders the Settings page: grouped sidebar, section tabs, and cross-category results for the
+/// header search filter, each with a breadcrumb and an Open button that jumps to the owning page.
 pub fn render_settings_page(
     ui: &mut UiContext,
     state: &mut AppState,
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    let q = state
-        .main_menu
-        .settings_search_input
-        .text()
-        .trim()
-        .to_ascii_lowercase();
+    let q = crate::main_menu::page_filter_query(state);
     let nav_before = (
         state.main_menu.settings_tab,
         state.main_menu.lumenic_sub_tab,
@@ -838,65 +840,6 @@ pub fn render_settings_page(
     );
 
     ui.col(|ui| {
-        ui.row(|ui| {
-            icons::icon(ui, icons::SETTINGS, 17.0).fg(accent);
-            let set_lbl = crate::i18n::t("dock.settings");
-            ui.txt(set_lbl.as_ref()).sz(crate::theme::fs(15.0)).bold().fg(TEXT_PRIMARY);
-
-            ui.row(|ui| {
-                icons::icon(ui, icons::SEARCH, 13.0).fg(TEXT_MUTED);
-                let set_ph = crate::i18n::t("settings.search_placeholder");
-                let mut s_inp = ui
-                    .input("mm_set_search", &mut state.main_menu.settings_search_input)
-                    .placeholder(set_ph.as_ref())
-                    .bg(card_inner_bg())
-                    .fg(TEXT_PRIMARY)
-                    .min_h(HIT)
-                    .grow(1.0);
-                if state.host.is_vr && s_inp.clicked() {
-                    actions.push(UiAction::OpenVirtualKeyboard {
-                        surface_id: 0,
-                        field_id: String::from("mm_set_search"),
-                        initial_text: state.main_menu.settings_search_input.text(),
-                        title: set_lbl.into_owned(),
-                        placeholder: set_ph.into_owned(),
-                        max_len: 96,
-                        hidden: false,
-                    });
-                }
-                if !state.main_menu.settings_search_input.text().is_empty()
-                    && ui
-                        .tap_btn_with("mm_set_search_clear", |ui| {
-                            icons::icon(ui, icons::CLOSE, 12.0).fg(TEXT_MUTED);
-                        })
-                        .p(4.0)
-                        .min_w(HIT)
-                        .min_h(HIT)
-                        .center()
-                        .bg(Color::TRANSPARENT)
-                        .hover_bg(tile_idle_hover())
-                        .bevel_rounded(4.0, 1.3)
-                        .clicked()
-                {
-                    push_click(actions);
-                    state.main_menu.settings_search_input.set_text("");
-                }
-            })
-            .align_center()
-            .gap(6.0)
-            .grow(1.0)
-            .px(8.0);
-        })
-        .align_center()
-        .w_frac(1.0)
-        .px(12.0)
-        .py(7.0)
-        .gap(8.0)
-        .bg(card_bg())
-        .bd(1.0, border_subtle())
-        .bevel_rounded(10.0, 2.0)
-        .shadow(14.0, SHADOW_CARD);
-
         ui.row(|ui| {
             ui.col(|ui| {
                 let mut counts = [0usize; SETTINGS_TABS.len()];
@@ -946,9 +889,9 @@ pub fn render_settings_page(
                             })
                             .px(9.0)
                             .py(4.0)
-                            .min_h(HIT)
+                            .min_h(crate::theme::hit())
                             .bg(if active {
-                                tint_alpha(accent, 48)
+                                crate::theme::tint_bg(accent, 48)
                             } else {
                                 card_inner_bg()
                             })
@@ -967,7 +910,7 @@ pub fn render_settings_page(
                 if let Some(idx) = picked {
                     push_click(actions);
                     state.main_menu.settings_tab = idx;
-                    state.main_menu.settings_search_input.set_text("");
+                    clear_settings_query(state);
                 }
             })
             .w(crate::theme::text_box(214.0).min(290.0))
@@ -976,7 +919,7 @@ pub fn render_settings_page(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
 
             let tab_now = state
                 .main_menu
@@ -1105,7 +1048,6 @@ pub fn render_settings_page(
                 })
                 .grow(1.0)
                 .gap(9.0)
-                .no_scrollbar()
                 .prev_rect();
 
                 crate::widgets::scroll_to_top_overlay(
@@ -1128,7 +1070,7 @@ pub fn render_settings_page(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
         })
         .w_frac(1.0)
         .grow(1.0)
@@ -1193,7 +1135,7 @@ fn render_settings_empty(
         accent,
         actions,
     ) {
-        state.main_menu.settings_search_input.set_text("");
+        clear_settings_query(state);
     }
 }
 
@@ -1224,7 +1166,7 @@ fn render_about_tabs(
                 .tap_btn_with("mm_set_legal_refresh", |ui| {
                     icons::icon(ui, icons::RELOAD, 13.5).fg(TEXT_PRIMARY);
                 })
-                .min_w(HIT)
+                .min_w(crate::theme::hit())
                 .center()
                 .bg(tile_idle_bg())
                 .hover_bg(tile_idle_hover())
@@ -1252,7 +1194,7 @@ fn render_about_tabs(
                 })
                 .px(10.0)
                 .py(7.5)
-                .min_h(HIT)
+                .min_h(crate::theme::hit())
                 .bg(tile_idle_bg())
                 .hover_bg(tile_idle_hover())
                 .bd(1.0, border_subtle())
@@ -1452,7 +1394,7 @@ fn render_lumenic_settings(
                 .semibold()
                 .fg(crate::theme::text_primary())
                 .min_w(130.0);
-            for (pct, lbl) in [(75, "75%"), (100, "100%"), (125, "125%"), (150, "150%")] {
+            for (pct, lbl) in [(80, "80%"), (100, "100%"), (120, "120%"), (140, "140%")] {
                 let active = (cur_pct - pct).abs() <= 2;
                 if ui
                     .tap_btn_with(&format!("mm_set_ts_{pct}"), |ui| {
@@ -1462,11 +1404,11 @@ fn render_lumenic_settings(
                             .align(TextAlign::Center)
                             .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                             .grow(1.0);
-                    }).min_h(32.0)
+                    }).min_h(crate::theme::hit())
                     .grow(1.0)
                     .py(5.0)
                     .bg(if active {
-                        tint_alpha(accent, 52)
+                        crate::theme::tint_bg(accent, 52)
                     } else {
                         tile_idle_bg()
                     })
@@ -1690,7 +1632,7 @@ fn render_lumenic_settings(
                         .grow(1.0)
                         .px(10.0)
                         .py(5.0)
-                        .min_h(HIT)
+                        .min_h(crate::theme::hit())
                         .bg(tile_idle_bg())
                         .hover_bg(tile_idle_hover())
                         .bd(1.0, border_subtle())
@@ -1737,11 +1679,11 @@ fn render_lumenic_settings(
                                 .align(TextAlign::Center)
                                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                 .grow(1.0);
-                        }).min_h(32.0)
+                        }).min_h(crate::theme::hit())
                         .grow(1.0)
                         .py(5.0)
                         .bg(if active {
-                            tint_alpha(accent, 52)
+                            crate::theme::tint_bg(accent, 52)
                         } else {
                             tile_idle_bg()
                         })
@@ -2004,7 +1946,7 @@ fn render_lumenic_settings(
                 if !active_code.eq_ignore_ascii_case("en") {
                     ui.push_id("mm_set_lm_lang_reset_en");
                     if ui
-                        .tap_btn("Reset to English").min_h(32.0)
+                        .tap_btn("Reset to English").min_h(crate::theme::hit())
                         .sz(crate::theme::fs(11.0))
                         .px(8.0)
                         .py(3.0)
@@ -2052,7 +1994,7 @@ fn render_lumenic_settings(
                                                 .fg(accent)
                                                 .px(6.0)
                                                 .py(2.0)
-                                                .bg(tint_alpha(accent, 34))
+                                                .bg(crate::theme::tint_bg(accent, 34))
                                                 .bd(1.0, border_subtle())
                                                 .r(4.0);
                                         } else if !loc.native_validated {
@@ -2063,7 +2005,7 @@ fn render_lumenic_settings(
                                                 .fg(crate::theme::AMBER)
                                                 .px(6.0)
                                                 .py(2.0)
-                                                .bg(tint_alpha(crate::theme::AMBER, 34))
+                                                .bg(crate::theme::tint_bg(crate::theme::AMBER, 34))
                                                 .bd(1.0, tint_alpha(crate::theme::AMBER, 110))
                                                 .r(4.0);
                                         }
@@ -2071,12 +2013,12 @@ fn render_lumenic_settings(
                                     .align_center()
                                     .gap(6.0)
                                     .grow(1.0);
-                                }).min_h(32.0)
+                                }).min_h(crate::theme::hit())
                                 .grow(1.0)
                                 .px(10.0)
                                 .py(7.0)
                                 .bg(if is_active {
-                                    tint_alpha(accent, 52)
+                                    crate::theme::tint_bg(accent, 52)
                                 } else {
                                     tile_idle_bg()
                                 })
@@ -2152,7 +2094,7 @@ fn render_lumenic_settings(
                 ui.push_id("mm_set_lm_hud_reset_all");
                 let rst_all = crate::i18n::t("common.reset_all");
                 if ui
-                    .tap_btn(rst_all.as_ref()).min_h(32.0)
+                    .tap_btn(rst_all.as_ref()).min_h(crate::theme::hit())
                     .sz(crate::theme::fs(11.0))
                     .px(8.0)
                     .py(3.0)
@@ -2242,7 +2184,7 @@ fn render_lumenic_settings(
 
                     ui.push_id(&format!("{push_id}_rst"));
                     if ui
-                        .tap_btn("Reset").min_h(32.0)
+                        .tap_btn("Reset").min_h(crate::theme::hit())
                         .sz(crate::theme::fs(11.0))
                         .px(7.0)
                         .py(4.0)
@@ -2344,11 +2286,11 @@ fn render_lumenic_settings(
                                     .align(TextAlign::Center)
                                     .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
                                     .grow(1.0);
-                            }).min_h(32.0)
+                            }).min_h(crate::theme::hit())
                             .grow(1.0)
                             .py(5.0)
                             .bg(if active {
-                                tint_alpha(accent, 52)
+                                crate::theme::tint_bg(accent, 52)
                             } else {
                                 tile_idle_bg()
                             })
@@ -2414,11 +2356,11 @@ fn render_lumenic_settings(
                                     .grow(1.0);
                             })
                             .center()
-                            .min_h(32.0)
+                            .min_h(crate::theme::hit())
                             .grow(1.0)
                             .py(5.0)
                             .bg(if active {
-                                tint_alpha(accent, 52)
+                                crate::theme::tint_bg(accent, 52)
                             } else {
                                 tile_idle_bg()
                             })
@@ -2560,15 +2502,15 @@ fn render_lumenic_settings(
                                 .align(TextAlign::Center)
                                 .fg(if holding { TEXT_PRIMARY } else { btn_col })
                                 .grow(1.0);
-                        }).min_h(32.0)
+                        }).min_h(crate::theme::hit())
                         .grow(1.0)
                         .py(7.0)
                         .bg(if fb.is_some() {
-                            tint_alpha(EMERALD, 36)
+                            crate::theme::tint_bg(EMERALD, 36)
                         } else {
                             tile_idle_bg()
                         })
-                        .hover_bg(tint_alpha(btn_col, 75))
+                        .hover_bg(crate::theme::tint_bg(btn_col, 75))
                         .bd(1.0, tint_alpha(btn_col, 165))
                         .bevel_rounded(6.0, 1.3);
                     let hovered = resp.hovered();
@@ -2609,7 +2551,7 @@ fn render_lumenic_settings(
                             .align(TextAlign::Center)
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
-                    }).min_h(32.0)
+                    }).min_h(crate::theme::hit())
                     .grow(1.0)
                     .py(7.0)
                     .bg(tile_idle_bg())
@@ -2631,11 +2573,11 @@ fn render_lumenic_settings(
                             .align(TextAlign::Center)
                             .fg(TEXT_PRIMARY)
                             .grow(1.0);
-                    }).min_h(32.0)
+                    }).min_h(crate::theme::hit())
                     .grow(1.0)
                     .py(7.0)
-                    .bg(tint_alpha(accent, 34))
-                    .hover_bg(tint_alpha(accent, 64))
+                    .bg(crate::theme::tint_bg(accent, 34))
+                    .hover_bg(crate::theme::tint_bg(accent, 64))
                     .bd(1.0, border_subtle())
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
@@ -2679,7 +2621,7 @@ fn render_lumenic_settings(
                 .w_frac(1.0)
                 .px(10.0)
                 .py(6.0)
-                .min_h(HIT)
+                .min_h(crate::theme::hit())
                 .bg(tile_idle_bg())
                 .hover_bg(tile_idle_hover())
                 .bd(1.0, border_subtle())
@@ -2813,12 +2755,12 @@ fn render_player_colors_section(
                             .align_center()
                             .gap(6.0)
                             .grow(1.0);
-                        }).min_h(32.0)
+                        }).min_h(crate::theme::hit())
                         .grow(1.0)
                         .px(7.0)
                         .py(6.0)
                         .bg(if selected {
-                            tint_alpha(accent, 45)
+                            crate::theme::tint_bg(accent, 45)
                         } else {
                             card_inner_bg()
                         })
@@ -2874,9 +2816,9 @@ fn render_player_colors_section(
                         let resp = ui
                             .tap_btn_with(&format!("{prefix}_{}", sw.id), |ui| {
                                 ui.txt("").h(22.0);
-                            }).min_h(32.0)
+                            }).min_h(crate::theme::hit())
                             .grow(1.0)
-                            .h(32.0)
+                            .h(crate::theme::hit())
                             .bg(col)
                             .hover_bg(col)
                             .bd(
@@ -2946,11 +2888,11 @@ fn render_updates_section(
                     .center()
                     .gap(5.0)
                     .grow(1.0);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .grow(1.0)
                 .py(7.5)
-                .bg(tint_alpha(accent, 42))
-                .hover_bg(tint_alpha(accent, 75))
+                .bg(crate::theme::tint_bg(accent, 42))
+                .hover_bg(crate::theme::tint_bg(accent, 75))
                 .bd(1.0, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
@@ -2973,7 +2915,7 @@ fn render_updates_section(
                     .center()
                     .gap(5.0)
                     .grow(1.0);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .grow(1.0)
                 .py(7.5)
                 .bg(tile_idle_bg())
@@ -3036,7 +2978,7 @@ fn render_updates_section(
                         .sz(crate::theme::fs(11.0))
                         .semibold()
                         .fg(TEXT_PRIMARY);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .px(10.0)
                 .py(7.0)
                 .bg(tile_idle_bg())
@@ -3056,11 +2998,11 @@ fn render_updates_section(
                             .sz(crate::theme::fs(11.0))
                             .bold()
                             .fg(TEXT_PRIMARY);
-                    }).min_h(32.0)
+                    }).min_h(crate::theme::hit())
                     .px(10.0)
                     .py(7.0)
-                    .bg(tint_alpha(crate::theme::EMERALD, 50))
-                    .hover_bg(tint_alpha(crate::theme::EMERALD, 85))
+                    .bg(crate::theme::tint_bg(crate::theme::EMERALD, 50))
+                    .hover_bg(crate::theme::tint_bg(crate::theme::EMERALD, 85))
                     .bd(1.0, crate::theme::EMERALD)
                     .bevel_rounded(6.5, 1.3)
                     .clicked()
@@ -3079,11 +3021,11 @@ fn render_updates_section(
                     .sz(crate::theme::fs(11.0))
                     .semibold()
                     .fg(TEXT_PRIMARY);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .px(10.0)
                 .py(7.0)
-                .bg(tint_alpha(accent, 42))
-                .hover_bg(tint_alpha(accent, 75))
+                .bg(crate::theme::tint_bg(accent, 42))
+                .hover_bg(crate::theme::tint_bg(accent, 75))
                 .bd(1.0, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
@@ -3128,9 +3070,9 @@ fn render_support_section(
             })
             .px(10.0)
             .py(6.0)
-            .min_h(HIT)
-            .bg(tint_alpha(accent, 42))
-            .hover_bg(tint_alpha(accent, 75))
+            .min_h(crate::theme::hit())
+            .bg(crate::theme::tint_bg(accent, 42))
+            .hover_bg(crate::theme::tint_bg(accent, 75))
             .bd(1.0, border_subtle())
             .bevel_rounded(6.5, 1.3)
             .clicked();
@@ -3165,7 +3107,7 @@ fn render_support_section(
     })
     .p(11.0)
     .gap(6.0)
-    .bg(tint_alpha(crate::theme::AMBER, 26))
+    .bg(crate::theme::tint_bg(crate::theme::AMBER, 26))
     .bd(1.5, tint_alpha(crate::theme::AMBER, 175))
     .bevel_rounded(8.5, 1.5);
 
@@ -3194,7 +3136,7 @@ fn render_support_section(
                     .center()
                     .gap(6.0)
                     .grow(1.0);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .grow(1.0)
                 .py(8.0)
                 .bg(tile_idle_bg())
@@ -3221,7 +3163,7 @@ fn render_support_section(
                     .center()
                     .gap(6.0)
                     .grow(1.0);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .grow(1.0)
                 .py(8.0)
                 .bg(tile_idle_bg())
@@ -3254,7 +3196,7 @@ fn render_support_section(
                     .center()
                     .gap(6.0)
                     .grow(1.0);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .grow(1.0)
                 .py(8.0)
                 .bg(tile_idle_bg())
@@ -3281,7 +3223,7 @@ fn render_support_section(
                     .center()
                     .gap(6.0)
                     .grow(1.0);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .grow(1.0)
                 .py(8.0)
                 .bg(tile_idle_bg())
@@ -3316,7 +3258,7 @@ fn render_support_section(
                 .center()
                 .gap(6.0)
                 .grow(1.0);
-            }).min_h(32.0)
+            }).min_h(crate::theme::hit())
             .w_frac(1.0)
             .py(8.0)
             .bg(tile_idle_bg())
@@ -3341,7 +3283,7 @@ fn render_support_section(
                         .align(TextAlign::Center)
                         .fg(TEXT_PRIMARY)
                         .grow(1.0);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .grow(1.0)
                 .py(7.5)
                 .bg(tile_idle_bg())
@@ -3362,7 +3304,7 @@ fn render_support_section(
                         .align(TextAlign::Center)
                         .fg(TEXT_PRIMARY)
                         .grow(1.0);
-                }).min_h(32.0)
+                }).min_h(crate::theme::hit())
                 .grow(1.0)
                 .py(7.5)
                 .bg(tile_idle_bg())
@@ -3549,11 +3491,11 @@ fn render_legal_section(
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_PRIMARY);
-                        }).min_h(32.0)
+                        }).min_h(crate::theme::hit())
                         .px(14.0)
                         .py(7.0)
-                        .bg(tint_alpha(accent, 48))
-                        .hover_bg(tint_alpha(accent, 80))
+                        .bg(crate::theme::tint_bg(accent, 48))
+                        .hover_bg(crate::theme::tint_bg(accent, 80))
                         .bd(1.0, border_subtle())
                         .bevel_rounded(6.5, 1.3)
                         .clicked()
@@ -3570,7 +3512,7 @@ fn render_legal_section(
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(TEXT_PRIMARY);
-                        }).min_h(32.0)
+                        }).min_h(crate::theme::hit())
                         .px(14.0)
                         .py(7.0)
                         .bg(tile_idle_bg())
@@ -3671,7 +3613,7 @@ pub fn render_first_use_disclaimer_modal(
                         })
                         .p(11.0)
                         .gap(6.0)
-                        .bg(tint_alpha(crate::theme::AMBER, 30))
+                        .bg(crate::theme::tint_bg(crate::theme::AMBER, 30))
                         .bd(1.5, tint_alpha(crate::theme::AMBER, 190))
                         .bevel_rounded(8.0, 1.5);
 
@@ -3739,8 +3681,8 @@ pub fn render_first_use_disclaimer_modal(
                                 })
                                 .grow(1.0)
                                 .py(9.0)
-                                .bg(tint_alpha(accent, 65))
-                                .hover_bg(tint_alpha(accent, 98))
+                                .bg(crate::theme::tint_bg(accent, 65))
+                                .hover_bg(crate::theme::tint_bg(accent, 98))
                                 .bd(1.5, border_subtle())
                                 .bevel_rounded(6.5, 1.3)
                                 .clicked()
@@ -3872,8 +3814,8 @@ pub fn render_whats_new_modal(
                                 .center()
                                 .grow(1.0)
                                 .py(8.5)
-                                .bg(tint_alpha(accent, 34))
-                                .hover_bg(tint_alpha(accent, 62))
+                                .bg(crate::theme::tint_bg(accent, 34))
+                                .hover_bg(crate::theme::tint_bg(accent, 62))
                                 .bd(1.0, tint_alpha(accent, 140))
                                 .bevel_rounded(6.5, 1.3)
                                 .clicked()
@@ -3895,8 +3837,8 @@ pub fn render_whats_new_modal(
                                 .center()
                                 .grow(1.0)
                                 .py(8.5)
-                                .bg(tint_alpha(accent, 65))
-                                .hover_bg(tint_alpha(accent, 98))
+                                .bg(crate::theme::tint_bg(accent, 65))
+                                .hover_bg(crate::theme::tint_bg(accent, 98))
                                 .bd(1.5, border_subtle())
                                 .bevel_rounded(6.5, 1.3)
                                 .clicked()
@@ -3991,7 +3933,7 @@ pub fn render_mod_update_modal(
                                 .fg(crate::theme::EMERALD)
                                 .px(8.0)
                                 .py(3.5)
-                                .bg(tint_alpha(crate::theme::EMERALD, 32))
+                                .bg(crate::theme::tint_bg(crate::theme::EMERALD, 32))
                                 .bd(1.0, tint_alpha(crate::theme::EMERALD, 140))
                                 .bevel_rounded(6.0, 1.0);
                         })
@@ -4030,8 +3972,8 @@ pub fn render_mod_update_modal(
                                 })
                                 .grow(1.0)
                                 .py(8.5)
-                                .bg(tint_alpha(crate::theme::EMERALD, 58))
-                                .hover_bg(tint_alpha(crate::theme::EMERALD, 92))
+                                .bg(crate::theme::tint_bg(crate::theme::EMERALD, 58))
+                                .hover_bg(crate::theme::tint_bg(crate::theme::EMERALD, 92))
                                 .bd(1.5, crate::theme::EMERALD)
                                 .bevel_rounded(6.5, 1.3)
                                 .clicked()
@@ -4207,8 +4149,8 @@ pub fn render_system_alert_modal(
                                     })
                                     .grow(1.0)
                                     .py(8.5)
-                                    .bg(tint_alpha(accent, 65))
-                                    .hover_bg(tint_alpha(accent, 98))
+                                    .bg(crate::theme::tint_bg(accent, 65))
+                                    .hover_bg(crate::theme::tint_bg(accent, 98))
                                     .bd(1.5, border_subtle())
                                     .bevel_rounded(6.5, 1.3)
                                     .clicked()
@@ -4231,8 +4173,8 @@ pub fn render_system_alert_modal(
                                 })
                                 .grow(1.0)
                                 .py(8.5)
-                                .bg(tint_alpha(border_col, 55))
-                                .hover_bg(tint_alpha(border_col, 88))
+                                .bg(crate::theme::tint_bg(border_col, 55))
+                                .hover_bg(crate::theme::tint_bg(border_col, 88))
                                 .bd(1.5, border_col)
                                 .bevel_rounded(6.5, 1.3)
                                 .clicked()
@@ -4346,7 +4288,7 @@ pub fn render_dropdown_modal(
                                     .px(10.0)
                                     .py(7.5)
                                     .bg(if opt.selected {
-                                        tint_alpha(accent, 48)
+                                        crate::theme::tint_bg(accent, 48)
                                     } else {
                                         tile_idle_bg()
                                     })

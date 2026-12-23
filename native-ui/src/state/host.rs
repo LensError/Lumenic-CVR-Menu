@@ -124,6 +124,8 @@ pub struct HostStateSnapshot {
     pub disclaimer_accepted: bool,
     #[serde(default = "default_true")]
     pub onboarding_completed: bool,
+    #[serde(default)]
+    pub ext_tabs_hint_seen: bool,
     #[serde(default = "default_ui_language")]
     pub ui_language: String,
     #[serde(default)]
@@ -302,6 +304,8 @@ pub struct CoreStatePatch {
     pub disclaimer_accepted: bool,
     #[serde(default = "default_true")]
     pub onboarding_completed: bool,
+    #[serde(default)]
+    pub ext_tabs_hint_seen: bool,
     #[serde(default = "default_ui_language")]
     pub ui_language: String,
     pub show_whats_new: bool,
@@ -407,6 +411,7 @@ impl HostStateSnapshot {
         self.vr_quick_menu_scale = patch.vr_quick_menu_scale;
         self.disclaimer_accepted = patch.disclaimer_accepted;
         self.onboarding_completed = patch.onboarding_completed;
+        self.ext_tabs_hint_seen = patch.ext_tabs_hint_seen;
         self.ui_language = patch.ui_language;
         self.show_whats_new = patch.show_whats_new;
         self.update_status = patch.update_status;
@@ -564,6 +569,7 @@ impl Default for HostStateSnapshot {
             vr_quick_menu_scale: 1.0,
             disclaimer_accepted: true,
             onboarding_completed: true,
+            ext_tabs_hint_seen: false,
             ui_language: default_ui_language(),
             available_locales: Vec::new(),
             show_whats_new: false,

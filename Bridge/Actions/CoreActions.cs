@@ -127,6 +127,7 @@ internal static class CoreActions
             Settings.SetOnboardingCompleted(obj.Value<bool>("completed"));
             mod.MarkStateDirty(StateDomain.Core);
         };
+        map["DismissExtTabsHint"] = (_, mod) => { Settings.SetExtTabsHintSeen(true); mod.MarkStateDirty(StateDomain.Core); };
         map["EnsureLocalePickerFonts"] = (_, mod) => mod.EnsureLocalePickerFonts();
         map["SwitchTourSurface"] = (obj, mod) =>
         {

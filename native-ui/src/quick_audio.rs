@@ -1,5 +1,6 @@
 //! Quick Menu audio: the Home "Quick Audio" card and the full Audio tab (mixer + focus mode).
 
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, UiContext};
 
@@ -143,12 +144,12 @@ fn channel_row(
             .p(0.0)
             .center()
             .bg(if muted {
-                tint_alpha(RED, 34)
+                crate::theme::tint_bg(RED, 34)
             } else {
                 tile_idle_bg()
             })
             .hover_bg(if muted {
-                tint_alpha(RED, 58)
+                crate::theme::tint_bg(RED, 58)
             } else {
                 tile_idle_hover()
             })
@@ -269,7 +270,7 @@ pub fn render_home_card(
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.9, 2.0)
-    .shadow(14.0, SHADOW_CARD);
+    .shadow(14.0, SHADOW_CARD).card_glow();
 }
 
 fn toggle_bool(state: &mut AppState, actions: &mut Vec<UiAction>, key: &str, value: bool) {
@@ -323,7 +324,7 @@ fn toggle_row(
                 .px(9.0)
                 .py(4.0)
                 .bg(if active {
-                    tint_alpha(EMERALD, 42)
+                    crate::theme::tint_bg(EMERALD, 42)
                 } else {
                     tile_idle_bg()
                 })
@@ -345,7 +346,7 @@ fn toggle_row(
     .px(11.0)
     .py(9.0)
     .bg(if active {
-        tint_alpha(accent, 22)
+        crate::theme::tint_bg(accent, 22)
     } else {
         card_inner_bg()
     })
@@ -379,8 +380,6 @@ fn card_header(ui: &mut UiContext, icon: &str, title: &str, accent: Color) {
 enum CardFit {
     /// Full-width card at natural height.
     Wide,
-    /// Equal-width card in a row, stretched to the row height.
-    HalfTall,
     /// Equal-width card in a row at natural height.
     Half,
 }
@@ -395,7 +394,6 @@ fn card_shell(ui: &mut UiContext, fit: CardFit, body: impl FnOnce(&mut UiContext
         .bevel_rounded(10.0, 2.0);
     match fit {
         CardFit::Wide => card.w_frac(1.0),
-        CardFit::HalfTall => card.grow(1.0).h_frac(1.0),
         CardFit::Half => card.grow(1.0),
     };
 }
@@ -407,25 +405,13 @@ pub fn render_audio_page(
     actions: &mut Vec<UiAction>,
     accent: Color,
 ) {
-    // Large text no longer fits one screen: fall back to a scrolling column with natural heights.
-    if state.host.font_scale > 1.2 {
-        ui.scroll("qm_audio_scroll", |ui| {
-            audio_body(ui, state, actions, accent, false);
-        })
-        .grow(1.0)
-        .w_frac(1.0)
-        .p(6.0)
-        .gap(10.0)
-        .no_scrollbar();
-    } else {
-        ui.col(|ui| {
-            audio_body(ui, state, actions, accent, true);
-        })
-        .grow(1.0)
-        .w_frac(1.0)
-        .p(6.0)
-        .gap(10.0);
-    }
+    ui.scroll("qm_audio_scroll", |ui| {
+        audio_body(ui, state, actions, accent);
+    })
+    .grow(1.0)
+    .w_frac(1.0)
+    .p(6.0)
+    .gap(10.0);
 }
 
 fn audio_body(
@@ -433,9 +419,8 @@ fn audio_body(
     state: &mut AppState,
     actions: &mut Vec<UiAction>,
     accent: Color,
-    fill: bool,
 ) {
-    let half = if fill { CardFit::HalfTall } else { CardFit::Half };
+    let half = CardFit::Half;
     {
         ui.row(|ui| {
             icons::icon(ui, icons::VOLUME, 20.0).fg(accent);
@@ -477,7 +462,7 @@ fn audio_body(
             }
         });
 
-        let bottom = ui.row(|ui| {
+        ui.row(|ui| {
             card_shell(ui, half, |ui| {
                 card_header(
                     ui,
@@ -624,8 +609,5 @@ fn audio_body(
         })
         .w_frac(1.0)
         .gap(10.0);
-        if fill {
-            bottom.grow(1.0);
-        }
     }
 }

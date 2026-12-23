@@ -11,11 +11,10 @@ pub fn commit_virtual_keyboard(
     text: &str,
 ) {
     match field_id {
-        "mm_search_input" | "mm_srch_page_input" => {
+        "mm_search_input" => {
             state.main_menu.search_input = TextEditState::with_text(text);
             let trimmed = text.trim();
-            let filters_page =
-                field_id == "mm_search_input" && crate::main_menu::page_filter_active(state);
+            let filters_page = crate::main_menu::page_filter_active(state);
             if !trimmed.is_empty() && !filters_page {
                 if state.main_menu.active_tab != "search" {
                     crate::main_menu::push_nav_history(state);
@@ -38,9 +37,6 @@ pub fn commit_virtual_keyboard(
         }
         "mm_cat_pick_filter" => {
             state.main_menu.cb_cat_picker_filter = TextEditState::with_text(text);
-        }
-        "mm_set_search" => {
-            state.main_menu.settings_search_input = TextEditState::with_text(text);
         }
         "mm_uix_cat_search" => {
             state.main_menu.uix_search_input = TextEditState::with_text(text);

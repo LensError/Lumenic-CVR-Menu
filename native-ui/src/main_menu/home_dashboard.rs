@@ -1,3 +1,4 @@
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, ImageFit, TextAlign, UiContext};
 
@@ -71,11 +72,11 @@ fn header_icon_button(
         .tap_btn_with(id, |ui| {
             icons::icon(ui, icon, 16.0).fg(if active { accent } else { TEXT_MUTED });
         })
-        .min_w(36.0)
-        .min_h(36.0)
+        .min_w(crate::theme::hit())
+        .min_h(crate::theme::hit())
         .center()
         .bg(if active {
-            tint_alpha(accent, 50)
+            crate::theme::tint_bg(accent, 50)
         } else {
             tile_idle_bg()
         })
@@ -90,6 +91,107 @@ fn header_icon_button(
     }
     btn.clicked()
 }
+
+/// One segment: icon, label, optional count pill and whether that pill is highlighted.
+type Segment<'a> = (&'a str, &'a str, Option<usize>, bool);
+
+/// Segmented card header. `grow` fills a row's main axis, otherwise the bar spans the column width.
+/// `with_icons` is ignored at the largest text size. Returns the segment tapped this frame.
+fn segment_bar(
+    ui: &mut UiContext,
+    id: &str,
+    segments: &[Segment<'_>],
+    active: usize,
+    accent: Color,
+    grow: bool,
+    with_icons: bool,
+) -> Option<usize> {
+    let mut picked = None;
+    let show_icons = with_icons && crate::theme::font_scale() <= 1.6;
+    let bar = ui.row(|ui| {
+        for (i, &(icon, label, count, hot)) in segments.iter().enumerate() {
+            let on = i == active;
+            let col = if on { TEXT_PRIMARY } else { TEXT_MUTED };
+            if ui
+                .tap_btn_with(&format!("{id}_{i}"), |ui| {
+                    ui.col(|ui| {
+                        ui.row(|ui| {
+                            if show_icons {
+                                icons::icon(ui, icon, 14.0).fg(if on { accent } else { TEXT_MUTED });
+                            }
+                            ui.txt(label)
+                                .sz(crate::theme::fs(11.0))
+                                .bold()
+                                .fg(col)
+                                .ellipsis()
+                                .grow(1.0)
+                                .min_w(0.0);
+                            if let Some(n) = count {
+                                ui.txt(&n.to_string())
+                                    .sz(crate::theme::fs(11.0))
+                                    .bold()
+                                    .fg(TEXT_PRIMARY)
+                                    .px(6.0)
+                                    .bg(if hot {
+                                        crate::theme::tint_bg(accent, 110)
+                                    } else {
+                                        tile_idle_bg()
+                                    })
+                                    .bd(1.0, if hot { tint_alpha(accent, 200) } else { border_subtle() })
+                                    .bevel_rounded(4.0, 1.0);
+                            }
+                        })
+                        .w_frac(1.0)
+                        .align_center()
+                        .gap(6.0);
+                    })
+                    .center()
+                    .grow(1.0)
+                    .min_w(0.0);
+                })
+                .grow(1.0)
+                .min_w(0.0)
+                .min_h(crate::theme::hit())
+                .px(8.0)
+                .bg(if on {
+                    crate::theme::tint_bg(accent, 48)
+                } else {
+                    Color::TRANSPARENT
+                })
+                .hover_bg(if on {
+                    crate::theme::tint_bg(accent, 64)
+                } else {
+                    tile_idle_hover()
+                })
+                .bd(1.0, if on { tint_alpha(accent, 180) } else { Color::TRANSPARENT })
+                .bevel_rounded(5.5, 1.2)
+                .clicked()
+                && !on
+            {
+                picked = Some(i);
+            }
+        }
+    });
+    let bar = bar
+        .gap(3.0)
+        .p(3.0)
+        .bg(card_inner_bg())
+        .bd(1.0, border_subtle())
+        .bevel_rounded(7.0, 1.3);
+    if grow {
+        let _ = bar.grow(1.0);
+    } else {
+        let _ = bar.w_frac(1.0);
+    }
+    picked
+}
+
+/// Height of one Home list row: two text lines plus padding, never below the VR hit floor.
+fn list_row_h() -> f32 {
+    (crate::theme::fs(11.0) * 2.75 + 6.0).max(crate::theme::hit())
+}
+
+const LIST_GAP: f32 = 4.0;
 
 const RED_SOFT: Color = Color::rgb(252, 165, 165);
 
@@ -117,15 +219,15 @@ fn action_button(
         )
     } else if active {
         (
-            tint_alpha(color, 48),
-            tint_alpha(color, 72),
+            crate::theme::tint_bg(color, 48),
+            crate::theme::tint_bg(color, 72),
             tint_alpha(color, 180),
             color,
         )
     } else if danger {
         (
-            tint_alpha(RED, 22),
-            tint_alpha(RED, 48),
+            crate::theme::tint_bg(RED, 22),
+            crate::theme::tint_bg(RED, 48),
             tint_alpha(RED, 105),
             RED,
         )
@@ -217,9 +319,8 @@ fn profile_leaflet(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    let pfp = crate::theme::text_box(40.0).clamp(48.0, 60.0);
     ui.col(|ui| {
-        let profile = crate::i18n::t("mm.profile");
-        leaflet_header(ui, icons::PLAYERS, profile.as_ref(), None, accent);
         if ui
             .tap_btn_with("mm_btn_local_profile_hero", |ui| {
                 ui.row(|ui| {
@@ -231,8 +332,8 @@ fn profile_leaflet(
                         },
                     ) {
                         ui.img(tex)
-                            .w(48.0)
-                            .h(48.0)
+                            .w(pfp)
+                            .h(pfp)
                             .fit(ImageFit::Cover)
                             .hexagon_pointy()
                             .r(3.5)
@@ -254,43 +355,43 @@ fn profile_leaflet(
                                 .fg(accent);
                         })
                         .center()
-                        .w(48.0)
-                        .h(48.0)
-                        .bg(tint_alpha(accent, 34))
+                        .w(pfp)
+                        .h(pfp)
+                        .bg(crate::theme::tint_bg(accent, 34))
                         .bd(2.0, border_subtle())
                         .hexagon_pointy()
                         .r(3.5);
                     }
                     ui.col(|ui| {
-                        ui.row(|ui| {
-                            let player = crate::i18n::t("mm.player_fallback");
-                            let user = if state.host.username.is_empty() {
-                                player.as_ref()
-                            } else {
-                                &state.host.username
-                            };
-                            ui.txt(user)
-                                .sz(crate::theme::fs(14.0))
-                                .bold()
-                                .fg(TEXT_PRIMARY)
-                                .ellipsis()
-                                .grow(1.0);
-                            if crate::theme::is_special_rank(&state.host.user_rank) {
+                        let player = crate::i18n::t("mm.player_fallback");
+                        let user = if state.host.username.is_empty() {
+                            player.as_ref()
+                        } else {
+                            &state.host.username
+                        };
+                        ui.txt(user)
+                            .sz(crate::theme::fs(14.0))
+                            .bold()
+                            .fg(TEXT_PRIMARY)
+                            .ellipsis()
+                            .w_frac(1.0);
+                        let no_badge = crate::i18n::t("mm.no_featured_badge");
+                        let no_group = crate::i18n::t("mm.no_featured_group");
+                        if crate::theme::is_special_rank(&state.host.user_rank) {
+                            ui.row(|ui| {
                                 ui.txt(&state.host.user_rank)
                                     .sz(crate::theme::fs(11.0))
                                     .semibold()
                                     .fg(TEXT_PRIMARY)
+                                    .ellipsis()
+                                    .min_w(0.0)
                                     .px(5.0)
-                                    .py(1.0)
-                                    .bg(tint_alpha(accent, 40))
-                                    .bd(1.0, border_subtle())
+                                    .bg(crate::theme::tint_bg(accent, 40))
+                                    .bd(1.0, tint_alpha(accent, 120))
                                     .bevel_rounded(4.0, 1.0);
-                            }
-                        })
-                        .align_center()
-                        .gap(5.0);
-                        let no_badge = crate::i18n::t("mm.no_featured_badge");
-                        let no_group = crate::i18n::t("mm.no_featured_group");
+                            })
+                            .w_frac(1.0);
+                        }
                         ui.row(|ui| {
                             if !state.host.featured_badge_image_key.is_empty() {
                                 if let Some(btex) =
@@ -319,10 +420,11 @@ fn profile_leaflet(
                             .sz(crate::theme::fs(11.0))
                             .fg(TEXT_MUTED)
                             .ellipsis()
-                            .grow(1.0);
+                            .grow(1.0)
+                            .min_w(0.0);
                         })
                         .align_center()
-                        .gap(4.0);
+                        .gap(5.0);
                         ui.txt(if state.host.featured_group.is_empty() {
                             no_group.as_ref()
                         } else {
@@ -334,6 +436,7 @@ fn profile_leaflet(
                     })
                     .gap(2.0)
                     .grow(1.0);
+                    icons::icon(ui, icons::CHEVRON_RIGHT, 16.0).fg(TEXT_MUTED);
                 })
                 .align_center()
                 .gap(9.0)
@@ -351,23 +454,29 @@ fn profile_leaflet(
         }
 
         ui.row(|ui| {
-            for (tab, id, key) in [
-                (0usize, "mm_btn_my_profile", "mm.profile"),
-                (1usize, "mm_btn_badges", "common.badges"),
-                (2usize, "mm_btn_groups", "dock.groups"),
+            for (tab, id, icon, key) in [
+                (1usize, "mm_btn_badges", icons::BADGE, "common.badges"),
+                (2usize, "mm_btn_groups", icons::GROUPS, "dock.groups"),
             ] {
                 let label = crate::i18n::t(key);
                 if ui
                     .tap_btn_with(id, |ui| {
-                        ui.txt(label.as_ref())
-                            .sz(crate::theme::fs(11.0))
-                            .semibold()
-                            .fg(TEXT_PRIMARY)
-                            .ellipsis()
-                            .grow(1.0);
+                        ui.row(|ui| {
+                            icons::icon(ui, icon, 14.0).fg(accent);
+                            ui.txt(label.as_ref())
+                                .sz(crate::theme::fs(11.0))
+                                .semibold()
+                                .fg(TEXT_PRIMARY)
+                                .ellipsis();
+                        })
+                        .align_center()
+                        .gap(6.0);
                     })
                     .grow(1.0)
-                    .py(5.0)
+                    .min_w(0.0)
+                    .min_h(crate::theme::hit())
+                    .px(8.0)
+                    .center()
                     .bg(tile_idle_bg())
                     .hover_bg(tile_idle_hover())
                     .bd(1.0, border_subtle())
@@ -386,7 +495,7 @@ fn profile_leaflet(
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD);
+    .shadow(12.0, SHADOW_CARD).card_glow();
 }
 
 fn hold_danger_button(
@@ -430,24 +539,14 @@ fn session_leaflet(
     ui.col(|ui| {
         let session = crate::i18n::t("mm.session_actions");
         leaflet_header(ui, icons::INSTANCE, session.as_ref(), None, accent);
-        // At large text sizes the buttons cannot fit the column, so the body scrolls instead of overlapping.
-        if state.host.font_scale > 1.2 {
-            ui.scroll("mm_leaf_session_scroll", |ui| {
-                session_body(ui, state, accent, actions);
-            })
-            .grow(1.0)
-            .gap(6.0);
-        } else {
-            session_body(ui, state, accent, actions);
-        }
+        session_body(ui, state, accent, actions);
     })
-    .grow(1.0)
     .p(9.0)
     .gap(6.0)
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD);
+    .shadow(12.0, SHADOW_CARD).card_glow();
 }
 
 fn session_body(
@@ -496,7 +595,18 @@ fn session_body(
                     instance_id: String::from("__current__"),
                 });
             }
+        })
+        .w_frac(1.0);
 
+        let open = state.main_menu.danger_menu_open;
+        let zone = crate::i18n::t("mmhome.danger_zone");
+        let mode_hint = state
+            .host
+            .prop_delete_mode
+            .then(|| crate::i18n::t("mm.exit_delete_mode"));
+        let mut toggled = false;
+        let mut anchor = None;
+        let bottom = ui.grid(2, |ui| {
             let recal = crate::i18n::t("mm.recalibrate");
             let g = action_button(
                 ui,
@@ -515,95 +625,124 @@ fn session_body(
                 push_click(actions);
                 actions.push(UiAction::RecalibrateAvatar);
             }
+            anchor = ui
+                .row(|ui| {
+                    toggled = action_button(
+                        ui,
+                        state,
+                        "mm_leaf_danger",
+                        icons::TRASH,
+                        zone.as_ref(),
+                        true,
+                        open || state.host.prop_delete_mode,
+                        RED,
+                        true,
+                        None,
+                        mode_hint.as_deref(),
+                    )
+                    .clicked;
+                })
+                .w_frac(1.0)
+                .prev_rect();
+        });
+        let _ = bottom.w_frac(1.0).gap(6.0);
+        if let Some(r) = anchor {
+            state.main_menu.spotlight_rects.insert("mm_leaf_danger", r);
+        }
+        if toggled {
+            push_click(actions);
+            state.main_menu.danger_menu_open = !open;
+        }
+    }
+}
+
+/// Popover with the destructive session actions, anchored to the Danger Zone button (above it when
+/// there is no room below).
+pub(super) fn render_danger_menu(ui: &mut UiContext, state: &mut AppState, actions: &mut Vec<UiAction>) {
+    let Some(btn) = state.main_menu.spotlight_rects.get("mm_leaf_danger").copied() else {
+        return;
+    };
+    let [vw, vh] = ui.viewport_size();
+    let menu_w = crate::theme::text_box(340.0).min(vw - 16.0);
+    let est_h = crate::theme::hit() * 2.0 + crate::theme::text_box(48.0) * 2.0 + 40.0;
+    let mx = btn.x.min(vw - menu_w - 8.0).max(8.0);
+    let my = if btn.y + btn.h + 4.0 + est_h <= vh {
+        btn.y + btn.h + 4.0
+    } else {
+        (btn.y - est_h - 4.0).max(8.0)
+    };
+    let mut open = true;
+    // The transparent full-viewport catcher also covers the trigger, so clicking it again closes the menu.
+    ui.overlay(|ui| {
+        ui.zstack(|ui| {
+            if ui
+                .btn_with("mm_danger_menu_dismiss", |_| {})
+                .w_frac(1.0)
+                .h_frac(1.0)
+                .bg(Color::TRANSPARENT)
+                .hover_bg(Color::TRANSPARENT)
+                .borderless()
+                .r(0.0)
+                .clicked()
+            {
+                push_click(actions);
+                open = false;
+            }
+            ui.col(|ui| {
+                ui.row(|ui| {
+                    hold_danger_button(ui, state, actions, "mm_leaf_rm_avatars", icons::AVATAR, "mm.remove_all_avatars", UiAction::RemoveAllAvatars);
+                    hold_danger_button(ui, state, actions, "mm_leaf_rm_props", icons::TRASH, "mm.remove_all_props", UiAction::RemoveAllProps);
+                })
+                .w_frac(1.0)
+                .gap(6.0);
+                ui.row(|ui| {
+                    hold_danger_button(ui, state, actions, "mm_leaf_delete_my_props", icons::CUBE, "mm.delete_my_props", UiAction::RemoveMyProps);
+                    let mode = crate::i18n::t(if state.host.prop_delete_mode {
+                        "mm.exit_delete_mode"
+                    } else {
+                        "mm.prop_delete_mode"
+                    });
+                    let mode_hint = crate::i18n::t(if state.host.prop_delete_mode {
+                        "common.on"
+                    } else {
+                        "common.off"
+                    });
+                    let g = action_button(
+                        ui,
+                        state,
+                        "mm_leaf_prop_mode",
+                        icons::TRASH,
+                        mode.as_ref(),
+                        true,
+                        state.host.prop_delete_mode,
+                        RED,
+                        true,
+                        None,
+                        Some(mode_hint.as_ref()),
+                    );
+                    if g.clicked {
+                        push_click(actions);
+                        actions.push(UiAction::TogglePropDeleteMode);
+                    }
+                })
+                .w_frac(1.0)
+                .gap(6.0);
+            })
+            .pos(mx, my)
+            .w(menu_w)
+            .p(8.0)
+            .gap(6.0)
+            .bg(card_bg())
+            .bd(1.0, tint_alpha(RED, 110))
+            .bevel_rounded(9.0, 1.6)
+            .shadow(18.0, SHADOW_CARD);
         })
-        .gap(6.0);
-
-        ui.col(|ui| {
-            let zone = crate::i18n::t("mmhome.danger_zone");
-            ui.row(|ui| {
-                icons::icon(ui, icons::TRASH, 13.0).fg(RED);
-                ui.txt(zone.as_ref())
-                    .sz(crate::theme::fs(11.0))
-                    .bold()
-                    .fg(RED_SOFT)
-                    .ellipsis()
-                    .grow(1.0);
-            })
-            .w_frac(1.0)
-            .align_center()
-            .gap(5.0);
-
-            ui.row(|ui| {
-                hold_danger_button(
-                    ui,
-                    state,
-                    actions,
-                    "mm_leaf_rm_avatars",
-                    icons::AVATAR,
-                    "mm.remove_all_avatars",
-                    UiAction::RemoveAllAvatars,
-                );
-                hold_danger_button(
-                    ui,
-                    state,
-                    actions,
-                    "mm_leaf_rm_props",
-                    icons::TRASH,
-                    "mm.remove_all_props",
-                    UiAction::RemoveAllProps,
-                );
-            })
-            .grow(1.0)
-            .gap(6.0);
-
-            ui.row(|ui| {
-                hold_danger_button(
-                    ui,
-                    state,
-                    actions,
-                    "mm_leaf_delete_my_props",
-                    icons::CUBE,
-                    "mm.delete_my_props",
-                    UiAction::RemoveMyProps,
-                );
-
-                let mode = crate::i18n::t(if state.host.prop_delete_mode {
-                    "mm.exit_delete_mode"
-                } else {
-                    "mm.prop_delete_mode"
-                });
-                let mode_hint = crate::i18n::t(if state.host.prop_delete_mode {
-                    "common.on"
-                } else {
-                    "common.off"
-                });
-                let g = action_button(
-                    ui,
-                    state,
-                    "mm_leaf_prop_mode",
-                    icons::TRASH,
-                    mode.as_ref(),
-                    true,
-                    state.host.prop_delete_mode,
-                    RED,
-                    true,
-                    None,
-                    Some(mode_hint.as_ref()),
-                );
-                if g.clicked {
-                    push_click(actions);
-                    actions.push(UiAction::TogglePropDeleteMode);
-                }
-            })
-            .grow(1.0)
-            .gap(6.0);
-        })
-        .grow(1.0)
-        .p(7.0)
-        .gap(6.0)
-        .bg(tint_alpha(RED, 12))
-        .bd(1.0, tint_alpha(RED, 70))
-        .bevel_rounded(8.0, 1.4);
+        .w_frac(1.0)
+        .h_frac(1.0);
+    })
+    .grow(1.0);
+    if !open {
+        state.main_menu.danger_menu_open = false;
     }
 }
 
@@ -684,11 +823,10 @@ fn media_transport_row(
                         .fg(if primary { accent } else { TEXT_PRIMARY });
                 })
                 .grow(if primary { 1.6 } else { 1.0 })
-                .min_h(if live { 40.0 } else { 34.0 })
+                .min_h(crate::theme::hit())
                 .center()
-                .py(6.0)
-                .bg(if primary { tint_alpha(accent, 48) } else { tile_idle_bg() })
-                .hover_bg(if primary { tint_alpha(accent, 72) } else { tile_idle_hover() })
+                .bg(if primary { crate::theme::tint_bg(accent, 48) } else { tile_idle_bg() })
+                .hover_bg(if primary { crate::theme::tint_bg(accent, 72) } else { tile_idle_hover() })
                 .bd(1.0, if primary { tint_alpha(accent, 180) } else { border_subtle() })
                 .bevel_rounded(5.5, 1.2)
                 .clicked()
@@ -735,17 +873,21 @@ fn media_leaflet(
     state: &AppState,
     accent: Color,
     actions: &mut Vec<UiAction>,
+    fill: bool,
 ) {
     let media = &state.host.media;
     let live = media_is_live(state);
     let (headline, detail) = media_texts(state);
 
-    ui.col(|ui| {
+    let card = ui.col(|ui| {
         let title = crate::i18n::t("mm.media");
         leaflet_header(ui, icons::VOLUME, title.as_ref(), None, accent);
+        if fill {
+            ui.col(|_| {}).grow(1.0);
+        }
 
         if live {
-            let art = crate::theme::text_box(60.0);
+            let art = crate::theme::text_box(56.0).min(76.0);
             ui.row(|ui| {
                 match state
                     .main_textures
@@ -844,14 +986,18 @@ fn media_leaflet(
             .gap(8.0);
         }
 
+        if fill {
+            ui.col(|_| {}).grow(1.0);
+        }
         media_transport_row(ui, media, live, accent, actions);
-    })
-    .p(9.0)
+    });
+    let card = if fill { card.grow(1.0) } else { card };
+    card.p(9.0)
     .gap(7.0)
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD);
+    .shadow(12.0, SHADOW_CARD).card_glow();
 }
 
 fn playback_state_label(state: &str) -> std::borrow::Cow<'_, str> {
@@ -864,10 +1010,10 @@ fn playback_state_label(state: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-const MAX_LEAFLET_ROWS: usize = 12;
-
-const CARD_ROW_H: f32 = 42.0;
-const AVATAR_SIZE: f32 = 32.0;
+/// Square avatar / thumbnail height inside a list row.
+fn row_media_h() -> f32 {
+    (list_row_h() - 12.0).max(28.0)
+}
 
 fn friend_avatar(
     ui: &mut UiContext,
@@ -875,6 +1021,7 @@ fn friend_avatar(
     friend: &crate::state::OnlineFriendItem,
     accent: Color,
 ) {
+    let size = row_media_h();
     let ring = tint_alpha(EMERALD, 200);
     match state
         .main_textures
@@ -883,8 +1030,8 @@ fn friend_avatar(
     {
         Some(tex) => {
             ui.img(tex)
-                .w(AVATAR_SIZE)
-                .h(AVATAR_SIZE)
+                .w(size)
+                .h(size)
                 .fit(ImageFit::Cover)
                 .hexagon_pointy()
                 .r(3.0)
@@ -906,9 +1053,9 @@ fn friend_avatar(
                     .fg(accent);
             })
             .center()
-            .w(AVATAR_SIZE)
-            .h(AVATAR_SIZE)
-            .bg(tint_alpha(accent, 34))
+            .w(size)
+            .h(size)
+            .bg(crate::theme::tint_bg(accent, 34))
             .bd(2.0, ring)
             .hexagon_pointy()
             .r(3.0);
@@ -922,6 +1069,8 @@ fn world_thumb(
     world: &crate::state::ActiveWorldItem,
     accent: Color,
 ) {
+    let h = row_media_h();
+    let w = h * 1.5;
     match state
         .main_textures
         .get(&world.image_key)
@@ -929,8 +1078,8 @@ fn world_thumb(
     {
         Some(tex) => {
             ui.img(tex)
-                .w(WORLD_THUMB.0)
-                .h(WORLD_THUMB.1)
+                .w(w)
+                .h(h)
                 .fit(ImageFit::Cover)
                 .bevel_rounded(5.0, 1.2)
                 .bd(1.0, border_subtle());
@@ -940,18 +1089,16 @@ fn world_thumb(
                 icons::icon(ui, icons::WORLD, 15.0).fg(accent);
             })
             .center()
-            .w(WORLD_THUMB.0)
-            .h(WORLD_THUMB.1)
-            .bg(tint_alpha(accent, 24))
+            .w(w)
+            .h(h)
+            .bg(crate::theme::tint_bg(accent, 24))
             .bd(1.0, border_subtle())
             .bevel_rounded(5.0, 1.2);
         }
     }
 }
 
-const WORLD_THUMB: (f32, f32) = (48.0, 32.0);
-
-fn row_action_button(ui: &mut UiContext, id: &str, label: &str, color: Color) -> bool {
+fn row_action_button(ui: &mut UiContext, id: &str, label: &str, color: Color, h: f32) -> bool {
     ui.tap_btn_with(id, |ui| {
         ui.txt(label)
             .sz(crate::theme::fs(11.0))
@@ -960,14 +1107,40 @@ fn row_action_button(ui: &mut UiContext, id: &str, label: &str, color: Color) ->
             .fg(TEXT_PRIMARY)
             .ellipsis();
     })
-    .min_w(crate::theme::text_box(52.0))
-    .min_h(34.0)
+    .min_w(crate::theme::text_box(52.0).max(crate::theme::hit()))
+    .h(h)
     .center()
     .px(8.0)
-    .bg(tint_alpha(color, 45))
-    .hover_bg(tint_alpha(color, 78))
+    .bg(crate::theme::tint_bg(color, 45))
+    .hover_bg(crate::theme::tint_bg(color, 78))
     .bd(1.0, tint_alpha(color, 180))
-    .bevel_rounded(5.0, 1.2)
+    .bevel_rounded(5.5, 1.2)
+    .clicked()
+}
+
+/// Tappable list row body (thumbnail + two text lines) sharing the row height with its action button.
+fn list_row_body(
+    ui: &mut UiContext,
+    id: &str,
+    h: f32,
+    content: impl FnOnce(&mut UiContext),
+) -> bool {
+    ui.tap_btn_with(id, |ui| {
+        ui.col(|ui| {
+            ui.row(content).w_frac(1.0).align_center().gap(8.0);
+        })
+        .center()
+        .grow(1.0);
+    })
+    .grow(1.0)
+    .min_w(0.0)
+    .h(h)
+    .px(6.0)
+    .py(2.0)
+    .bg(card_inner_bg())
+    .hover_bg(tile_idle_hover())
+    .bd(1.0, border_subtle())
+    .bevel_rounded(5.5, 1.2)
     .clicked()
 }
 
@@ -993,268 +1166,289 @@ fn open_world_detail(state: &mut AppState, actions: &mut Vec<UiAction>, world_id
     });
 }
 
-fn friends_leaflet(
+fn friend_rows(
     ui: &mut UiContext,
     state: &mut AppState,
+    friends: &[crate::state::OnlineFriendItem],
     accent: Color,
+    row_h: f32,
     actions: &mut Vec<UiAction>,
 ) {
-    let friends = std::mem::take(&mut state.host.online_friends);
-    ui.col(|ui| {
-        let title = crate::i18n::tf(
-            "mm.friends_count",
-            &[("count", &friends.len().to_string())],
-        );
-        let all = crate::i18n::t("common.all");
-        let mut open_all = false;
-        leaflet_header_with(ui, icons::PLAYERS, &title, accent, |ui| {
-            open_all = header_icon_button(
-                ui,
-                state,
-                "mm_leaf_friends_all",
-                icons::CHEVRON_RIGHT,
-                all.as_ref(),
-                false,
-                accent,
-                None,
-            );
-        });
-        if open_all {
-            push_click(actions);
-            super::nav_reset_to_tab(state, "friends", actions);
-        }
-
-        ui.scroll("mm_leaf_friends_scroll", |ui| {
-            if friends.is_empty() {
-                let empty = crate::i18n::t("mm.no_friends_online");
-                ui.txt(empty.as_ref())
-                    .sz(crate::theme::fs(11.0))
-                    .fg(TEXT_DIM)
-                    .wrap();
-            } else {
-                let online = crate::i18n::t("common.online");
-                let join_label = crate::i18n::t("common.join");
-                for friend in friends.iter().take(MAX_LEAFLET_ROWS) {
-                    let join_idx = state
-                        .host
-                        .social
-                        .friends
-                        .iter()
-                        .position(|f| f.id == friend.id && f.is_online && !f.instance_id.is_empty());
-                    let mut open = false;
-                    let mut join = false;
-                    ui.row(|ui| {
-                        open = ui
-                            .tap_btn_with(&format!("mm_leaf_friend_{}", friend.id), |ui| {
-                                ui.row(|ui| {
-                                    friend_avatar(ui, state, friend, accent);
-                                    ui.col(|ui| {
-                                        ui.txt(&friend.name)
-                                            .sz(crate::theme::fs(11.0))
-                                            .semibold()
-                                            .fg(TEXT_PRIMARY)
-                                            .ellipsis();
-                                        let (location, location_col) = if friend.world_name.is_empty() {
-                                            (
-                                                if friend.status.is_empty() {
-                                                    online.as_ref()
-                                                } else {
-                                                    friend.status.as_str()
-                                                },
-                                                EMERALD,
-                                            )
-                                        } else {
-                                            (friend.world_name.as_str(), TEXT_MUTED)
-                                        };
-                                        ui.txt(location)
-                                            .sz(crate::theme::fs(11.0))
-                                            .fg(location_col)
-                                            .ellipsis();
-                                    })
-                                    .gap(1.0)
-                                    .grow(1.0);
-                                })
-                                .align_center()
-                                .gap(8.0)
-                                .grow(1.0);
-                            })
-                            .grow(1.0)
-                            .min_h(crate::theme::text_box(CARD_ROW_H - 6.0))
-                            .px(7.0)
-                            .py(4.0)
-                            .bg(Color::TRANSPARENT)
-                            .hover_bg(tile_idle_hover())
-                            .borderless()
-                            .bevel_rounded(5.5, 1.2)
-                            .clicked();
-                        if join_idx.is_some() {
-                            join = row_action_button(
-                                ui,
-                                &format!("mm_leaf_friend_join_{}", friend.id),
-                                join_label.as_ref(),
-                                EMERALD,
-                            );
-                        }
-                    })
-                    .w_frac(1.0)
-                    .align_center()
-                    .gap(4.0)
-                    .p(3.0)
-                    .bg(card_inner_bg())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(5.5, 1.2);
-                    if join {
-                        if let Some(idx) = join_idx {
-                            push_click(actions);
-                            actions.push(UiAction::ContentJoinInstance {
-                                instance_id: state.host.social.friends[idx].instance_id.clone(),
-                            });
-                        }
-                    } else if open {
-                        open_friend_profile(state, actions, &friend.id);
-                    }
-                }
+    let online = crate::i18n::t("common.online");
+    let join_label = crate::i18n::t("common.join");
+    for friend in friends {
+        let join_idx = state
+            .host
+            .social
+            .friends
+            .iter()
+            .position(|f| f.id == friend.id && f.is_online && !f.instance_id.is_empty());
+        let mut open = false;
+        let mut join = false;
+        ui.row(|ui| {
+            open = list_row_body(ui, &format!("mm_leaf_friend_{}", friend.id), row_h, |ui| {
+                friend_avatar(ui, state, friend, accent);
+                ui.col(|ui| {
+                    ui.txt(&friend.name)
+                        .sz(crate::theme::fs(11.0))
+                        .semibold()
+                        .fg(TEXT_PRIMARY)
+                        .ellipsis();
+                    let (location, location_col) = if friend.world_name.is_empty() {
+                        (
+                            if friend.status.is_empty() {
+                                online.as_ref()
+                            } else {
+                                friend.status.as_str()
+                            },
+                            EMERALD,
+                        )
+                    } else {
+                        (friend.world_name.as_str(), TEXT_MUTED)
+                    };
+                    ui.txt(location)
+                        .sz(crate::theme::fs(11.0))
+                        .fg(location_col)
+                        .ellipsis();
+                })
+                .gap(1.0)
+                .grow(1.0)
+                .min_w(0.0);
+            });
+            if join_idx.is_some() {
+                join = row_action_button(
+                    ui,
+                    &format!("mm_leaf_friend_join_{}", friend.id),
+                    join_label.as_ref(),
+                    EMERALD,
+                    row_h,
+                );
             }
         })
-        .grow(1.0)
-        .gap(4.0)
-        .no_scrollbar();
-    })
-    .grow(1.0)
-    .h_frac(1.0)
-    .p(9.0)
-    .gap(7.0)
-    .bg(card_bg())
-    .bd(1.0, border_subtle())
-    .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD);
-    state.host.online_friends = friends;
+        .w_frac(1.0)
+        .align_center()
+        .gap(LIST_GAP);
+        if join {
+            if let Some(idx) = join_idx {
+                push_click(actions);
+                actions.push(UiAction::ContentJoinInstance {
+                    instance_id: state.host.social.friends[idx].instance_id.clone(),
+                });
+            }
+        } else if open {
+            open_friend_profile(state, actions, &friend.id);
+        }
+    }
 }
 
-fn worlds_leaflet(
+fn world_rows(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    worlds: &[crate::state::ActiveWorldItem],
+    accent: Color,
+    row_h: f32,
+    actions: &mut Vec<UiAction>,
+) {
+    let active_instance = crate::i18n::t("mm.active_instance");
+    let open_label = crate::i18n::t("mmhome.open");
+    for world in worlds {
+        let players = crate::i18n::tf(
+            "mm.ppl",
+            &[("count", &world.player_count.max(0).to_string())],
+        );
+        let mut open = false;
+        let mut go = false;
+        ui.row(|ui| {
+            open = list_row_body(ui, &format!("mm_leaf_world_{}", world.id), row_h, |ui| {
+                world_thumb(ui, state, world, accent);
+                ui.col(|ui| {
+                    ui.txt(&world.name)
+                        .sz(crate::theme::fs(11.0))
+                        .semibold()
+                        .fg(TEXT_PRIMARY)
+                        .ellipsis();
+                    ui.row(|ui| {
+                        ui.txt(&players)
+                            .sz(crate::theme::fs(11.0))
+                            .bold()
+                            .fg(accent);
+                        ui.txt(if world.region.is_empty() {
+                            active_instance.as_ref()
+                        } else {
+                            &world.region
+                        })
+                        .sz(crate::theme::fs(11.0))
+                        .fg(TEXT_MUTED)
+                        .ellipsis();
+                    })
+                    .gap(6.0);
+                })
+                .gap(1.0)
+                .grow(1.0)
+                .min_w(0.0);
+            });
+            go = row_action_button(
+                ui,
+                &format!("mm_leaf_world_open_{}", world.id),
+                open_label.as_ref(),
+                accent,
+                row_h,
+            );
+        })
+        .w_frac(1.0)
+        .align_center()
+        .gap(LIST_GAP);
+        if open || go {
+            open_world_detail(state, actions, &world.id);
+        }
+    }
+}
+
+/// Friends / Worlds card. Rows fill the measured list height; the overflow becomes a floating
+/// "+N more" pill that opens the full page.
+fn social_card(
     ui: &mut UiContext,
     state: &mut AppState,
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    let tab = state.main_menu.leaflet_tab.min(1);
+    let friends = std::mem::take(&mut state.host.online_friends);
     let worlds = std::mem::take(&mut state.host.active_worlds);
+    let page = if tab == 0 { "friends" } else { "worlds" };
     ui.col(|ui| {
-        let title = crate::i18n::tf(
-            "mm.worlds_count",
-            &[("count", &worlds.len().to_string())],
-        );
+        let f_lbl = crate::i18n::t("dock.friends");
+        let w_lbl = crate::i18n::t("dock.worlds");
         let all = crate::i18n::t("common.all");
+        let mut picked = None;
         let mut open_all = false;
-        leaflet_header_with(ui, icons::WORLD, &title, accent, |ui| {
+        ui.row(|ui| {
+            picked = segment_bar(
+                ui,
+                "mm_home_social_seg",
+                &[
+                    (icons::PLAYERS, f_lbl.as_ref(), Some(friends.len()), false),
+                    (icons::WORLD, w_lbl.as_ref(), Some(worlds.len()), false),
+                ],
+                tab,
+                accent,
+                true,
+                true,
+            );
             open_all = header_icon_button(
                 ui,
                 state,
-                "mm_leaf_worlds_all",
+                if tab == 0 { "mm_leaf_friends_all" } else { "mm_leaf_worlds_all" },
                 icons::CHEVRON_RIGHT,
                 all.as_ref(),
                 false,
                 accent,
                 None,
             );
-        });
-        if open_all {
+        })
+        .w_frac(1.0)
+        .align_center()
+        .gap(6.0);
+        if let Some(i) = picked {
             push_click(actions);
-            super::nav_reset_to_tab(state, "worlds", actions);
+            state.main_menu.leaflet_tab = i;
         }
 
-        ui.scroll("mm_leaf_worlds_scroll", |ui| {
-            if worlds.is_empty() {
-                let empty = crate::i18n::t("mm.no_active_worlds");
-                ui.txt(empty.as_ref())
-                    .sz(crate::theme::fs(11.0))
-                    .fg(TEXT_DIM)
-                    .wrap();
-            } else {
-                let active_instance = crate::i18n::t("mm.active_instance");
-                let open_label = crate::i18n::t("mmhome.open");
-                for world in worlds.iter().take(MAX_LEAFLET_ROWS) {
-                    let players = crate::i18n::tf(
-                        "mm.ppl",
-                        &[("count", &world.player_count.max(0).to_string())],
-                    );
-                    let mut open = false;
-                    let mut go = false;
+        let base_h = list_row_h();
+        let len = if tab == 0 { friends.len() } else { worlds.len() };
+        let list_h = ui.prev_rect_by_label("mm_home_social_list").map(|r| r.h);
+        let fit = list_h
+            .map(|h| ((h + LIST_GAP) / (base_h + LIST_GAP)).floor() as usize)
+            .unwrap_or(3)
+            .max(1);
+        let shown = len.min(fit);
+        // Stretch the shown rows over the leftover height (capped) so the list ends flush.
+        let row_h = match list_h {
+            Some(h) if shown == fit => ((h - LIST_GAP * (fit - 1) as f32) / fit as f32)
+                .clamp(base_h, base_h * 1.6),
+            _ => base_h,
+        };
+        let mut more = false;
+        ui.zstack(|ui| {
+            ui.scroll("mm_home_social_list", |ui| {
+                if len == 0 {
+                    let empty = crate::i18n::t(if tab == 0 {
+                        "mm.no_friends_online"
+                    } else {
+                        "mm.no_active_worlds"
+                    });
+                    ui.txt(empty.as_ref())
+                        .sz(crate::theme::fs(11.0))
+                        .fg(TEXT_DIM)
+                        .wrap();
+                } else if tab == 0 {
+                    friend_rows(ui, state, &friends[..shown], accent, row_h, actions);
+                } else {
+                    world_rows(ui, state, &worlds[..shown], accent, row_h, actions);
+                }
+            })
+            .w_frac(1.0)
+            .h_frac(1.0)
+            .min_h(crate::theme::hit())
+            .gap(LIST_GAP);
+            if len > shown {
+                let label = crate::i18n::tf("mmhome.more", &[("count", &(len - shown).to_string())]);
+                ui.col(|ui| {
+                    ui.col(|_| {}).grow(1.0);
                     ui.row(|ui| {
-                        open = ui
-                            .tap_btn_with(&format!("mm_leaf_world_{}", world.id), |ui| {
+                        ui.col(|_| {}).grow(1.0);
+                        more = ui
+                            .tap_btn_with("mm_home_social_more", |ui| {
                                 ui.row(|ui| {
-                                    world_thumb(ui, state, world, accent);
-                                    ui.col(|ui| {
-                                        ui.txt(&world.name)
-                                            .sz(crate::theme::fs(11.0))
-                                            .semibold()
-                                            .fg(TEXT_PRIMARY)
-                                            .ellipsis();
-                                        ui.row(|ui| {
-                                            ui.txt(&players)
-                                                .sz(crate::theme::fs(11.0))
-                                                .bold()
-                                                .fg(accent);
-                                            ui.txt(if world.region.is_empty() {
-                                                active_instance.as_ref()
-                                            } else {
-                                                &world.region
-                                            })
-                                            .sz(crate::theme::fs(11.0))
-                                            .fg(TEXT_MUTED)
-                                            .ellipsis();
-                                        })
-                                        .gap(6.0);
-                                    })
-                                    .gap(1.0)
-                                    .grow(1.0);
+                                    ui.txt(&label)
+                                        .sz(crate::theme::fs(11.0))
+                                        .semibold()
+                                        .fg(accent);
+                                    icons::icon(ui, icons::CHEVRON_RIGHT, 14.0).fg(accent);
                                 })
                                 .align_center()
-                                .gap(8.0)
-                                .grow(1.0);
+                                .gap(4.0);
                             })
-                            .grow(1.0)
-                            .min_h(crate::theme::text_box(CARD_ROW_H - 6.0))
-                            .px(7.0)
-                            .py(4.0)
-                            .bg(Color::TRANSPARENT)
-                            .hover_bg(tile_idle_hover())
-                            .borderless()
+                            .h(crate::theme::hit())
+                            .px(14.0)
+                            .center()
+                            .bg(crate::theme::tint_bg(accent, 48))
+                            .hover_bg(crate::theme::tint_bg(accent, 72))
+                            .bd(1.0, tint_alpha(accent, 180))
+                            .shadow(10.0, SHADOW_CARD)
                             .bevel_rounded(5.5, 1.2)
                             .clicked();
-                        go = row_action_button(
-                            ui,
-                            &format!("mm_leaf_world_open_{}", world.id),
-                            open_label.as_ref(),
-                            accent,
-                        );
+                        ui.col(|_| {}).grow(1.0);
                     })
-                    .w_frac(1.0)
-                    .align_center()
-                    .gap(4.0)
-                    .p(3.0)
-                    .bg(card_inner_bg())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(5.5, 1.2);
-                    if open || go {
-                        open_world_detail(state, actions, &world.id);
-                    }
-                }
+                    .w_frac(1.0);
+                })
+                .w_frac(1.0)
+                .h_frac(1.0)
+                .pb(((row_h - crate::theme::hit()) * 0.5).max(0.0));
             }
         })
         .grow(1.0)
-        .gap(4.0)
-        .no_scrollbar();
+        .w_frac(1.0)
+        .min_h(crate::theme::hit());
+        if open_all || more {
+            push_click(actions);
+            super::nav_reset_to_tab(state, page, actions);
+        }
     })
     .grow(1.0)
-    .h_frac(1.0)
     .p(9.0)
     .gap(7.0)
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD);
+    .shadow(12.0, SHADOW_CARD).card_glow();
+    state.host.online_friends = friends;
     state.host.active_worlds = worlds;
+}
+
+/// From 120% text the tiles switch to icon-beside-text in 3 columns so 4 rows stay short.
+fn tool_tiles_wide() -> bool {
+    crate::theme::font_scale() > 1.4
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1271,55 +1465,63 @@ fn tool_tile(
     hold_secs: Option<f32>,
 ) -> (bool, bool) {
     let c = crate::widgets::resolve_tile_colors(active, enabled, color);
-    let compact = crate::theme::font_scale() > 1.2;
-    let icon_sz = if compact { 14.0 } else { 18.0 };
-    let inner_gap = if compact { 1.0 } else { 2.0 };
-    let tile_pad = if compact { 3.0 } else { 4.0 };
+    let wide = tool_tiles_wide();
+    let text = |ui: &mut UiContext, align: TextAlign| {
+        let title_txt = ui
+            .txt(label)
+            .sz(crate::theme::fs(11.0))
+            .semibold()
+            .align(align)
+            .fg(c.title)
+            .w_frac(1.0);
+        if status.is_some() {
+            let _ = title_txt.ellipsis();
+        } else {
+            let _ = title_txt.wrap();
+        }
+        if let Some(status) = status {
+            ui.txt(status)
+                .sz(crate::theme::fs(11.0))
+                .medium()
+                .align(align)
+                .fg(c.status)
+                .ellipsis()
+                .w_frac(1.0);
+        }
+    };
     let resp = ui
         .tap_btn_with(id, |ui| {
-            ui.col(|ui| {
-                icons::icon(ui, icon, icon_sz).fg(c.icon);
-                let title_txt = ui
-                    .txt(label)
-                    .sz(if compact && status.is_some() {
-                        crate::theme::fs(11.0).min(14.5)
-                    } else {
-                        crate::theme::fs(11.0)
-                    })
-                    .semibold()
-                    .align(TextAlign::Center)
-                    .fg(c.title)
-                    .w_frac(1.0);
-                if compact && status.is_some() {
-                    let _ = title_txt.ellipsis();
-                } else {
-                    let _ = title_txt.wrap();
-                }
-                if let Some(status) = status {
-                    ui.txt(status)
-                        .sz(if compact {
-                            crate::theme::fs(11.0).min(13.5)
-                        } else {
-                            crate::theme::fs(11.0)
-                        })
-                        .medium()
-                        .align(TextAlign::Center)
-                        .fg(c.status)
-                        .ellipsis()
-                        .w_frac(1.0);
-                }
-            })
-            .center()
-            .gap(inner_gap)
-            .grow(1.0);
+            if wide {
+                ui.row(|ui| {
+                    icons::icon(ui, icon, 18.0).fg(c.icon);
+                    ui.col(|ui| text(ui, TextAlign::Left))
+                        .justify_center()
+                        .gap(1.0)
+                        .grow(1.0)
+                        .min_w(0.0);
+                })
+                .align_center()
+                .gap(6.0)
+                .grow(1.0);
+            } else {
+                ui.col(|ui| {
+                    icons::icon(ui, icon, 18.0).fg(c.icon);
+                    text(ui, TextAlign::Center);
+                })
+                .center()
+                .gap(2.0)
+                .grow(1.0);
+            }
         })
         .grow(1.0)
-        .min_h(if compact {
-            44.0
+        .min_w(0.0)
+        .min_h(if wide {
+            crate::theme::hit()
         } else {
-            crate::theme::text_box(44.0)
+            crate::theme::text_box(44.0).max(crate::theme::hit())
         })
-        .p(tile_pad)
+        .px(if wide { 6.0 } else { 4.0 })
+        .py(4.0)
         .bg(c.bg)
         .hover_bg(c.hover_bg)
         .bd(if active { 1.5 } else { 1.0 }, c.border)
@@ -1430,242 +1632,241 @@ fn quick_tools_leaflet(
                         .any(|h| h == &order[i])
             })
             .collect();
-        for chunk in visible_indices.chunks(4) {
-            ui.row(|ui| {
-                for &idx in chunk {
-                    let key = order[idx].as_str();
-                    let (icon, key_label, status_key, active, enabled, color) = match key {
-                        "vr" => (
-                            icons::VR_HEADSET,
-                            if state.host.is_vr {
-                                "mm.tool.desktop"
-                            } else {
-                                "mm.tool.switch_vr"
-                            },
-                            None,
-                            state.host.is_vr,
-                            true,
-                            accent,
-                        ),
-                        "seated" => {
-                            let use_recal = state.host.fbt_enabled && state.host.fbt_available;
-                            let (lbl, st, act) = if use_recal {
-                                ("qm.tile.calibrate", "qm.tile.fbt", false)
-                            } else if state.host.is_seated {
-                                ("mm.tool.seated", "qm.tile.active", true)
-                            } else {
-                                ("mm.tool.seated", "qm.tile.standing", false)
-                            };
-                            (icons::SEATED, lbl, Some(st), act, true, accent)
-                        }
-                        "flight" => (
-                            icons::FLIGHT,
-                            "mm.tool.flight",
-                            Some(if !state.host.flight_allowed {
-                                "qm.tile.flight_locked"
-                            } else if state.host.is_flying {
-                                "qm.tile.active"
-                            } else {
-                                "qm.tile.off"
-                            }),
-                            state.host.is_flying,
-                            state.host.flight_allowed,
-                            accent,
-                        ),
-                        "respawn" => (
-                            icons::RESPAWN,
-                            "mm.tool.respawn",
-                            None,
-                            false,
-                            true,
-                            accent,
-                        ),
-                        "camera" => (
-                            icons::CAMERA,
-                            "mm.tool.camera",
-                            Some(if state.host.camera_open {
-                                "qm.tile.open"
-                            } else {
-                                "qm.tile.off"
-                            }),
-                            state.host.camera_open,
-                            true,
-                            accent,
-                        ),
-                        "advav" => (
-                            icons::AVATAR,
-                            "mm.tool.avatar_settings",
-                            None,
-                            false,
-                            true,
-                            accent,
-                        ),
-                        "chat" => (icons::CHAT, "mm.tool.text_chat", None, false, true, accent),
-                        "cursor" => (
-                            icons::CURSOR,
-                            "mm.tool.cursorlock",
-                            None,
-                            false,
-                            true,
-                            accent,
-                        ),
-                        "mirror" => (
-                            icons::MIRROR,
-                            "mm.tool.mirror",
-                            Some(if state.host.mirror_open {
-                                "qm.tile.active"
-                            } else {
-                                "qm.tile.off"
-                            }),
-                            state.host.mirror_open,
-                            true,
-                            accent,
-                        ),
-                        "home" => {
-                            let holding =
-                                !reorder && state.main_gestures.is_charging("mm_leaf_tool_home");
-                            (
-                                icons::HOME,
-                                if holding {
-                                    "mm.tool.going_home"
-                                } else {
-                                    "mm.tool.go_home"
-                                },
-                                Some(if holding {
-                                    "qm.tile.keep_holding"
-                                } else {
-                                    "qm.tile.hold_to_leave"
-                                }),
-                                holding,
-                                true,
-                                if holding { AMBER } else { accent },
-                            )
-                        }
-                        "fbt" => (
-                            icons::FBT,
-                            "mm.tool.full_body",
-                            Some(if !state.host.fbt_available {
-                                "qm.tile.no_trackers"
-                            } else if state.host.fbt_enabled {
-                                "qm.tile.enabled"
-                            } else {
-                                "qm.tile.disabled"
-                            }),
-                            state.host.fbt_enabled && state.host.fbt_available,
-                            state.host.fbt_available,
-                            accent,
-                        ),
-                        _ => (
-                            icons::PUZZLE,
-                            "mm.tool.mods",
-                            None,
-                            state.main_menu.active_tab == "modSettings",
-                            state.host.uix_available,
-                            accent,
-                        ),
-                    };
-                    let label = crate::i18n::t(key_label);
-                    let is_selected = reorder && state.main_menu.mm_tools_reorder_selected == Some(idx);
-                    let status = if is_selected {
-                        Some(crate::i18n::t("common.selected"))
-                    } else if reorder {
-                        Some(crate::i18n::t("common.swap"))
-                    } else {
-                        status_key.map(crate::i18n::t)
-                    };
-                    let (clicked, held) = tool_tile(
-                        ui,
-                        &mut state.main_gestures,
-                        &format!("mm_leaf_tool_{key}"),
-                        icon,
-                        label.as_ref(),
-                        status.as_deref(),
-                        if reorder { is_selected } else { active },
-                        if reorder { true } else { enabled },
-                        if is_selected { AMBER } else { color },
-                        (!reorder && key == "home")
-                            .then_some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
-                    );
-                    if held && !reorder && key == "home" {
-                        push_click(actions);
-                        actions.push(UiAction::GoHome);
-                    } else if clicked {
-                        if reorder {
-                            push_click(actions);
-                            match state.main_menu.mm_tools_reorder_selected {
-                                Some(prev) if prev == idx => {
-                                    state.main_menu.mm_tools_reorder_selected = None;
-                                }
-                                Some(prev) => {
-                                    swap = Some((prev, idx));
-                                    state.main_menu.mm_tools_reorder_selected = None;
-                                }
-                                None => {
-                                    state.main_menu.mm_tools_reorder_selected = Some(idx);
-                                }
-                            }
+        let cols = if tool_tiles_wide() { 3 } else { 4 };
+        ui.grid(cols, |ui| {
+            for &idx in &visible_indices {
+                let key = order[idx].as_str();
+                let (icon, key_label, status_key, active, enabled, color) = match key {
+                    "vr" => (
+                        icons::VR_HEADSET,
+                        if state.host.is_vr {
+                            "mm.tool.desktop"
                         } else {
-                            match key {
-                                "vr" => {
-                                    push_click(actions);
-                                    actions.push(UiAction::SwitchVrMode);
-                                }
-                                "seated" => {
-                                    push_click(actions);
-                                    actions.push(UiAction::ToggleSeatedOrRecalibrate);
-                                }
-                                "flight" => {
-                                    push_click(actions);
-                                    actions.push(UiAction::ToggleFlight);
-                                }
-                                "respawn" => {
-                                    push_click(actions);
-                                    actions.push(UiAction::Respawn);
-                                }
-                                "camera" => {
-                                    push_click(actions);
-                                    actions.push(UiAction::ToggleCamera);
-                                }
-                                "advav" => {
-                                    push_click(actions);
-                                    super::push_nav_history(state);
-                                    state.main_menu.active_tab = String::from("avatarSettings");
-                                    super::close_all_detail_overlays(actions);
-                                }
-                                "chat" => {
-                                    push_click(actions);
-                                    actions.push(UiAction::OpenTextChat);
-                                }
-                                "cursor" => {
-                                    push_click(actions);
-                                    actions.push(UiAction::ToggleCursorLock);
-                                }
-                                "mirror" => {
-                                    push_click(actions);
-                                    actions.push(UiAction::ToggleMirror {
-                                        surface: String::from("main"),
-                                    });
-                                }
-                                "fbt" => {
-                                    push_click(actions);
-                                    actions.push(UiAction::ToggleFullBody);
-                                }
-                                "mods" => {
-                                    push_click(actions);
-                                    super::push_nav_history(state);
-                                    state.main_menu.active_tab = String::from("modSettings");
-                                    super::close_all_detail_overlays(actions);
-                                    actions.push(UiAction::RefreshUixSettings);
-                                }
-                                _ => {}
+                            "mm.tool.switch_vr"
+                        },
+                        None,
+                        state.host.is_vr,
+                        true,
+                        accent,
+                    ),
+                    "seated" => {
+                        let use_recal = state.host.fbt_enabled && state.host.fbt_available;
+                        let (lbl, st, act) = if use_recal {
+                            ("qm.tile.calibrate", "qm.tile.fbt", false)
+                        } else if state.host.is_seated {
+                            ("mm.tool.seated", "qm.tile.active", true)
+                        } else {
+                            ("mm.tool.seated", "qm.tile.standing", false)
+                        };
+                        (icons::SEATED, lbl, Some(st), act, true, accent)
+                    }
+                    "flight" => (
+                        icons::FLIGHT,
+                        "mm.tool.flight",
+                        Some(if !state.host.flight_allowed {
+                            "qm.tile.flight_locked"
+                        } else if state.host.is_flying {
+                            "qm.tile.active"
+                        } else {
+                            "qm.tile.off"
+                        }),
+                        state.host.is_flying,
+                        state.host.flight_allowed,
+                        accent,
+                    ),
+                    "respawn" => (
+                        icons::RESPAWN,
+                        "mm.tool.respawn",
+                        None,
+                        false,
+                        true,
+                        accent,
+                    ),
+                    "camera" => (
+                        icons::CAMERA,
+                        "mm.tool.camera",
+                        Some(if state.host.camera_open {
+                            "qm.tile.open"
+                        } else {
+                            "qm.tile.off"
+                        }),
+                        state.host.camera_open,
+                        true,
+                        accent,
+                    ),
+                    "advav" => (
+                        icons::AVATAR,
+                        "mm.tool.avatar_settings",
+                        None,
+                        false,
+                        true,
+                        accent,
+                    ),
+                    "chat" => (icons::CHAT, "mm.tool.text_chat", None, false, true, accent),
+                    "cursor" => (
+                        icons::CURSOR,
+                        "mm.tool.cursorlock",
+                        None,
+                        false,
+                        true,
+                        accent,
+                    ),
+                    "mirror" => (
+                        icons::MIRROR,
+                        "mm.tool.mirror",
+                        Some(if state.host.mirror_open {
+                            "qm.tile.active"
+                        } else {
+                            "qm.tile.off"
+                        }),
+                        state.host.mirror_open,
+                        true,
+                        accent,
+                    ),
+                    "home" => {
+                        let holding =
+                            !reorder && state.main_gestures.is_charging("mm_leaf_tool_home");
+                        (
+                            icons::HOME,
+                            if holding {
+                                "mm.tool.going_home"
+                            } else {
+                                "mm.tool.go_home"
+                            },
+                            Some(if holding {
+                                "qm.tile.keep_holding"
+                            } else {
+                                "qm.tile.hold_to_leave"
+                            }),
+                            holding,
+                            true,
+                            if holding { AMBER } else { accent },
+                        )
+                    }
+                    "fbt" => (
+                        icons::FBT,
+                        "mm.tool.full_body",
+                        Some(if !state.host.fbt_available {
+                            "qm.tile.no_trackers"
+                        } else if state.host.fbt_enabled {
+                            "qm.tile.enabled"
+                        } else {
+                            "qm.tile.disabled"
+                        }),
+                        state.host.fbt_enabled && state.host.fbt_available,
+                        state.host.fbt_available,
+                        accent,
+                    ),
+                    _ => (
+                        icons::PUZZLE,
+                        "mm.tool.mods",
+                        None,
+                        state.main_menu.active_tab == "modSettings",
+                        state.host.uix_available,
+                        accent,
+                    ),
+                };
+                let label = crate::i18n::t(key_label);
+                let is_selected = reorder && state.main_menu.mm_tools_reorder_selected == Some(idx);
+                let status = if is_selected {
+                    Some(crate::i18n::t("common.selected"))
+                } else if reorder {
+                    Some(crate::i18n::t("common.swap"))
+                } else {
+                    status_key.map(crate::i18n::t)
+                };
+                let (clicked, held) = tool_tile(
+                    ui,
+                    &mut state.main_gestures,
+                    &format!("mm_leaf_tool_{key}"),
+                    icon,
+                    label.as_ref(),
+                    status.as_deref(),
+                    if reorder { is_selected } else { active },
+                    if reorder { true } else { enabled },
+                    if is_selected { AMBER } else { color },
+                    (!reorder && key == "home")
+                        .then_some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
+                );
+                if held && !reorder && key == "home" {
+                    push_click(actions);
+                    actions.push(UiAction::GoHome);
+                } else if clicked {
+                    if reorder {
+                        push_click(actions);
+                        match state.main_menu.mm_tools_reorder_selected {
+                            Some(prev) if prev == idx => {
+                                state.main_menu.mm_tools_reorder_selected = None;
                             }
+                            Some(prev) => {
+                                swap = Some((prev, idx));
+                                state.main_menu.mm_tools_reorder_selected = None;
+                            }
+                            None => {
+                                state.main_menu.mm_tools_reorder_selected = Some(idx);
+                            }
+                        }
+                    } else {
+                        match key {
+                            "vr" => {
+                                push_click(actions);
+                                actions.push(UiAction::SwitchVrMode);
+                            }
+                            "seated" => {
+                                push_click(actions);
+                                actions.push(UiAction::ToggleSeatedOrRecalibrate);
+                            }
+                            "flight" => {
+                                push_click(actions);
+                                actions.push(UiAction::ToggleFlight);
+                            }
+                            "respawn" => {
+                                push_click(actions);
+                                actions.push(UiAction::Respawn);
+                            }
+                            "camera" => {
+                                push_click(actions);
+                                actions.push(UiAction::ToggleCamera);
+                            }
+                            "advav" => {
+                                push_click(actions);
+                                super::push_nav_history(state);
+                                state.main_menu.active_tab = String::from("avatarSettings");
+                                super::close_all_detail_overlays(actions);
+                            }
+                            "chat" => {
+                                push_click(actions);
+                                actions.push(UiAction::OpenTextChat);
+                            }
+                            "cursor" => {
+                                push_click(actions);
+                                actions.push(UiAction::ToggleCursorLock);
+                            }
+                            "mirror" => {
+                                push_click(actions);
+                                actions.push(UiAction::ToggleMirror {
+                                    surface: String::from("main"),
+                                });
+                            }
+                            "fbt" => {
+                                push_click(actions);
+                                actions.push(UiAction::ToggleFullBody);
+                            }
+                            "mods" => {
+                                push_click(actions);
+                                super::push_nav_history(state);
+                                state.main_menu.active_tab = String::from("modSettings");
+                                super::close_all_detail_overlays(actions);
+                                actions.push(UiAction::RefreshUixSettings);
+                            }
+                            _ => {}
                         }
                     }
                 }
-            })
-            .grow(1.0)
-            .gap(6.0);
-        }
+            }
+        })
+        .w_frac(1.0)
+        .gap(6.0);
         if let Some((a, b)) = swap {
             order.swap(a, b);
             state.host.mm_quick_tools_order = order.clone();
@@ -1680,199 +1881,217 @@ fn quick_tools_leaflet(
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD);
+    .shadow(12.0, SHADOW_CARD).card_glow();
 }
 
-fn notifications_leaflet(
-    ui: &mut UiContext,
-    state: &mut AppState,
-    accent: Color,
-    actions: &mut Vec<UiAction>,
-) {
-    // Estimated content height as a share of the column, capped at 2/3 so the activity feed keeps room.
-    let estimate = 56.0
-        + state
-            .host
-            .notifications
-            .iter()
-            .map(|n| 80.0 + if n.buttons.is_empty() { 0.0 } else { 30.0 })
-            .sum::<f32>();
-    let column_h = (ui.viewport_size()[1] - 140.0).max(300.0);
-    let share = (estimate / column_h).clamp(0.12, 2.0 / 3.0);
-    let weight = share / (1.0 - share);
-    ui.col(|ui| {
-        let title = crate::i18n::t("qm.notifications");
-        leaflet_header(
-            ui,
-            icons::BELL,
-            title.as_ref(),
-            Some(&format!("({})", state.host.notifications.len())),
-            accent,
-        );
-        ui.scroll("mm_leaf_notifications", |ui| {
-            if state.host.notifications.is_empty() {
-                let empty = crate::i18n::t("qm.no_notifications");
-                ui.txt(empty.as_ref())
-                    .sz(crate::theme::fs(11.0))
-                    .fg(TEXT_DIM);
-            } else {
-                for notif in &state.host.notifications {
-                    ui.col(|ui| {
-                        ui.row(|ui| {
-                            ui.col(|ui| {
-                                if !notif.category.is_empty() {
-                                    ui.txt(&notif.category)
-                                        .sz(crate::theme::fs(11.0))
-                                        .semibold()
-                                        .fg(accent);
-                                }
-                                ui.txt(&notif.title)
-                                    .sz(crate::theme::fs(11.0))
-                                    .bold()
-                                    .fg(TEXT_PRIMARY)
-                                    .wrap();
-                                if !notif.body.is_empty() {
-                                    ui.txt(&notif.body)
-                                        .sz(crate::theme::fs(11.0))
-                                        .fg(TEXT_MUTED)
-                                        .wrap();
-                                }
-                            })
-                            .gap(1.5)
-                            .grow(1.0);
-                            if ui
-                                .tap_btn_with(&format!("mm_leaf_notif_x_{}", notif.id), |ui| {
-                                    icons::icon(ui, icons::CLOSE, 11.0).fg(TEXT_MUTED);
-                                })
-                                .min_w(36.0)
-                                .min_h(36.0)
-                                .center()
-                                .bg(Color::TRANSPARENT)
-                                .hover_bg(tint_alpha(RED, 60))
-                                .bevel_rounded(4.0, 1.0)
-                                .clicked()
-                            {
-                                push_click(actions);
-                                actions.push(UiAction::NotificationDismiss {
-                                    message_id: notif.id.clone(),
-                                });
-                            }
-                        })
-                        .align_center()
-                        .gap(5.0);
-                        if !notif.buttons.is_empty() {
-                            ui.row(|ui| {
-                                for button in &notif.buttons {
-                                    if ui
-                                        .tap_btn_with(
-                                            &format!("mm_leaf_notif_b_{}", button.id),
-                                            |ui| {
-                                                ui.txt(&button.text)
-                                                    .sz(crate::theme::fs(11.0))
-                                                    .semibold()
-                                                    .fg(TEXT_PRIMARY);
-                                            },
-                                        )
-                                        .grow(1.0)
-                                        .py(4.0)
-                                        .bg(if button.is_accept {
-                                            tint_alpha(EMERALD, 48)
-                                        } else if button.is_decline {
-                                            tint_alpha(RED, 48)
-                                        } else {
-                                            tile_idle_bg()
-                                        })
-                                        .hover_bg(tile_idle_hover())
-                                        .bd(1.0, border_subtle())
-                                        .bevel_rounded(5.0, 1.0)
-                                        .clicked()
-                                    {
-                                        push_click(actions);
-                                        actions.push(UiAction::NotificationButtonClick {
-                                            button_id: button.id.clone(),
-                                        });
-                                    }
-                                }
-                            })
-                            .gap(5.0);
-                        }
+fn notification_list(ui: &mut UiContext, state: &mut AppState, actions: &mut Vec<UiAction>) {
+    ui.scroll("mm_leaf_notifications", |ui| {
+        if state.host.notifications.is_empty() {
+            let empty = crate::i18n::t("qm.no_notifications");
+            ui.txt(empty.as_ref())
+                .sz(crate::theme::fs(11.0))
+                .fg(TEXT_DIM)
+                .wrap();
+            return;
+        }
+        for notif in &state.host.notifications {
+            let (kind_icon, tone, kind_key) = crate::widgets::notif_kind(&notif.category);
+            let dismiss = |ui: &mut UiContext, actions: &mut Vec<UiAction>| {
+                if ui
+                    .tap_btn_with(&format!("mm_leaf_notif_x_{}", notif.id), |ui| {
+                        icons::icon(ui, icons::CLOSE, 12.0).fg(TEXT_MUTED);
                     })
-                    .p(7.0)
-                    .gap(5.0)
-                    .bg(card_inner_bg())
+                    .min_w(crate::theme::hit())
+                    .min_h(crate::theme::hit())
+                    .center()
+                    .bg(tile_idle_bg())
+                    .hover_bg(crate::theme::tint_bg(RED, 60))
                     .bd(1.0, border_subtle())
-                    .bevel_rounded(6.0, 1.2);
+                    .bevel_rounded(5.5, 1.2)
+                    .clicked()
+                {
+                    push_click(actions);
+                    actions.push(UiAction::NotificationDismiss {
+                        message_id: notif.id.clone(),
+                    });
                 }
-            }
-        })
-        .grow(1.0)
-        .gap(5.0)
-        .no_scrollbar();
-    })
-    .grow(weight)
-    .p(9.0)
-    .gap(7.0)
-    .bg(card_bg())
-    .bd(1.0, border_subtle())
-    .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD);
-}
-
-fn activity_leaflet(
-    ui: &mut UiContext,
-    state: &mut AppState,
-    accent: Color,
-) {
-    ui.col(|ui| {
-        let title = crate::i18n::t("mm.activity_feed");
-        leaflet_header(ui, icons::BELL, title.as_ref(), None, accent);
-        ui.scroll("mm_leaf_activity", |ui| {
-            if state.host.activity_feed.is_empty() {
-                let empty = crate::i18n::t("mm.no_recent_activity");
-                ui.txt(empty.as_ref())
-                    .sz(crate::theme::fs(11.0))
-                    .fg(TEXT_DIM);
-                let hint = crate::i18n::t("mm.activity_feed_hint");
-                ui.txt(hint.as_ref())
-                    .sz(crate::theme::fs(11.0))
-                    .fg(TEXT_DIM)
-                    .wrap();
-            } else {
-                for item in &state.host.activity_feed {
+            };
+            ui.col(|ui| {
+                ui.row(|ui| {
                     ui.col(|ui| {
                         ui.row(|ui| {
-                            ui.txt(&item.title)
-                                .sz(crate::theme::fs(11.0))
+                            icons::icon(ui, kind_icon, 13.0).fg(tone);
+                            let kind = crate::i18n::t(kind_key);
+                            ui.txt(kind.as_ref())
+                                .sz(crate::theme::fs(10.5))
                                 .semibold()
-                                .fg(TEXT_PRIMARY)
+                                .fg(tone)
                                 .ellipsis()
                                 .grow(1.0);
-                            if !item.time_text.is_empty() {
-                                ui.txt(&item.time_text)
-                                    .sz(crate::theme::fs(11.0))
-                                    .fg(TEXT_DIM);
-                            }
                         })
                         .align_center()
-                        .gap(5.0);
-                        if !item.detail.is_empty() {
-                            ui.txt(&item.detail)
+                        .gap(4.0);
+                        ui.txt(&notif.title)
+                            .sz(crate::theme::fs(11.0))
+                            .bold()
+                            .fg(TEXT_PRIMARY)
+                            .wrap();
+                        if !notif.body.is_empty() {
+                            ui.txt(&notif.body)
                                 .sz(crate::theme::fs(11.0))
                                 .fg(TEXT_MUTED)
                                 .wrap();
                         }
                     })
-                    .p(7.0)
-                    .gap(2.0)
-                    .bg(card_inner_bg())
-                    .bd(1.0, border_subtle())
-                    .bevel_rounded(6.0, 1.2);
+                    .gap(1.5)
+                    .grow(1.0)
+                    .min_w(0.0);
+                    if notif.buttons.is_empty() {
+                        dismiss(ui, actions);
+                    }
+                })
+                .align_start()
+                .gap(5.0);
+                if !notif.buttons.is_empty() {
+                    ui.row(|ui| {
+                        for button in &notif.buttons {
+                            let tone = if button.is_accept {
+                                Some(EMERALD)
+                            } else if button.is_decline {
+                                Some(RED)
+                            } else {
+                                None
+                            };
+                            if ui
+                                .tap_btn_with(&format!("mm_leaf_notif_b_{}", button.id), |ui| {
+                                    ui.txt(&button.text)
+                                        .sz(crate::theme::fs(11.0))
+                                        .semibold()
+                                        .fg(TEXT_PRIMARY)
+                                        .ellipsis();
+                                })
+                                .grow(1.0)
+                                .min_w(0.0)
+                                .min_h(crate::theme::hit())
+                                .center()
+                                .bg(tone.map_or_else(tile_idle_bg, |c| crate::theme::tint_bg(c, 48)))
+                                .hover_bg(tone.map_or_else(tile_idle_hover, |c| crate::theme::tint_bg(c, 72)))
+                                .bd(1.0, tone.map_or_else(border_subtle, |c| tint_alpha(c, 150)))
+                                .bevel_rounded(5.5, 1.2)
+                                .clicked()
+                            {
+                                push_click(actions);
+                                actions.push(UiAction::NotificationButtonClick {
+                                    button_id: button.id.clone(),
+                                });
+                            }
+                        }
+                        dismiss(ui, actions);
+                    })
+                    .gap(5.0);
                 }
-            }
-        })
-        .grow(1.0)
-        .gap(5.0)
-        .no_scrollbar();
+            })
+            .p(7.0)
+            .gap(6.0)
+            .bg(card_inner_bg())
+            .bd(1.0, tint_alpha(tone, 70))
+            .bevel_rounded(6.0, 1.2);
+        }
+    })
+    .grow(1.0)
+    .min_h(crate::theme::hit())
+    .gap(5.0);
+}
+
+fn activity_list(ui: &mut UiContext, state: &AppState) {
+    ui.scroll("mm_leaf_activity", |ui| {
+        if state.host.activity_feed.is_empty() {
+            let empty = crate::i18n::t("mm.no_recent_activity");
+            ui.txt(empty.as_ref())
+                .sz(crate::theme::fs(11.0))
+                .fg(TEXT_DIM)
+                .wrap();
+            let hint = crate::i18n::t("mm.activity_feed_hint");
+            ui.txt(hint.as_ref())
+                .sz(crate::theme::fs(11.0))
+                .fg(TEXT_DIM)
+                .wrap();
+            return;
+        }
+        for item in &state.host.activity_feed {
+            ui.col(|ui| {
+                ui.row(|ui| {
+                    ui.txt(&item.title)
+                        .sz(crate::theme::fs(11.0))
+                        .semibold()
+                        .fg(TEXT_PRIMARY)
+                        .ellipsis()
+                        .grow(1.0)
+                        .min_w(0.0);
+                    if !item.time_text.is_empty() {
+                        ui.txt(&item.time_text)
+                            .sz(crate::theme::fs(11.0))
+                            .fg(TEXT_DIM);
+                    }
+                })
+                .align_center()
+                .gap(5.0);
+                if !item.detail.is_empty() {
+                    ui.txt(&item.detail)
+                        .sz(crate::theme::fs(11.0))
+                        .fg(TEXT_MUTED)
+                        .wrap();
+                }
+            })
+            .p(7.0)
+            .gap(2.0)
+            .bg(card_inner_bg())
+            .bd(1.0, border_subtle())
+            .bevel_rounded(6.0, 1.2);
+        }
+    })
+    .grow(1.0)
+    .min_h(crate::theme::hit())
+    .gap(5.0);
+}
+
+/// Notifications and Activity in one card. Without an explicit pick it opens on Notifications
+/// whenever any are pending.
+fn inbox_card(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let count = state.host.notifications.len();
+    let tab = state
+        .main_menu
+        .home_inbox_tab
+        .unwrap_or(if count > 0 { 0 } else { 1 })
+        .min(1);
+    ui.col(|ui| {
+        let n_lbl = crate::i18n::t("qm.notifications");
+        let a_lbl = crate::i18n::t("mmhome.activity");
+        if let Some(i) = segment_bar(
+            ui,
+            "mm_home_inbox_seg",
+            &[
+                (icons::BELL, n_lbl.as_ref(), Some(count), count > 0),
+                (icons::HISTORY, a_lbl.as_ref(), None, false),
+            ],
+            tab,
+            accent,
+            false,
+            false,
+        ) {
+            push_click(actions);
+            state.main_menu.home_inbox_tab = Some(i);
+        }
+        if tab == 0 {
+            notification_list(ui, state, actions);
+        } else {
+            activity_list(ui, state);
+        }
     })
     .grow(1.0)
     .p(9.0)
@@ -1880,7 +2099,7 @@ fn activity_leaflet(
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD);
+    .shadow(12.0, SHADOW_CARD).card_glow();
 }
 
 pub(super) fn render_home_dashboard(
@@ -1889,49 +2108,54 @@ pub(super) fn render_home_dashboard(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    ui.col(|ui| {
-        ui.row(|ui| {
+    let left_w = crate::theme::text_box(226.0).clamp(260.0, 330.0);
+    let right_w = crate::theme::text_box(244.0).clamp(290.0, 340.0);
+    // At the largest text size the left stack is taller than the canvas, so it scrolls as a whole.
+    let left_scrolls = crate::theme::font_scale() > 1.6;
+    ui.row(|ui| {
+        if left_scrolls {
+            ui.scroll("mm_home_left", |ui| {
+                profile_leaflet(ui, state, accent, actions);
+                session_leaflet(ui, state, accent, actions);
+                media_leaflet(ui, state, accent, actions, false);
+            })
+            .w(left_w)
+            .h_frac(1.0)
+            .min_h(crate::theme::hit())
+            .gap(8.0);
+        } else {
             ui.col(|ui| {
                 profile_leaflet(ui, state, accent, actions);
                 session_leaflet(ui, state, accent, actions);
-                media_leaflet(ui, state, accent, actions);
+                media_leaflet(ui, state, accent, actions, true);
             })
-            .w(282.0)
+            .w(left_w)
             .h_frac(1.0)
             .gap(8.0);
+        }
 
-            ui.col(|ui| {
-                ui.row(|ui| {
-                    friends_leaflet(ui, state, accent, actions);
-                    worlds_leaflet(ui, state, accent, actions);
-                })
-                .grow(1.0)
-                .min_h(3.0 * crate::theme::text_box(CARD_ROW_H) + 76.0)
-                .gap(8.0);
-                crate::ext_view::render_section(
-                    ui,
-                    state,
-                    "main",
-                    "mm.home.quick_tools",
-                    accent,
-                    actions,
-                    |ui, state, actions| quick_tools_leaflet(ui, state, accent, actions),
-                );
-            })
-            .grow(1.0)
-            .h_frac(1.0)
-            .gap(8.0);
-
-            ui.col(|ui| {
-                notifications_leaflet(ui, state, accent, actions);
-                activity_leaflet(ui, state, accent);
-            })
-            .w(316.0)
-            .h_frac(1.0)
-            .gap(8.0);
+        ui.col(|ui| {
+            social_card(ui, state, accent, actions);
+            crate::ext_view::render_section(
+                ui,
+                state,
+                "main",
+                "mm.home.quick_tools",
+                accent,
+                actions,
+                |ui, state, actions| quick_tools_leaflet(ui, state, accent, actions),
+            );
         })
         .grow(1.0)
+        .min_w(0.0)
+        .h_frac(1.0)
         .gap(8.0);
+
+        ui.col(|ui| {
+            inbox_card(ui, state, accent, actions);
+        })
+        .w(right_w)
+        .h_frac(1.0);
     })
     .grow(1.0)
     .gap(8.0);

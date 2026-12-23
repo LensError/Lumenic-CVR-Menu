@@ -1,3 +1,4 @@
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, ImageFit, TextAlign, UiContext};
 
@@ -55,7 +56,7 @@ fn render_user_content_tab(
                     .grow(1.0)
                     .py(6.0)
                     .bg(if active {
-                        tint_alpha(accent, 48)
+                        crate::theme::tint_bg(accent, 48)
                     } else {
                         tile_idle_bg()
                     })
@@ -90,8 +91,8 @@ fn render_user_content_tab(
                         .min_h(super::tap_h())
                         .px(14.0)
                         .py(6.0)
-                        .bg(tint_alpha(accent, 48))
-                        .hover_bg(tint_alpha(accent, 82))
+                        .bg(crate::theme::tint_bg(accent, 48))
+                        .hover_bg(crate::theme::tint_bg(accent, 82))
                         .bd(1.0, border_subtle())
                         .bevel_rounded(6.0, 1.3)
                         .clicked()
@@ -197,8 +198,7 @@ fn render_user_content_tab(
                     }
                 })
                 .grow(1.0)
-                .gap(8.0)
-                .no_scrollbar();
+                .gap(8.0);
             }
         })
         .grow(1.0)
@@ -214,7 +214,7 @@ fn render_user_content_tab(
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.5, 2.0)
-    .shadow(14.0, SHADOW_CARD);
+    .shadow(14.0, SHADOW_CARD).card_glow();
 }
 
 pub fn render_user_detail_view(
@@ -286,7 +286,7 @@ pub fn render_user_detail_view(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.0, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
 
         if detail.loading {
             ui.col(|ui| {
@@ -303,7 +303,7 @@ pub fn render_user_detail_view(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
         } else if !detail.error.is_empty() {
             ui.col(|ui| {
                 ui.txt(&detail.error).sz(crate::theme::fs(12.5)).fg(AMBER).wrap();
@@ -323,7 +323,7 @@ pub fn render_user_detail_view(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
         } else {
             // Dedicated compact section switcher card (relocated out of top bar)
             ui.row(|ui| {
@@ -355,7 +355,7 @@ pub fn render_user_detail_view(
                         .px(10.0)
                         .py(6.0)
                         .bg(if active {
-                            tint_alpha(accent, 48)
+                            crate::theme::tint_bg(accent, 48)
                         } else {
                             tile_idle_bg()
                         })
@@ -375,7 +375,7 @@ pub fn render_user_detail_view(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(9.0, 1.8)
-            .shadow(10.0, SHADOW_CARD);
+            .shadow(10.0, SHADOW_CARD).card_glow();
 
             if state.main_menu.user_detail_tab == 3 {
                 render_user_content_tab(ui, state, detail, accent, actions);
@@ -419,7 +419,7 @@ pub fn render_user_detail_view(
                                             .center()
                                             .w(44.0)
                                             .h(44.0)
-                                            .bg(tint_alpha(accent, 28))
+                                            .bg(crate::theme::tint_bg(accent, 28))
                                             .bd(1.0, border_subtle())
                                             .bevel_rounded(6.0, 1.3);
                                         }
@@ -437,7 +437,7 @@ pub fn render_user_detail_view(
                                                         .sz(crate::theme::fs(11.0))
                                                         .bold()
                                                         .fg(EMERALD)
-                                                        .bg(tint_alpha(EMERALD, 32))
+                                                        .bg(crate::theme::tint_bg(EMERALD, 32))
                                                         .px(6.0)
                                                         .py(1.5)
                                                         .bevel_rounded(4.0, 1.1);
@@ -479,7 +479,7 @@ pub fn render_user_detail_view(
                                                 .bg(if b.featured {
                                                     tile_idle_bg()
                                                 } else {
-                                                    tint_alpha(accent, 48)
+                                                    crate::theme::tint_bg(accent, 48)
                                                 })
                                                 .hover_bg(tile_idle_hover())
                                                 .bd(1.0, if b.featured { tint_alpha(accent, 175) } else { border_subtle() })
@@ -510,8 +510,7 @@ pub fn render_user_detail_view(
                         }
                     })
                     .grow(1.0)
-                    .gap(8.0)
-                    .no_scrollbar();
+                    .gap(8.0);
                 }
             })
             .grow(1.0)
@@ -520,7 +519,7 @@ pub fn render_user_detail_view(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
         } else if state.main_menu.user_detail_tab == 2 {
             // =================================================================
             // GROUPS SUB-TAB
@@ -567,7 +566,7 @@ pub fn render_user_detail_view(
                                                         .center()
                                                         .w(44.0)
                                                         .h(44.0)
-                                                        .bg(tint_alpha(accent, 28))
+                                                        .bg(crate::theme::tint_bg(accent, 28))
                                                         .bd(1.0, border_subtle())
                                                         .bevel_rounded(6.0, 1.3);
                                                     }
@@ -584,7 +583,7 @@ pub fn render_user_detail_view(
                                                                 ui.txt(&format!("[{}]", g.tag))
                                                                     .sz(crate::theme::fs(11.0))
                                                                     .fg(accent)
-                                                                    .bg(tint_alpha(accent, 28))
+                                                                    .bg(crate::theme::tint_bg(accent, 28))
                                                                     .px(5.0)
                                                                     .py(1.0)
                                                                     .bevel_rounded(4.0, 1.1);
@@ -594,7 +593,7 @@ pub fn render_user_detail_view(
                                                                     .sz(crate::theme::fs(11.0))
                                                                     .bold()
                                                                     .fg(EMERALD)
-                                                                    .bg(tint_alpha(EMERALD, 32))
+                                                                    .bg(crate::theme::tint_bg(EMERALD, 32))
                                                                     .px(6.0)
                                                                     .py(1.5)
                                                                     .bevel_rounded(4.0, 1.1);
@@ -658,7 +657,7 @@ pub fn render_user_detail_view(
                                                 .min_h(super::tap_h())
                                                 .px(9.0)
                                                 .py(5.5)
-                                                .bg(tint_alpha(accent, 48))
+                                                .bg(crate::theme::tint_bg(accent, 48))
                                                 .hover_bg(tile_idle_hover())
                                                 .bd(1.0, border_subtle())
                                                 .bevel_rounded(5.5, 1.3)
@@ -691,8 +690,7 @@ pub fn render_user_detail_view(
                         }
                     })
                     .grow(1.0)
-                    .gap(8.0)
-                    .no_scrollbar();
+                    .gap(8.0);
                 }
             })
             .grow(1.0)
@@ -701,7 +699,7 @@ pub fn render_user_detail_view(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
         } else {
             ui.row(|ui| {
                 // Optional Left Turntable Column when player's avatar is loaded in the current instance
@@ -736,7 +734,7 @@ pub fn render_user_detail_view(
                     .bg(card_bg())
                     .bd(1.0, border_subtle())
                     .bevel_rounded(10.5, 2.0)
-                    .shadow(14.0, SHADOW_CARD);
+                    .shadow(14.0, SHADOW_CARD).card_glow();
                 }
 
                 // Left: Profile Identity + Bio
@@ -780,7 +778,7 @@ pub fn render_user_detail_view(
                             .center()
                             .w(78.0)
                             .h(78.0)
-                            .bg(tint_alpha(ring, 32))
+                            .bg(crate::theme::tint_bg(ring, 32))
                             .bd(2.0, ring)
                             .hexagon_pointy()
                             .r(3.5);
@@ -840,7 +838,7 @@ pub fn render_user_detail_view(
                                         .px(8.0)
                                         .py(4.0)
                                         .bg(if state.main_menu.profile_editing {
-                                            tint_alpha(accent, 55)
+                                            crate::theme::tint_bg(accent, 55)
                                         } else {
                                             tile_idle_bg()
                                         })
@@ -883,7 +881,7 @@ pub fn render_user_detail_view(
                                         })
                                         .px(7.0)
                                         .py(2.0)
-                                        .bg(tint_alpha(accent, 42))
+                                        .bg(crate::theme::tint_bg(accent, 42))
                                         .bd(1.0, border_subtle())
                                         .bevel_rounded(4.5, 1.2);
                                     }
@@ -970,7 +968,7 @@ pub fn render_user_detail_view(
                         .align_center();
 
                         let mut pron_inp = ui
-                            .input("mm_prof_pronouns", &mut state.main_menu.profile_pronouns_input)
+                            .input("mm_prof_pronouns", &mut state.main_menu.profile_pronouns_input).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                             .placeholder("e.g. they/them, he/him, she/her...")
                             .bg(card_inner_bg())
                             .fg(TEXT_PRIMARY)
@@ -993,7 +991,7 @@ pub fn render_user_detail_view(
                             .fg(TEXT_MUTED);
 
                         let mut bio_inp = ui
-                            .input("mm_prof_bio", &mut state.main_menu.profile_bio_input)
+                            .input("mm_prof_bio", &mut state.main_menu.profile_bio_input).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                             .placeholder("Write something about yourself...")
                             .bg(card_inner_bg())
                             .fg(TEXT_PRIMARY)
@@ -1028,8 +1026,8 @@ pub fn render_user_detail_view(
                                 .min_h(super::tap_h())
                                 .grow(1.0)
                                 .py(6.5)
-                                .bg(tint_alpha(accent, 55))
-                                .hover_bg(tint_alpha(accent, 88))
+                                .bg(crate::theme::tint_bg(accent, 55))
+                                .hover_bg(crate::theme::tint_bg(accent, 88))
                                 .bd(1.0, border_subtle())
                                 .bevel_rounded(6.0, 1.3)
                                 .clicked()
@@ -1081,8 +1079,7 @@ pub fn render_user_detail_view(
                         .p(9.0)
                         .bg(card_inner_bg())
                         .bd(1.0, border_subtle())
-                        .bevel_rounded(7.0, 1.3)
-                        .no_scrollbar();
+                        .bevel_rounded(7.0, 1.3);
                     }
 
                     // Friend Note (below Bio)
@@ -1111,7 +1108,7 @@ pub fn render_user_detail_view(
                         if detail.is_friend {
                             ui.row(|ui| {
                                 let mut n_inp = ui
-                                    .input("mm_ud_note_input", &mut state.main_menu.user_note_input)
+                                    .input("mm_ud_note_input", &mut state.main_menu.user_note_input).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                                     .placeholder("Add a private note about this friend...")
                                     .bg(card_inner_bg())
                                     .fg(TEXT_PRIMARY)
@@ -1138,8 +1135,8 @@ pub fn render_user_detail_view(
                                     .min_h(super::tap_h())
                                     .px(11.0)
                                     .py(6.5)
-                                    .bg(tint_alpha(accent, 45))
-                                    .hover_bg(tint_alpha(accent, 75))
+                                    .bg(crate::theme::tint_bg(accent, 45))
+                                    .hover_bg(crate::theme::tint_bg(accent, 75))
                                     .bd(1.0, border_subtle())
                                     .bevel_rounded(6.0, 1.3)
                                     .clicked()
@@ -1181,7 +1178,7 @@ pub fn render_user_detail_view(
                 .bg(card_bg())
                 .bd(1.0, border_subtle())
                 .bevel_rounded(10.5, 2.0)
-                .shadow(14.0, SHADOW_CARD);
+                .shadow(14.0, SHADOW_CARD).card_glow();
 
                 // Right: Online Status, Instance & Social Actions
                 ui.scroll("mm_ud_right_scroll", |ui| {
@@ -1354,8 +1351,8 @@ pub fn render_user_detail_view(
                                                 .min_h(super::tap_h())
                                                 .w(68.0)
                                                 .py(5.5)
-                                                .bg(tint_alpha(accent, 52))
-                                                .hover_bg(tint_alpha(accent, 85))
+                                                .bg(crate::theme::tint_bg(accent, 52))
+                                                .hover_bg(crate::theme::tint_bg(accent, 85))
                                                 .bd(1.0, border_subtle())
                                                 .bevel_rounded(6.0, 1.3)
                                                 .tip(state, &crate::i18n::tf("friends.join_tip", &[("user", detail.name.as_str())]))
@@ -1423,7 +1420,7 @@ pub fn render_user_detail_view(
                                                 .center()
                                                 .w(34.0)
                                                 .h(34.0)
-                                                .bg(tint_alpha(accent, 28))
+                                                .bg(crate::theme::tint_bg(accent, 28))
                                                 .bd(1.0, border_subtle())
                                                 .bevel_rounded(5.0, 1.2);
                                             }
@@ -1480,7 +1477,7 @@ pub fn render_user_detail_view(
                     .bg(card_bg())
                     .bd(1.0, border_subtle())
                     .bevel_rounded(10.5, 2.0)
-                    .shadow(14.0, SHADOW_CARD);
+                    .shadow(14.0, SHADOW_CARD).card_glow();
 
                     // Social Actions or Quick Profile shortcuts
                     if detail.is_local {
@@ -1562,7 +1559,7 @@ pub fn render_user_detail_view(
                         .bg(card_bg())
                         .bd(1.0, border_subtle())
                         .bevel_rounded(10.5, 2.0)
-                        .shadow(14.0, SHADOW_CARD);
+                        .shadow(14.0, SHADOW_CARD).card_glow();
                     } else {
                         // Top Card: Actions (Invite, Request Invite, Voice Volume, Reload Avatar)
                         ui.col(|ui| {
@@ -1656,7 +1653,7 @@ pub fn render_user_detail_view(
                                     .px(9.0)
                                     .py(5.5)
                                     .bg(if detail.is_muted {
-                                        tint_alpha(RED, 52)
+                                        crate::theme::tint_bg(RED, 52)
                                     } else {
                                         tile_idle_bg()
                                     })
@@ -1751,7 +1748,7 @@ pub fn render_user_detail_view(
                         .bg(card_bg())
                         .bd(1.0, border_subtle())
                         .bevel_rounded(10.5, 2.0)
-                        .shadow(14.0, SHADOW_CARD);
+                        .shadow(14.0, SHADOW_CARD).card_glow();
 
                         // Bottom Card: Moderation & Safety (Avatar/Prop Visibility, Unfriend, Block, Kick)
                         ui.col(|ui| {
@@ -1786,7 +1783,7 @@ pub fn render_user_detail_view(
                                         .grow(1.0)
                                         .py(4.5)
                                         .bg(if active {
-                                            tint_alpha(accent, 50)
+                                            crate::theme::tint_bg(accent, 50)
                                         } else {
                                             tile_idle_bg()
                                         })
@@ -1829,7 +1826,7 @@ pub fn render_user_detail_view(
                                         .grow(1.0)
                                         .py(4.5)
                                         .bg(if active {
-                                            tint_alpha(accent, 50)
+                                            crate::theme::tint_bg(accent, 50)
                                         } else {
                                             tile_idle_bg()
                                         })
@@ -1872,11 +1869,11 @@ pub fn render_user_detail_view(
                                         .grow(1.0)
                                         .py(6.5)
                                         .bg(if unfriend_armed {
-                                            tint_alpha(AMBER, 75)
+                                            crate::theme::tint_bg(AMBER, 75)
                                         } else {
                                             tile_idle_bg()
                                         })
-                                        .hover_bg(tint_alpha(AMBER, 95))
+                                        .hover_bg(crate::theme::tint_bg(AMBER, 95))
                                         .bd(1.0, tint_alpha(AMBER, 165))
                                         .bevel_rounded(6.0, 1.3)
                                         .tip(state, &crate::i18n::tf("friends.tip_unfriend", &[("user", detail.name.as_str())]))
@@ -1921,11 +1918,11 @@ pub fn render_user_detail_view(
                                     .grow(1.0)
                                     .py(6.5)
                                     .bg(if detail.is_blocked || block_armed {
-                                        tint_alpha(RED, 72)
+                                        crate::theme::tint_bg(RED, 72)
                                     } else {
                                         tile_idle_bg()
                                     })
-                                    .hover_bg(tint_alpha(RED, 95))
+                                    .hover_bg(crate::theme::tint_bg(RED, 95))
                                     .bd(1.0, tint_alpha(RED, 165))
                                     .bevel_rounded(6.0, 1.3)
                                     .tip(state, &crate::i18n::tf("friends.tip_block", &[("user", detail.name.as_str())]))
@@ -1962,11 +1959,11 @@ pub fn render_user_detail_view(
                                     .grow(1.0)
                                     .py(6.5)
                                     .bg(if kick_armed {
-                                        tint_alpha(RED, 75)
+                                        crate::theme::tint_bg(RED, 75)
                                     } else {
                                         tile_idle_bg()
                                     })
-                                    .hover_bg(tint_alpha(RED, 95))
+                                    .hover_bg(crate::theme::tint_bg(RED, 95))
                                     .bd(1.0, tint_alpha(RED, 155))
                                     .bevel_rounded(6.0, 1.3)
                                     .tip(state, &crate::i18n::tf("friends.tip_kick", &[("user", detail.name.as_str())]))
@@ -1991,13 +1988,12 @@ pub fn render_user_detail_view(
                         .bg(card_bg())
                         .bd(1.0, border_subtle())
                         .bevel_rounded(10.5, 2.0)
-                        .shadow(14.0, SHADOW_CARD);
+                        .shadow(14.0, SHADOW_CARD).card_glow();
                     }
                 })
                 .grow(1.0)
                 .h_frac(1.0)
-                .gap(9.0)
-                .no_scrollbar();
+                .gap(9.0);
             })
             .grow(1.0)
             .gap(10.0);

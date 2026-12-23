@@ -294,12 +294,12 @@ public sealed class VideoRemoteUi
 
 ## 3. Global Theme, Font Scale & Layout Overrides (`LumenicApi.Theme`)
 
-LumenicMenu ships built-in **Text Size** presets in Settings (`75%`, `100%`, `125%`, `150%`). Mods that need wider ranges, accessibility presets, custom fonts, or custom density/layout adjustments can push an `ExtThemePatch`:
+LumenicMenu ships built-in **Text Size** presets in Settings (`80%`, `100%`, `120%`, `140%`). All font scales below use the same units as that setting: `1.0` is the default 100% size. Mods that need wider ranges, accessibility presets, custom fonts, or custom density/layout adjustments can push an `ExtThemePatch`:
 
 ```csharp
 var handle = LumenicApi.Theme.SetOverride("com.example.bigtext", new ExtThemePatch
 {
-    FontScaleOverride = 1.65f,   // Override beyond the built-in 150% slider (0.5 - 2.5)
+    FontScaleOverride = 1.6f,    // Override beyond the built-in 140% preset (0.5 - 2.5)
     TileMinHeight = 68f,         // Minimum height of Quick Menu action tiles and Main Menu Quick Tools tiles (default 50)
     SpacingScale = 1.15f,        // Adjust gaps proportionally
     PaddingScale = 1.1f,
@@ -478,7 +478,7 @@ LumenicApi.Sections.Inject("my.mod", LumenicSections.QmHomeActions, ExtSlotPosit
 ### `ExtStyle` Fields
 | Property | Type | Notes |
 | :--- | :--- | :--- |
-| `W`, `H`, `MinW`, `MaxW`, `MinH`, `MaxH` | `float?` | Logical pixels |
+| `W`, `H`, `MinW`, `MaxW`, `MinH`, `MaxH` | `float?` | Logical pixels at the 100% text size; scaled with the user's Text Size setting so boxes keep fitting their text |
 | `WFrac`, `HFrac` | `float?` | Fraction of parent (`0.0` - `1.0`) |
 | `Grow` | `float?` | Flex grow weight |
 | `P`, `Px`, `Py`, `Pt`, `Pb`, `Pl`, `Pr`, `Gap` | `float?` | Padding & child spacing (scaled by `ThemeTokens`) |

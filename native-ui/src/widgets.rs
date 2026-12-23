@@ -4,14 +4,12 @@ use lumenic::{Color, ImageFit, Rect, TextAlign, TextureId, UiContext};
 
 use crate::state::{UiAction, UserGroupItem};
 use crate::theme::{
-    border_subtle, card_inner_bg, glow_intensity, push_click, tile_idle_bg, tile_idle_hover,
-    tint_alpha, AMBER, BG_GLOW_FRAG, EMERALD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, TILE_DISABLED_BG,
+    border_subtle, card_inner_bg, push_click, tile_idle_bg, tile_idle_hover,
+    tint_alpha, AMBER, EMERALD, TEXT_DIM, TEXT_MUTED, TEXT_PRIMARY, TILE_DISABLED_BG,
 };
 
-/// Minimum hit target (logical px, both axes) for every clickable control; sized for VR laser pointing.
-pub const MIN_HIT: f32 = 32.0;
 
-/// Button constructors that guarantee the `MIN_HIT` floor. All clickable buttons in the UI go through these.
+/// Button constructors that guarantee the `theme::hit()` floor. All clickable buttons in the UI go through these.
 pub trait TapExt {
     fn tap_btn_with<F: FnOnce(&mut UiContext)>(
         &mut self,
@@ -27,17 +25,19 @@ impl TapExt for UiContext {
         id_label: &str,
         f: F,
     ) -> lumenic::ButtonResponse<'_> {
-        self.btn_with(id_label, f).min_w(MIN_HIT).min_h(MIN_HIT)
+        self.btn_with(id_label, f).min_w(crate::theme::hit()).min_h(crate::theme::hit())
     }
 
     fn tap_btn(&mut self, label: &str) -> lumenic::ButtonResponse<'_> {
-        self.btn(label).min_w(MIN_HIT).min_h(MIN_HIT)
+        self.btn(label).min_w(crate::theme::hit()).min_h(crate::theme::hit())
     }
 }
 
-/// Slider track height. The slider widget is its track plus 8px, which is also its hit area,
-/// so this makes the whole slider meet `MIN_HIT`.
-pub const SLIDER_TRACK_H: f32 = MIN_HIT - 8.0;
+/// Slider track height. The widget is its track plus 8px (its hit area); sliders are wide, so a
+/// slightly shorter target than `theme::hit()` stays easy to grab while looking less heavy.
+pub fn slider_track_h() -> f32 {
+    crate::theme::hit() - 12.0
+}
 
 pub struct SliderResult {
     pub changed: bool,
@@ -150,7 +150,7 @@ pub fn render_slider_track(
             .no_bg()
             .borderless()
             .no_focus_ring()
-            .track_h(SLIDER_TRACK_H)
+            .track_h(slider_track_h())
             .track_bg(tile_idle_bg())
             .track_bd(1.0, border_subtle())
             .enabled(enabled)
@@ -213,7 +213,7 @@ pub fn render_slider_track(
                 .no_bg()
                 .borderless()
                 .no_focus_ring()
-                .track_h(SLIDER_TRACK_H)
+                .track_h(slider_track_h())
                 .track_bg(tile_idle_bg())
                 .track_bd(1.0, border_subtle())
                 .enabled(enabled)
@@ -368,8 +368,8 @@ pub fn resolve_tile_colors(active: bool, enabled: bool, active_color: Color) -> 
         }
     } else if active {
         TileColors {
-            bg: tint_alpha(active_color, 54),
-            hover_bg: tint_alpha(active_color, 78),
+            bg: crate::theme::tint_bg(active_color, 54),
+            hover_bg: crate::theme::tint_bg(active_color, 78),
             border: tint_alpha(active_color, 195),
             icon: active_color,
             title: TEXT_PRIMARY,
@@ -385,50 +385,6 @@ pub fn resolve_tile_colors(active: bool, enabled: bool, active_color: Color) -> 
             status: TEXT_MUTED,
         }
     }
-}
-
-/// Computes the 6-float uniform buffer for the cursor-follow hex-grid background shader.
-pub fn compute_bg_glow_uniforms(
-    ui: &UiContext,
-    root_rect_opt: Option<[f32; 4]>,
-    accent: Color,
-) -> [f32; 6] {
-    let [vw, vh] = ui.viewport_size();
-    let root_rect = match root_rect_opt {
-        Some([x, y, w, h]) if w > 1.0 && h > 1.0 => Rect::new(x, y, w, h),
-        _ => Rect::new(0.0, 0.0, vw.max(1.0), vh.max(1.0)),
-    };
-    let (ptr_u, ptr_v, ptr_active) = if let Some([px, py]) = ui.pointer_pos() {
-        let u = (px - root_rect.x) / root_rect.w.max(1.0);
-        let v = (py - root_rect.y) / root_rect.h.max(1.0);
-        let inside = (-0.25..=1.25).contains(&u) && (-0.25..=1.25).contains(&v);
-        (
-            u.clamp(0.0, 1.0),
-            v.clamp(0.0, 1.0),
-            if inside { 1.0 } else { 0.0 },
-        )
-    } else {
-        (0.5, 0.5, 0.0)
-    };
-    let ac = accent.to_normalized_f32();
-    let glow_active = ptr_active * glow_intensity();
-    [ptr_u, ptr_v, glow_active, ac[0], ac[1], ac[2]]
-}
-
-/// Renders the passthrough background hex-glow shader viewport.
-pub fn render_bg_glow(ui: &mut UiContext, id: &str, shader_key: u64, uniforms: [f32; 6]) {
-    if crate::theme::glow_intensity() <= 0.001 {
-        return;
-    }
-    ui.viewport(id, move |c2d, _s3d| {
-        c2d.shader(shader_key, BG_GLOW_FRAG, &uniforms);
-    })
-    .w_frac(1.0)
-    .h_frac(1.0)
-    .no_bg()
-    .borderless()
-    .r(0.0)
-    .passthrough();
 }
 
 /// Shared pointy-hexagon avatar with uppercase initial fallback.
@@ -467,7 +423,7 @@ pub fn hex_avatar(
     .center()
     .w(size)
     .h(size)
-    .bg(tint_alpha(border_col, 28))
+    .bg(crate::theme::tint_bg(border_col, 28))
     .bd(border_w, border_subtle())
     .hexagon_pointy()
     .r(3.0);
@@ -510,8 +466,8 @@ pub fn retry_btn(ui: &mut UiContext, id: &str, accent: Color) -> bool {
     .min_h(36.0)
     .px(14.0)
     .py(6.0)
-    .bg(tint_alpha(accent, 48))
-    .hover_bg(tint_alpha(accent, 78))
+    .bg(crate::theme::tint_bg(accent, 48))
+    .hover_bg(crate::theme::tint_bg(accent, 78))
     .bd(1.0, tint_alpha(accent, 175))
     .bevel_rounded(6.0, 1.3)
     .clicked()
@@ -539,6 +495,41 @@ pub fn info_stat_row(ui: &mut UiContext, label: &str, value: &str, value_col: Co
     .bevel_rounded(5.0, 1.3);
 }
 
+/// Instance privacy values (as sent to CVR) and their display labels.
+pub const INSTANCE_PRIVACY_OPTIONS: [(&str, &str); 8] = [
+    ("Public", "Public"),
+    ("FriendsOfFriends", "Friends+"),
+    ("Friends", "Friends"),
+    ("EveryoneCanInvite", "Invite+"),
+    ("OwnerMustInvite", "Invite"),
+    ("Group", "Group"),
+    ("GroupPlus", "Group+"),
+    ("GroupPublic", "Group Public"),
+];
+
+/// Instance region values and their display labels.
+pub const INSTANCE_REGION_OPTIONS: [(&str, &str); 3] = [("Eu", "EU"), ("Us", "US"), ("As", "Asia")];
+
+pub fn instance_privacy_label(value: &str) -> &str {
+    INSTANCE_PRIVACY_OPTIONS
+        .iter()
+        .find(|(v, _)| *v == value)
+        .map(|(_, l)| *l)
+        .unwrap_or(value)
+}
+
+pub fn instance_region_label(value: &str) -> &str {
+    INSTANCE_REGION_OPTIONS
+        .iter()
+        .find(|(v, _)| *v == value)
+        .map(|(_, l)| *l)
+        .unwrap_or(value)
+}
+
+pub fn is_group_privacy(privacy: &str) -> bool {
+    matches!(privacy, "Group" | "GroupPlus" | "GroupPublic")
+}
+
 /// Shared Create Instance form (privacy rows, group picker, region selector, error, Create & Join / Drop Portal).
 #[allow(clippy::too_many_arguments)]
 pub fn render_create_instance_form(
@@ -555,160 +546,18 @@ pub fn render_create_instance_form(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    let priv_rows: [&[(&str, &str)]; 2] = [
-        &[
-            ("Public", "Public"),
-            ("FriendsOfFriends", "Friends+"),
-            ("Friends", "Friends"),
-            ("EveryoneCanInvite", "Invite+"),
-            ("OwnerMustInvite", "Invite"),
-        ],
-        &[
-            ("Group", "Group"),
-            ("GroupPlus", "Group+"),
-            ("GroupPublic", "Group Public"),
-        ],
-    ];
-    let mut defaults_changed = false;
-    let priv_py = if compact_buttons { 5.0 } else { 6.0 };
-    for row_items in priv_rows {
-        ui.row(|ui| {
-            for &(val, lbl) in row_items {
-                let active = privacy.as_str() == val;
-                if ui
-                    .tap_btn_with(&format!("{id_prefix}_priv_{val}"), |ui| {
-                        ui.txt(lbl)
-                            .sz(crate::theme::fs(11.0))
-                            .semibold()
-                            .align(TextAlign::Center)
-                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                            .grow(1.0);
-                    })
-                    .grow(1.0)
-                    .py(priv_py)
-                    .bg(if active {
-                        tint_alpha(accent, 48)
-                    } else {
-                        tile_idle_bg()
-                    })
-                    .hover_bg(tile_idle_hover())
-                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
-                    .bevel_rounded(5.5, 1.3)
-                    .clicked()
-                {
-                    push_click(actions);
-                    if privacy.as_str() != val {
-                        *privacy = String::from(val);
-                        defaults_changed = true;
-                    }
-                }
-            }
-        })
-        .gap(5.0);
-    }
-
-    let is_group_privacy = matches!(privacy.as_str(), "Group" | "GroupPlus" | "GroupPublic");
-    if is_group_privacy {
-        if !my_groups.is_empty() && !my_groups.iter().any(|g| g.id == *group_id) {
-            *group_id = my_groups[0].id.clone();
-        }
-        if my_groups.is_empty() {
-            ui.txt("You are not in any groups.")
-                .sz(crate::theme::fs(11.0))
-                .fg(AMBER);
-        } else {
-            ui.hscroll(&format!("{id_prefix}_grp_pick"), |ui| {
-                for g in my_groups {
-                    let active = *group_id == g.id;
-                    let lbl = if g.tag.is_empty() {
-                        g.name.clone()
-                    } else {
-                        format!("[{}] {}", g.tag, g.name)
-                    };
-                    if ui
-                        .tap_btn_with(&format!("{id_prefix}_g_{}", g.id), |ui| {
-                            ui.txt(&lbl)
-                                .sz(crate::theme::fs(11.0))
-                                .semibold()
-                                .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
-                        })
-                        .px(9.0)
-                        .py(5.0)
-                        .bg(if active {
-                            tint_alpha(EMERALD, 48)
-                        } else {
-                            card_inner_bg()
-                        })
-                        .hover_bg(tile_idle_hover())
-                        .bd(
-                            1.0,
-                            if active {
-                                tint_alpha(EMERALD, 185)
-                            } else {
-                                border_subtle()
-                            },
-                        )
-                        .bevel_rounded(5.0, 1.3)
-                        .clicked()
-                    {
-                        push_click(actions);
-                        if *group_id != g.id {
-                            *group_id = g.id.clone();
-                            defaults_changed = true;
-                        }
-                    }
-                }
-            })
-            .gap(4.0)
-            .no_scrollbar();
-        }
-    }
-
-    ui.txt("Region")
-        .sz(crate::theme::fs(11.0))
-        .semibold()
-        .fg(TEXT_MUTED);
-    ui.row(|ui| {
-        for (val, lbl) in [("Eu", "EU"), ("Us", "US"), ("As", "Asia")] {
-            let active = region.as_str() == val;
-            if ui
-                .tap_btn_with(&format!("{id_prefix}_reg_{val}"), |ui| {
-                    ui.txt(lbl)
-                        .sz(crate::theme::fs(11.0))
-                        .semibold()
-                        .align(TextAlign::Center)
-                        .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
-                        .grow(1.0);
-                })
-                .grow(1.0)
-                .py(if compact_buttons { 5.5 } else { 6.5 })
-                .bg(if active {
-                    tint_alpha(accent, 48)
-                } else {
-                    tile_idle_bg()
-                })
-                .hover_bg(tile_idle_hover())
-                .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
-                .bevel_rounded(5.5, 1.3)
-                .clicked()
-            {
-                push_click(actions);
-                if region.as_str() != val {
-                    *region = String::from(val);
-                    defaults_changed = true;
-                }
-            }
-        }
-    })
-    .gap(if compact_buttons { 5.0 } else { 6.0 });
-
-    if defaults_changed {
-        actions.push(UiAction::SetInstanceDefaults {
-            privacy: privacy.clone(),
-            region: region.clone(),
-            group_id: group_id.clone(),
-        });
-    }
+    render_instance_options_picker(
+        ui,
+        id_prefix,
+        privacy,
+        region,
+        group_id,
+        my_groups,
+        5,
+        compact_buttons,
+        accent,
+        actions,
+    );
 
     if !error_text.is_empty() {
         ui.txt(error_text)
@@ -717,6 +566,7 @@ pub fn render_create_instance_form(
             .wrap();
     }
 
+    let is_group_privacy = is_group_privacy(privacy);
     let missing_group = is_group_privacy && group_id.is_empty();
     let disabled = creating || missing_group;
     let action_py = if compact_buttons { 6.0 } else { 9.0 };
@@ -739,14 +589,14 @@ pub fn render_create_instance_form(
                 .grow(1.0)
                 .py(action_py)
                 .bg(if creating {
-                    tint_alpha(AMBER, 45)
+                    crate::theme::tint_bg(AMBER, 45)
                 } else {
-                    tint_alpha(col, 50)
+                    crate::theme::tint_bg(col, 50)
                 })
                 .hover_bg(if disabled {
-                    tint_alpha(AMBER, 45)
+                    crate::theme::tint_bg(AMBER, 45)
                 } else {
-                    tint_alpha(col, 84)
+                    crate::theme::tint_bg(col, 84)
                 })
                 .bd(
                     1.5,
@@ -777,6 +627,162 @@ pub fn render_create_instance_form(
         }
     })
     .gap(8.0);
+}
+
+/// Privacy rows (`privacy_per_row` buttons each), group picker for group privacies, and region row.
+/// Pushes `SetInstanceDefaults` whenever a choice changes.
+#[allow(clippy::too_many_arguments)]
+pub fn render_instance_options_picker(
+    ui: &mut UiContext,
+    id_prefix: &str,
+    privacy: &mut String,
+    region: &mut String,
+    group_id: &mut String,
+    my_groups: &[UserGroupItem],
+    privacy_per_row: usize,
+    compact_buttons: bool,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let mut defaults_changed = false;
+    let priv_py = if compact_buttons { 5.0 } else { 6.0 };
+    for row_items in INSTANCE_PRIVACY_OPTIONS.chunks(privacy_per_row.max(1)) {
+        ui.row(|ui| {
+            for &(val, lbl) in row_items {
+                let active = privacy.as_str() == val;
+                if ui
+                    .tap_btn_with(&format!("{id_prefix}_priv_{val}"), |ui| {
+                        ui.txt(lbl)
+                            .sz(crate::theme::fs(11.0))
+                            .semibold()
+                            .align(TextAlign::Center)
+                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
+                            .grow(1.0);
+                    })
+                    .grow(1.0)
+                    .py(priv_py)
+                    .bg(if active {
+                        crate::theme::tint_bg(accent, 48)
+                    } else {
+                        tile_idle_bg()
+                    })
+                    .hover_bg(tile_idle_hover())
+                    .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
+                    .bevel_rounded(5.5, 1.3)
+                    .clicked()
+                {
+                    push_click(actions);
+                    if privacy.as_str() != val {
+                        *privacy = String::from(val);
+                        defaults_changed = true;
+                    }
+                }
+            }
+        })
+        .gap(5.0);
+    }
+
+    if is_group_privacy(privacy) {
+        if !my_groups.is_empty() && !my_groups.iter().any(|g| g.id == *group_id) {
+            *group_id = my_groups[0].id.clone();
+        }
+        if my_groups.is_empty() {
+            ui.txt("You are not in any groups.")
+                .sz(crate::theme::fs(11.0))
+                .fg(AMBER);
+        } else {
+            ui.hscroll(&format!("{id_prefix}_grp_pick"), |ui| {
+                for g in my_groups {
+                    let active = *group_id == g.id;
+                    let lbl = if g.tag.is_empty() {
+                        g.name.clone()
+                    } else {
+                        format!("[{}] {}", g.tag, g.name)
+                    };
+                    if ui
+                        .tap_btn_with(&format!("{id_prefix}_g_{}", g.id), |ui| {
+                            ui.txt(&lbl)
+                                .sz(crate::theme::fs(11.0))
+                                .semibold()
+                                .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
+                        })
+                        .px(9.0)
+                        .py(5.0)
+                        .bg(if active {
+                            crate::theme::tint_bg(EMERALD, 48)
+                        } else {
+                            card_inner_bg()
+                        })
+                        .hover_bg(tile_idle_hover())
+                        .bd(
+                            1.0,
+                            if active {
+                                tint_alpha(EMERALD, 185)
+                            } else {
+                                border_subtle()
+                            },
+                        )
+                        .bevel_rounded(5.0, 1.3)
+                        .clicked()
+                    {
+                        push_click(actions);
+                        if *group_id != g.id {
+                            *group_id = g.id.clone();
+                            defaults_changed = true;
+                        }
+                    }
+                }
+            })
+            .gap(4.0)
+            .no_scrollbar();
+        }
+    }
+
+    ui.txt(crate::i18n::t("cb.region").as_ref())
+        .sz(crate::theme::fs(11.0))
+        .semibold()
+        .fg(TEXT_MUTED);
+    ui.row(|ui| {
+        for (val, lbl) in INSTANCE_REGION_OPTIONS {
+            let active = region.as_str() == val;
+            if ui
+                .tap_btn_with(&format!("{id_prefix}_reg_{val}"), |ui| {
+                    ui.txt(lbl)
+                        .sz(crate::theme::fs(11.0))
+                        .semibold()
+                        .align(TextAlign::Center)
+                        .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
+                        .grow(1.0);
+                })
+                .grow(1.0)
+                .py(if compact_buttons { 5.5 } else { 6.5 })
+                .bg(if active {
+                    crate::theme::tint_bg(accent, 48)
+                } else {
+                    tile_idle_bg()
+                })
+                .hover_bg(tile_idle_hover())
+                .bd(1.0, if active { tint_alpha(accent, 175) } else { border_subtle() })
+                .bevel_rounded(5.5, 1.3)
+                .clicked()
+            {
+                push_click(actions);
+                if region.as_str() != val {
+                    *region = String::from(val);
+                    defaults_changed = true;
+                }
+            }
+        }
+    })
+    .gap(if compact_buttons { 5.0 } else { 6.0 });
+
+    if defaults_changed {
+        actions.push(UiAction::SetInstanceDefaults {
+            privacy: privacy.clone(),
+            region: region.clone(),
+            group_id: group_id.clone(),
+        });
+    }
 }
 
 pub const DEFAULT_LONG_PRESS_SECS: f32 = 0.85;
@@ -887,7 +893,7 @@ pub fn render_long_press_fill(
             .pos(r.x, r.y)
             .w((r.w * p).max(4.0))
             .h(r.h)
-            .bg(tint_alpha(color, tint_alpha_u8))
+            .bg(crate::theme::tint_bg(color, tint_alpha_u8))
             .bevel_rounded(6.5, 1.3)
             .passthrough();
 
@@ -941,12 +947,12 @@ pub fn copy_id_btn(
         .px(9.0)
         .py(5.0)
         .bg(if copied {
-            tint_alpha(EMERALD, 45)
+            crate::theme::tint_bg(EMERALD, 45)
         } else {
             tile_idle_bg()
         })
         .hover_bg(if copied {
-            tint_alpha(EMERALD, 65)
+            crate::theme::tint_bg(EMERALD, 65)
         } else {
             tile_idle_hover()
         })
@@ -1025,8 +1031,8 @@ pub fn scroll_to_top_overlay(
             .h(btn_sz)
             .p(0.0)
             .center()
-            .bg(tint_alpha(accent, 64))
-            .hover_bg(tint_alpha(accent, 100))
+            .bg(crate::theme::tint_bg(accent, 64))
+            .hover_bg(crate::theme::tint_bg(accent, 100))
             .bd(1.0, border_subtle())
             .bevel_rounded(7.5, 1.3)
             .shadow(10.0, Color::rgba(0, 0, 0, 150))
@@ -1072,8 +1078,8 @@ pub fn empty_state(
                 })
                 .px(14.0)
                 .py(6.0)
-                .bg(tint_alpha(accent, 45))
-                .hover_bg(tint_alpha(accent, 78))
+                .bg(crate::theme::tint_bg(accent, 45))
+                .hover_bg(crate::theme::tint_bg(accent, 78))
                 .bd(1.0, border_subtle())
                 .bevel_rounded(6.0, 1.3)
                 .clicked()
@@ -1292,8 +1298,8 @@ pub fn render_calendar_modal(
                                     crate::icons::icon(ui, crate::icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                 })
                                 .center()
-                                .w(MIN_HIT)
-                                .h(MIN_HIT)
+                                .w(crate::theme::hit())
+                                .h(crate::theme::hit())
                                 .bg(tile_idle_bg())
                                 .hover_bg(tile_idle_hover())
                                 .bd(1.0, border_subtle())
@@ -1319,8 +1325,8 @@ pub fn render_calendar_modal(
                                     crate::icons::icon(ui, crate::icons::BACK, 16.0).fg(TEXT_PRIMARY);
                                 })
                                 .center()
-                                .w(MIN_HIT)
-                                .h(MIN_HIT)
+                                .w(crate::theme::hit())
+                                .h(crate::theme::hit())
                                 .bg(tile_idle_bg())
                                 .hover_bg(tile_idle_hover())
                                 .bd(1.0, border_subtle())
@@ -1347,10 +1353,10 @@ pub fn render_calendar_modal(
                                             .fg(accent);
                                     })
                                     .center()
-                                    .min_h(MIN_HIT)
+                                    .min_h(crate::theme::hit())
                                     .px(10.0)
-                                    .bg(tint_alpha(accent, 34))
-                                    .hover_bg(tint_alpha(accent, 60))
+                                    .bg(crate::theme::tint_bg(accent, 34))
+                                    .hover_bg(crate::theme::tint_bg(accent, 60))
                                     .bd(1.0, tint_alpha(accent, 140))
                                     .bevel_rounded(7.0, 1.3)
                                     .clicked()
@@ -1365,8 +1371,8 @@ pub fn render_calendar_modal(
                                         .fg(TEXT_PRIMARY);
                                 })
                                 .center()
-                                .w(MIN_HIT)
-                                .h(MIN_HIT)
+                                .w(crate::theme::hit())
+                                .h(crate::theme::hit())
                                 .bg(tile_idle_bg())
                                 .hover_bg(tile_idle_hover())
                                 .bd(1.0, border_subtle())
@@ -1411,7 +1417,7 @@ pub fn render_calendar_modal(
                                         let day_str = day.to_string();
                                         let (bg, bd, bd_w, fg) = if is_today {
                                             (
-                                                tint_alpha(accent, 56),
+                                                crate::theme::tint_bg(accent, 56),
                                                 tint_alpha(accent, 215),
                                                 1.5,
                                                 TEXT_PRIMARY,
@@ -1513,6 +1519,20 @@ pub fn render_calendar_modal(
         false
     } else {
         true
+    }
+}
+
+/// Icon, tone and label key for a CVR `UIMessageCategory` name.
+pub fn notif_kind(category: &str) -> (&'static str, Color, &'static str) {
+    match category {
+        "Invite" => ("mail", Color::rgb(56, 189, 248), "notif.kind.invite"),
+        "InviteRequests" => ("forward_to_inbox", Color::rgb(56, 189, 248), "notif.kind.invite_request"),
+        "FriendRequests" => ("person_add", EMERALD, "notif.kind.friend"),
+        "Votes" => ("how_to_vote", AMBER, "notif.kind.vote"),
+        "Group" => ("groups", Color::rgb(167, 139, 250), "notif.kind.group"),
+        "SystemNotif" => ("info", TEXT_MUTED, "notif.kind.system"),
+        "Silenced" => ("notifications_off", TEXT_DIM, "notif.kind.silenced"),
+        _ => ("notifications", TEXT_MUTED, "notif.kind.other"),
     }
 }
 

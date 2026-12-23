@@ -277,7 +277,7 @@ pub fn begin_frame(state: &AppState) {
     };
 
     let runtime = ThemeRuntime {
-        font_scale: (base_fs * mul_fs).clamp(0.5, 2.5),
+        font_scale: (base_fs * mul_fs * BASE_UI_SCALE).clamp(0.5, 3.2),
         title_scale: clamp_scale(ext.title_scale, 0.5, 2.5),
         body_scale: clamp_scale(ext.body_scale, 0.5, 2.5),
         caption_scale: clamp_scale(ext.caption_scale, 0.5, 2.5),
@@ -290,7 +290,7 @@ pub fn begin_frame(state: &AppState) {
             .tile_min_height
             .filter(|v| v.is_finite())
             .map(|v| v.clamp(28.0, 140.0))
-            .unwrap_or_else(|| (50.0 * (base_fs * mul_fs).clamp(0.85, 1.85)).clamp(44.0, 120.0)),
+            .unwrap_or_else(|| (50.0 * (base_fs * mul_fs * BASE_UI_SCALE).clamp(0.85, 2.4)).clamp(44.0, 120.0)),
         qm_action_columns: ext
             .qm_action_columns
             .map(|c| c.clamp(2, 6))
@@ -342,7 +342,7 @@ pub fn with_style_override<R>(ov: Option<&ExtStyleOverride>, f: impl FnOnce() ->
 
     let mut next_theme = prev_theme;
     if let Some(fs) = ov.font_scale.filter(|v| v.is_finite() && *v > 0.0) {
-        next_theme.font_scale = fs.clamp(0.5, 2.5);
+        next_theme.font_scale = (fs * BASE_UI_SCALE).clamp(0.5, 3.2);
     }
     if let Some(sp) = ov.spacing_scale.filter(|v| v.is_finite() && *v > 0.0) {
         next_theme.spacing_scale = sp.clamp(0.4, 2.5);
@@ -370,6 +370,10 @@ pub fn with_style_override<R>(ov: Option<&ExtStyleOverride>, f: impl FnOnce() ->
     f()
 }
 
+/// The user's 100% text size renders at this multiple (the former 125% look) so VR text reads
+/// comfortably by default.
+pub const BASE_UI_SCALE: f32 = 1.25;
+
 /// Smallest text size (logical px at 100% font scale). `fs` enforces it for every label.
 pub const MIN_TEXT_PX: f32 = 11.0;
 
@@ -383,7 +387,7 @@ pub fn fs(base: f32) -> f32 {
     })
 }
 
-/// Current user font scale (1.0 = 100%).
+/// Effective font scale (user setting x `BASE_UI_SCALE`).
 #[inline]
 pub fn font_scale() -> f32 {
     ACTIVE_THEME.with(|t| t.get().font_scale)
@@ -393,12 +397,22 @@ pub fn font_scale() -> f32 {
 /// with `font_scale` so larger text never clips or overflows.
 #[inline]
 pub fn text_box(base: f32) -> f32 {
-    ACTIVE_THEME.with(|t| base * t.get().font_scale.clamp(0.85, 1.85))
+    ACTIVE_THEME.with(|t| base * t.get().font_scale.clamp(0.85, 2.4))
 }
 
+/// Icon size: follows the text size so glyphs keep their proportion to the labels beside them.
 #[inline]
 pub fn ic(base: f32) -> f32 {
-    ACTIVE_THEME.with(|t| (base * t.get().icon_scale).clamp(8.0, 96.0))
+    ACTIVE_THEME.with(|t| {
+        let th = t.get();
+        (base * th.icon_scale * th.font_scale.clamp(0.85, 2.4)).clamp(8.0, 96.0)
+    })
+}
+
+/// Minimum hit target (both axes) for clickable controls: 44 px VR laser floor, growing with text.
+#[inline]
+pub fn hit() -> f32 {
+    text_box(32.0).max(44.0)
 }
 
 #[inline]
@@ -500,85 +514,6 @@ pub fn text_dim() -> Color {
 pub fn shadow_card() -> Color {
     ACTIVE_PALETTE.with(|p| p.get().shadow_card)
 }
-
-pub const BG_GLOW_FRAG: &str = r#"
-in vec2 v_uv;
-out vec4 frag_color;
-uniform vec2 u_resolution;
-uniform float u_uniforms[16];
-
-float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-
-vec4 hexCoords(vec2 p) {
-    const vec2 r = vec2(1.0, 1.7320508);
-    const vec2 h = r * 0.5;
-    vec2 a = mod(p, r) - h;
-    vec2 b = mod(p - h, r) - h;
-    vec2 gv = dot(a, a) < dot(b, b) ? a : b;
-    vec2 id = p - gv;
-    return vec4(gv, id);
-}
-
-float hexEdgeDist(vec2 gv) {
-    vec2 p = abs(gv);
-    float d = max(dot(p, normalize(vec2(1.0, 1.7320508))), p.x);
-    return 0.5 - d;
-}
-
-void main() {
-    float ptrActive = u_uniforms[2];
-    if (ptrActive < 0.01) {
-        frag_color = vec4(0.0);
-        return;
-    }
-
-    vec2 res = max(u_resolution, vec2(1.0));
-    float dpiScale = max(res.y / 720.0, 0.5);
-    vec2 px = v_uv * res;
-    vec2 ptrPx = vec2(u_uniforms[0], u_uniforms[1]) * res;
-    vec3 accent = vec3(u_uniforms[3], u_uniforms[4], u_uniforms[5]);
-
-    float radius = 210.0 * dpiScale;
-    float pxDist = length(px - ptrPx);
-    if (pxDist > radius * 1.15) {
-        frag_color = vec4(0.0);
-        return;
-    }
-
-    float hexScale = 34.0 * dpiScale;
-    vec4 hc = hexCoords(px / hexScale);
-    vec2 gv = hc.xy;
-    vec2 cellId = hc.zw;
-    vec2 cellCenterPx = cellId * hexScale;
-
-    float cellDist = length(cellCenterPx - ptrPx);
-    float cellRand = hash21(cellId);
-
-    float radialMask = smoothstep(radius, 0.0, pxDist);
-    float radialPow = radialMask * radialMask;
-    float cellPulse = smoothstep(radius * (0.85 + 0.25 * cellRand), 0.0, cellDist);
-    float cellEnergy = mix(radialPow, cellPulse * (0.65 + 0.35 * cellRand), 0.55);
-
-    float edge = hexEdgeDist(gv);
-    float borderLine = 1.0 - smoothstep(0.012, 0.062, edge);
-    float innerGlow = smoothstep(0.0, 0.14, edge) * (1.0 - smoothstep(0.14, 0.45, edge));
-    float cellFill = smoothstep(0.02, 0.07, edge) * (0.12 + 0.16 * cellRand);
-
-    float hotCore = exp(-(pxDist / dpiScale) * 0.014);
-    vec3 brightAccent = mix(accent, vec3(1.0), 0.32 * hotCore);
-    vec3 col = brightAccent * (borderLine * (0.75 + 0.65 * hotCore) + innerGlow * 0.28 + cellFill);
-    float alpha = (borderLine * 0.78 + innerGlow * 0.24 + cellFill * 0.45) * cellEnergy * ptrActive;
-
-    float edgeFade = smoothstep(0.0, 14.0 * dpiScale, min(min(px.x, res.x - px.x), min(px.y, res.y - px.y)));
-    alpha *= edgeFade;
-
-    frag_color = vec4(col, clamp(alpha, 0.0, 0.72));
-}
-"#;
 
 pub fn resolve_player_accent(state: &AppState) -> Color {
     if let Some(c) = state
@@ -684,4 +619,41 @@ mod tests {
         assert!(parse_hex_color("#ff8800").is_some());
         assert!(parse_hex_color("#ff880080").is_some());
     }
+}
+
+/// Pointer-tracking Reveal highlight on content cards, gated by the Cursor Glow setting.
+pub trait CardGlow {
+    fn card_glow(self) -> Self;
+}
+
+impl CardGlow for lumenic::StyleBuilder<'_> {
+    #[inline]
+    fn card_glow(self) -> Self {
+        if glow_intensity() > 0.001 {
+            self.cursor_glow()
+        } else {
+            self
+        }
+    }
+}
+
+impl CardGlow for lumenic::ButtonResponse<'_> {
+    #[inline]
+    fn card_glow(self) -> Self {
+        if glow_intensity() > 0.001 {
+            self.cursor_glow()
+        } else {
+            self
+        }
+    }
+}
+
+/// Status/accent fill composited over the tile surface so it keeps the panel's opacity instead of
+/// letting the world show through a low-alpha tint.
+#[inline]
+pub fn tint_bg(c: Color, alpha: u8) -> Color {
+    let base = tile_idle_bg();
+    let t = alpha as f32 / 255.0;
+    let mix = |b: u8, f: u8| (b as f32 + (f as f32 - b as f32) * t).round() as u8;
+    Color::rgba(mix(base.r, c.r), mix(base.g, c.g), mix(base.b, c.b), base.a.max(c.a.min(alpha)))
 }

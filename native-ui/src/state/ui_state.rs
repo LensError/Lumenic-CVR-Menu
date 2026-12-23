@@ -71,8 +71,12 @@ pub struct MainMenuState {
     pub calendar_view_year: i32,
     pub calendar_view_month: u8,
     pub leaflet_tab: usize, // 0 = Online Friends, 1 = Active Worlds
+    /// Home Inbox segment: 0 = Notifications, 1 = Activity; None follows whether notifications exist.
+    pub home_inbox_tab: Option<usize>,
     pub quit_confirm: bool,
     pub leave_confirm: bool,
+    pub exit_menu_open: bool,
+    pub danger_menu_open: bool,
     /// Header search scope: true = global search even on pages that offer a page filter.
     pub search_everywhere: bool,
     /// Tab the header search text was last rendered on, used to drop stale page filters on tab change.
@@ -115,7 +119,6 @@ pub struct MainMenuState {
     pub safety_sub_tab: usize, // 0 = Avatar Filters, 1 = Prop Filters
     pub legal_sub_tab: usize,  // 0 = Support, 1 = ToS, 2 = Behaviour, 3 = Content, 4 = Privacy
     pub legal_requested_docs: Vec<String>,
-    pub settings_search_input: TextEditState,
     pub settings_sliders: HashMap<String, (f32, i32)>,
     pub settings_float_sliders: HashMap<String, (f32, f32)>,
     pub avatar_sliders: HashMap<String, (f32, f32)>,
@@ -151,6 +154,12 @@ pub struct MainMenuState {
     pub cb_cat_picker_open: bool,
     pub cb_cat_picker_content_id: String,
     pub cb_cat_picker_filter: TextEditState,
+    /// Content detail page foldouts/popover; reset whenever `det_ui_id` stops matching the open detail.
+    pub det_ui_id: String,
+    pub det_desc_expanded: bool,
+    pub det_desc_overflow: bool,
+    pub det_details_open: bool,
+    pub det_inst_opts_open: bool,
 }
 
 impl Default for MainMenuState {
@@ -165,8 +174,11 @@ impl Default for MainMenuState {
             calendar_view_year: 0,
             calendar_view_month: 0,
             leaflet_tab: 0,
+            home_inbox_tab: None,
             quit_confirm: false,
             leave_confirm: false,
+            exit_menu_open: false,
+            danger_menu_open: false,
             search_everywhere: false,
             search_scope_tab: String::new(),
             ext_tabs_hint_dismissed: false,
@@ -207,7 +219,6 @@ impl Default for MainMenuState {
             safety_sub_tab: 0,
             legal_sub_tab: 0,
             legal_requested_docs: Vec::new(),
-            settings_search_input: TextEditState::new(),
             settings_sliders: HashMap::new(),
             settings_float_sliders: HashMap::new(),
             avatar_sliders: HashMap::new(),
@@ -243,6 +254,11 @@ impl Default for MainMenuState {
             cb_cat_picker_open: false,
             cb_cat_picker_content_id: String::new(),
             cb_cat_picker_filter: TextEditState::new(),
+            det_ui_id: String::new(),
+            det_desc_expanded: false,
+            det_desc_overflow: false,
+            det_details_open: false,
+            det_inst_opts_open: false,
         }
     }
 }
@@ -283,6 +299,7 @@ pub struct QuickMenuState {
     pub hovered_tooltip: String,
     pub tooltip_layout: FloatingTooltipState,
     pub qm_reorder_mode: bool,
+    pub qm_actions_collapsed: bool,
     pub qm_reorder_selected: Option<usize>,
     pub qm_pinned_filter: usize, // 0 = All, 1 = Avatars, 2 = Worlds, 3 = Props
     pub qm_pinned_edit: bool,
@@ -320,6 +337,7 @@ impl Default for QuickMenuState {
             hovered_tooltip: String::new(),
             tooltip_layout: FloatingTooltipState::default(),
             qm_reorder_mode: false,
+            qm_actions_collapsed: false,
             qm_reorder_selected: None,
             qm_pinned_filter: 0,
             qm_pinned_edit: false,

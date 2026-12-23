@@ -1,3 +1,4 @@
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, ImageFit, TextAlign, TextEditState, UiContext};
 
@@ -65,7 +66,7 @@ pub fn render_uilib_page(
                     .px(9.0)
                     .py(5.0)
                     .bg(tile_idle_bg())
-                    .hover_bg(tint_alpha(accent, 75))
+                    .hover_bg(crate::theme::tint_bg(accent, 75))
                     .bd(1.0, border_subtle())
                     .bevel_rounded(6.2, 1.3)
                     .clicked()
@@ -118,8 +119,8 @@ pub fn render_uilib_page(
                             })
                             .px(9.0)
                             .py(5.5)
-                            .bg(tint_alpha(accent, 38))
-                            .hover_bg(tint_alpha(accent, 78))
+                            .bg(crate::theme::tint_bg(accent, 38))
+                            .hover_bg(crate::theme::tint_bg(accent, 78))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(6.0, 1.3)
                             .clicked()
@@ -169,7 +170,7 @@ pub fn render_uilib_page(
                         .gap(4.0)
                         .px(7.0)
                         .py(2.5)
-                        .bg(tint_alpha(base, 54))
+                        .bg(crate::theme::tint_bg(base, 54))
                         .bd(1.0, tint_alpha(base, 175))
                         .bevel_rounded(4.8, 1.0);
                     }
@@ -184,7 +185,7 @@ pub fn render_uilib_page(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(8.6, 1.3)
-        .shadow(10.0, SHADOW_CARD);
+        .shadow(10.0, SHADOW_CARD).card_glow();
 
         // --- FULL-HEIGHT 2-COLUMN SPLIT ON PLAYER DETAILS (LEFT: INFO + BIO + ACTIONS + MODERATION | RIGHT: FULL-HEIGHT 3D AVATAR STUDIO) ---
         if is_player_details {
@@ -224,8 +225,7 @@ pub fn render_uilib_page(
                 })
                 .grow(1.0)
                 .h_frac(1.0)
-                .gap(7.0)
-                .no_scrollbar();
+                .gap(7.0);
 
                 // Right column: Full-height GPU-composited 3D Avatar Turntable
                 let player_target = if page.selected_player_id.is_empty() {
@@ -263,7 +263,7 @@ pub fn render_uilib_page(
                 .bg(card_bg())
                 .bd(1.0, border_subtle())
                 .bevel_rounded(10.9, 2.0)
-                .shadow(14.0, SHADOW_CARD);
+                .shadow(14.0, SHADOW_CARD).card_glow();
             })
             .grow(1.0)
             .gap(8.0);
@@ -397,8 +397,7 @@ pub fn render_uilib_page(
                 }
             })
             .grow(1.0)
-            .gap(7.0)
-            .no_scrollbar();
+            .gap(7.0);
         }
     })
     .grow(1.0)
@@ -473,7 +472,7 @@ fn render_player_identity_card(
                         .center()
                         .w(60.0)
                         .h(60.0)
-                        .bg(tint_alpha(ring, 32))
+                        .bg(crate::theme::tint_bg(ring, 32))
                         .bd(2.0, ring)
                         .hexagon_pointy()
                         .r(3.5);
@@ -539,7 +538,7 @@ fn render_player_identity_card(
                                     .gap(4.0)
                                     .px(6.5)
                                     .py(2.0)
-                                    .bg(tint_alpha(accent, 42))
+                                    .bg(crate::theme::tint_bg(accent, 42))
                                     .bd(1.0, border_subtle())
                                     .bevel_rounded(4.5, 1.2);
                                 }
@@ -588,7 +587,7 @@ fn render_player_identity_card(
                             .px(8.0)
                             .py(5.0)
                             .bg(tile_idle_bg())
-                            .hover_bg(tint_alpha(accent, 75))
+                            .hover_bg(crate::theme::tint_bg(accent, 75))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(5.5, 1.3)
                             .opacity(if eb.disabled { 0.45 } else { 1.0 });
@@ -627,8 +626,8 @@ fn render_player_identity_card(
                         })
                         .px(8.0)
                         .py(2.5)
-                        .bg(tint_alpha(accent, 38))
-                        .hover_bg(tint_alpha(accent, 78))
+                        .bg(crate::theme::tint_bg(accent, 38))
+                        .hover_bg(crate::theme::tint_bg(accent, 78))
                         .bd(1.0, border_subtle())
                         .bevel_rounded(5.0, 1.2)
                         .clicked()
@@ -665,7 +664,7 @@ fn render_player_identity_card(
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.5, 2.0)
-    .shadow(14.0, SHADOW_CARD);
+    .shadow(14.0, SHADOW_CARD).card_glow();
     ui.pop_id();
 }
 
@@ -771,8 +770,8 @@ fn render_compact_header_button(
         })
         .px(9.0)
         .py(5.5)
-        .bg(tint_alpha(accent, 38))
-        .hover_bg(tint_alpha(accent, 78))
+        .bg(crate::theme::tint_bg(accent, 38))
+        .hover_bg(crate::theme::tint_bg(accent, 78))
         .bd(1.0, border_subtle())
         .bevel_rounded(6.0, 1.3)
         .opacity(if el.disabled { 0.45 } else { 1.0 })
@@ -800,7 +799,7 @@ fn render_compact_header_button(
         .px(8.0)
         .py(6.0)
         .bg(tile_idle_bg())
-        .hover_bg(tint_alpha(accent, 75))
+        .hover_bg(crate::theme::tint_bg(accent, 75))
         .bd(1.0, border_subtle())
         .bevel_rounded(6.2, 1.3)
         .opacity(if el.disabled { 0.45 } else { 1.0 })
@@ -960,8 +959,8 @@ fn render_grid_tile(
             let active = el.bool_val;
             let (bg, hover_bg, bd, badge_col, status_txt) = if active {
                 (
-                    tint_alpha(accent, 52),
-                    tint_alpha(accent, 78),
+                    crate::theme::tint_bg(accent, 52),
+                    crate::theme::tint_bg(accent, 78),
                     tint_alpha(accent, 200),
                     accent,
                     "ON",
@@ -1362,7 +1361,7 @@ fn render_full_width_element(
                             })
                             .p(2.0)
                             .bg(Color::TRANSPARENT)
-                            .hover_bg(tint_alpha(accent, 45))
+                            .hover_bg(crate::theme::tint_bg(accent, 45))
                             .bevel_rounded(6.2, 1.3);
                         if !el.disabled && resp.clicked() {
                             push_click(actions);
@@ -1384,7 +1383,7 @@ fn render_full_width_element(
                                             .sz(crate::theme::fs(11.0))
                                             .bold()
                                             .fg(accent)
-                                            .bg(tint_alpha(accent, 34))
+                                            .bg(crate::theme::tint_bg(accent, 34))
                                             .px(6.0)
                                             .py(1.5)
                                             .bevel_rounded(3.9, 1.3);
@@ -1414,7 +1413,7 @@ fn render_full_width_element(
                                 .px(8.0)
                                 .py(5.0)
                                 .bg(tile_idle_bg())
-                                .hover_bg(tint_alpha(accent, 75))
+                                .hover_bg(crate::theme::tint_bg(accent, 75))
                                 .bd(1.0, border_subtle())
                                 .bevel_rounded(5.5, 1.3)
                                 .opacity(if eb.disabled { 0.45 } else { 1.0 });
@@ -1576,7 +1575,7 @@ pub fn render_uilib_modal(
                                             .fg(Color::rgb(12, 18, 28));
                                     })
                                     .bg(accent)
-                                    .hover_bg(tint_alpha(accent, 225))
+                                    .hover_bg(crate::theme::tint_bg(accent, 225))
                                     .py(10.0)
                                     .bevel_rounded(7.0, 1.3)
                                     .grow(1.0)
@@ -1638,11 +1637,11 @@ pub fn render_uilib_modal(
                                         .px(12.0)
                                         .py(10.0)
                                         .bg(if is_sel {
-                                            tint_alpha(accent, 45)
+                                            crate::theme::tint_bg(accent, 45)
                                         } else {
                                             tile_idle_bg()
                                         })
-                                        .hover_bg(tint_alpha(accent, 75))
+                                        .hover_bg(crate::theme::tint_bg(accent, 75))
                                         .bd(1.0, if is_sel { tint_alpha(accent, 175) } else { border_subtle() })
                                         .bevel_rounded(7.0, 1.3)
                                         .clicked()
@@ -1659,7 +1658,7 @@ pub fn render_uilib_modal(
                         }
                         "number_input" => {
                             let inp = ui
-                                .input("uilib_num_input", &mut state.quick.modal_number_edit)
+                                .input("uilib_num_input", &mut state.quick.modal_number_edit).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                                 .placeholder("Enter number")
                                 .bg(card_inner_bg())
                                 .fg(TEXT_PRIMARY);
@@ -1698,7 +1697,7 @@ pub fn render_uilib_modal(
                                                 tile_idle_bg()
                                             })
                                             .hover_bg(if is_ok {
-                                                tint_alpha(accent, 225)
+                                                crate::theme::tint_bg(accent, 225)
                                             } else {
                                                 tile_idle_hover()
                                             })

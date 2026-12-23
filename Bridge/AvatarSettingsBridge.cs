@@ -1,6 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading.Tasks;
+using ABI_RC.Core.Networking;
+using ABI_RC.Core.Networking.API;
+using ABI_RC.Core.Networking.API.Responses;
+using ABI_RC.Core.Networking.API.Responses.DetailsV2;
 using ABI.CCK.Scripts;
 using ABI_RC.Core.Player;
 using ABI_RC.Core.Savior;
@@ -34,8 +39,58 @@ internal static class AvatarSettingsBridge
     private static Camera _cachedPreviewCamera;
     private static Camera _cachedWorldPanoCamera;
     private static string _activeWorldPanoUrl = string.Empty;
+    private static readonly object _imageLock = new object();
+    private static string _imageAvatarId = string.Empty;
+    private static string _imageUrl = string.Empty;
 
-    public static object BuildSnapshot()
+    /// <summary>Thumbnail URL of the local avatar; fetched once per avatar change, empty until loaded.</summary>
+    public static string CurrentAvatarImageUrl()
+    {
+        string id = MetaPort.Instance?.currentAvatarGuid ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(id))
+            return string.Empty;
+        lock (_imageLock)
+        {
+            if (string.Equals(id, _imageAvatarId, StringComparison.OrdinalIgnoreCase))
+                return _imageUrl;
+            _imageAvatarId = id;
+            _imageUrl = string.Empty;
+        }
+        Task.Run(() => FetchAvatarImageAsync(id));
+        return string.Empty;
+    }
+
+    private static async Task FetchAvatarImageAsync(string id)
+    {
+        if (!AuthManager.IsAuthenticated)
+        {
+            lock (_imageLock)
+                _imageAvatarId = string.Empty;
+            return;
+        }
+        try
+        {
+            BaseResponse<ContentAvatarResponse> resp =
+                await ApiConnection.MakeRequest<ContentAvatarResponse>(
+                    ApiConnection.ApiOperation.AvatarDetail,
+                    new { avatarID = id },
+                    "2").ConfigureAwait(false);
+            string url = resp?.Data?.Image?.ToString() ?? string.Empty;
+            lock (_imageLock)
+            {
+                if (!string.Equals(id, _imageAvatarId, StringComparison.OrdinalIgnoreCase))
+                    return;
+                _imageUrl = url;
+            }
+            LumenicMenuMod.Instance?.MarkStateDirty(StateDomain.AvatarSettings);
+        }
+        catch
+        {
+            // Private or deleted avatars have no thumbnail; the stage falls back to the placeholder.
+        }
+    }
+
+    public static object BuildSnapshot(string imageKey)
     {
         var entries = new List<object>();
         var profiles = new List<string>();
@@ -94,7 +149,8 @@ internal static class AvatarSettingsBridge
                     scale_max = scaleMax,
                     scaling_allowed = scalingAllowed,
                     entries,
-                    profiles
+                    profiles,
+                    image_key = imageKey
                 };
             }
 
@@ -192,7 +248,8 @@ internal static class AvatarSettingsBridge
             scale_max = scaleMax,
             scaling_allowed = scalingAllowed,
             entries,
-            profiles
+            profiles,
+            image_key = imageKey
         };
     }
 

@@ -7,104 +7,150 @@ use crate::state::{
     GroupMemberItem, HostStateSnapshot, InstanceMemberItem, InstancePlayerItem, LegalBlockDto,
     LegalDocDto, MediaSnapshot, NotificationButton, NotificationItem, OnlineFriendItem,
     PinnedContentItem, RecentUserEntryItem, SocialSnapshot, UiLibCategory, UiLibDetailBlock,
-    UiLibElement, UiLibPageSnapshot, UiLibSnapshot, UiLibTab, UixCategorySnapshot,
+    UiLibElement, UiLibExtraButton, UiLibPageSnapshot, UiLibSnapshot, UiLibStatusBadge, UiLibTab,
+    UixCategorySnapshot,
     UixCustomControlSnapshot, UixEntrySnapshot, UserBadgeItem, UserContentBucket, UserContentItem,
     UserDetailSnapshot, UserGroupItem, WorldInstanceItem,
 };
 
+struct MockWorldMeta {
+    id: &'static str,
+    name: &'static str,
+    players: i32,
+    region: &'static str,
+    author: &'static str,
+    size_mb: &'static str,
+    uploaded: &'static str,
+    updated: &'static str,
+    description: &'static str,
+}
+
+const MOCK_WORLDS: &[MockWorldMeta] = &[
+    MockWorldMeta { id: "w-1", name: "Obsidian Loft", players: 14, region: "EU", author: "Maren", size_mb: "42.6 MB", uploaded: "2026-04-12", updated: "2026-11-18", description: "Minimalist penthouse loft with warm indirect lighting, rain on the glass, and a synced video lounge." },
+    MockWorldMeta { id: "w-2", name: "Rainy Rooftop", players: 9, region: "EU", author: "Kestrel", size_mb: "31.2 MB", uploaded: "2026-05-03", updated: "2026-10-29", description: "Overcast city rooftop with distant traffic ambience, covered seating, and toggleable rain intensity." },
+    MockWorldMeta { id: "w-3", name: "Neon Arcade", players: 22, region: "EU", author: "Taro", size_mb: "86.4 MB", uploaded: "2026-02-19", updated: "2026-12-02", description: "Two-floor late-night arcade with working rhythm cabinets, air hockey, and a quiet upstairs balcony." },
+    MockWorldMeta { id: "w-4", name: "Quiet Library", players: 4, region: "US", author: "Clara", size_mb: "28.9 MB", uploaded: "2026-06-11", updated: "2026-09-14", description: "Timber-framed reading room with fireplace audio, desk lamps, and low-echo spatial voice zones." },
+    MockWorldMeta { id: "w-5", name: "Orbital Station 04", players: 11, region: "US", author: "Tomas", size_mb: "114.0 MB", uploaded: "2026-01-27", updated: "2026-11-05", description: "Low-orbit observation deck overlooking a slow-rotating planet, complete with airlock bay and zero-G room." },
+    MockWorldMeta { id: "w-6", name: "Alpine Cabin", players: 7, region: "EU", author: "Aino", size_mb: "54.3 MB", uploaded: "2025-12-08", updated: "2026-11-22", description: "Snowed-in wooden chalet with a wood-burning stove, porch deck, and clear mountain night sky." },
+    MockWorldMeta { id: "w-7", name: "Harbor Pier", players: 16, region: "EU", author: "Oskar", size_mb: "63.8 MB", uploaded: "2026-03-14", updated: "2026-10-19", description: "Foggy waterfront boardwalk with moored fishing boats, warm streetlamps, and a small dockside cafe." },
+    MockWorldMeta { id: "w-8", name: "Cedar Bathhouse", players: 12, region: "AS", author: "Kenji", size_mb: "49.1 MB", uploaded: "2026-04-28", updated: "2026-11-11", description: "Open-air timber bathhouse surrounded by bamboo and gentle steam, tuned for relaxed late-night chats." },
+    MockWorldMeta { id: "w-9", name: "Midnight Diner", players: 19, region: "US", author: "Devon", size_mb: "38.5 MB", uploaded: "2026-03-02", updated: "2026-12-01", description: "Roadside chrome diner with vinyl booths, jukebox player, and neon reflection across wet asphalt." },
+    MockWorldMeta { id: "w-10", name: "Greenhouse Courtyard", players: 8, region: "EU", author: "Freja", size_mb: "57.2 MB", uploaded: "2026-05-21", updated: "2026-10-08", description: "Glass-roofed botanical courtyard filled with ferns, stone benches, and soft afternoon sunbeams." },
+    MockWorldMeta { id: "w-11", name: "Subway Platform B", players: 6, region: "AS", author: "Yuki", size_mb: "44.0 MB", uploaded: "2026-07-04", updated: "2026-11-09", description: "Tiled underground metro station with passing commuter trains, vending machines, and subtle reverb." },
+    MockWorldMeta { id: "w-12", name: "Nordic Sauna", players: 15, region: "EU", author: "Joonas", size_mb: "33.7 MB", uploaded: "2026-02-11", updated: "2026-11-27", description: "Lakeside birch sauna with interactive stove steam, cold plunge pier, and northern twilight sky." },
+    MockWorldMeta { id: "w-13", name: "Cliffside Lighthouse", players: 5, region: "EU", author: "Signe", size_mb: "68.4 MB", uploaded: "2026-01-19", updated: "2026-08-30", description: "Weathered coastal lighthouse with a rotating lantern room, keeper's study, and crashing ocean surf." },
+    MockWorldMeta { id: "w-14", name: "Vinyl Listening Room", players: 10, region: "US", author: "Matteo", size_mb: "26.5 MB", uploaded: "2026-06-25", updated: "2026-11-15", description: "Acoustically treated hi-fi room with warm tube amps, record shelves, and a shared queue screen." },
+    MockWorldMeta { id: "w-15", name: "Desert Observatory", players: 13, region: "US", author: "Samir", size_mb: "79.2 MB", uploaded: "2026-03-29", updated: "2026-10-24", description: "High-altitude dome under a crisp Milky Way sky, with telescope controls and canyon overlook." },
+    MockWorldMeta { id: "w-16", name: "Concrete Skatepark", players: 9, region: "US", author: "Caleb", size_mb: "41.8 MB", uploaded: "2026-05-16", updated: "2026-09-28", description: "Golden-hour urban skatebowl with floodlights, ledges, and an open hangout bleachers area." },
+    MockWorldMeta { id: "w-17", name: "Botanical Atrium", players: 7, region: "EU", author: "Linnea", size_mb: "72.1 MB", uploaded: "2026-04-04", updated: "2026-11-02", description: "Multi-level iron-and-glass conservatory with suspended walkways and quiet koi pond alcoves." },
+    MockWorldMeta { id: "w-18", name: "Old Radio Tower", players: 3, region: "EU", author: "Henrik", size_mb: "36.9 MB", uploaded: "2026-08-01", updated: "2026-10-12", description: "Hilltop broadcast cabin at dusk with analog meters, shortwave static, and panoramic pine valley views." },
+    MockWorldMeta { id: "w-19", name: "Lakeside Dock", players: 11, region: "EU", author: "Hanna", size_mb: "45.6 MB", uploaded: "2026-06-07", updated: "2026-11-19", description: "Calm evening pier with string lights, rowboat, campfire ring, and crickets across the water." },
+    MockWorldMeta { id: "w-20", name: "Industrial Studio", players: 6, region: "US", author: "Lukas", size_mb: "52.0 MB", uploaded: "2026-07-18", updated: "2026-11-03", description: "Converted brick warehouse loft with skylights, photography backdrop rig, and configurable lighting presets." },
+    MockWorldMeta { id: "w-21", name: "Kyoto Alley", players: 18, region: "AS", author: "Riku", size_mb: "91.5 MB", uploaded: "2026-02-24", updated: "2026-12-04", description: "Lantern-lit narrow side street after rain with wooden storefronts, upstairs tea room, and soft ambience." },
+    MockWorldMeta { id: "w-22", name: "Snowy Train Car", players: 14, region: "EU", author: "Elena", size_mb: "39.4 MB", uploaded: "2026-01-09", updated: "2026-11-29", description: "Cozy sleeper and dining car gliding through an endless winter forest with rhythmic track audio." },
+    MockWorldMeta { id: "w-23", name: "Sunlit Conservatory", players: 5, region: "EU", author: "Nadia", size_mb: "48.3 MB", uploaded: "2026-05-30", updated: "2026-10-15", description: "Bright white-framed garden room with grand piano, sheer curtains, and gentle breeze particles." },
+    MockWorldMeta { id: "w-24", name: "Basement LAN Cafe", players: 12, region: "US", author: "Mina", size_mb: "47.7 MB", uploaded: "2026-04-17", updated: "2026-11-21", description: "Retro CRT desk rows, snack counter, and big projector wall built for group movie nights." },
+    MockWorldMeta { id: "w-25", name: "Coastal Cliff Trail", players: 4, region: "EU", author: "Nori", size_mb: "83.6 MB", uploaded: "2026-07-22", updated: "2026-11-08", description: "Winding grass footpath above basalt sea cliffs with ocean wind, benches, and sunset lighting." },
+    MockWorldMeta { id: "w-26", name: "Rooftop Cinema", players: 17, region: "US", author: "Sora", size_mb: "59.0 MB", uploaded: "2026-03-08", updated: "2026-12-03", description: "Open-air terrace theater with beanbags, synced video screen, and city skyline backdrop." },
+];
+
+struct MockUserMeta {
+    id: &'static str,
+    name: &'static str,
+    rank: &'static str,
+    pronouns: &'static str,
+    online: bool,
+    connected: bool,
+    world_idx: Option<usize>,
+    privacy: &'static str,
+    avatar: &'static str,
+    bio: &'static str,
+}
+
+const MOCK_USERS: &[MockUserMeta] = &[
+    MockUserMeta { id: "u-1", name: "Kestrel", rank: "Community Guide", pronouns: "they/them", online: true, connected: true, world_idx: Some(1), privacy: "Friends+", avatar: "Kestrel Synth", bio: "Environment artist and lighting nerd. Usually testing shaders or hanging out in rainy worlds." },
+    MockUserMeta { id: "u-2", name: "Maren", rank: "Community Guide", pronouns: "she/her", online: true, connected: true, world_idx: Some(0), privacy: "Friends+", avatar: "Slate Runner v2", bio: "Builds minimalist hangout spaces and takes way too many VR photos." },
+    MockUserMeta { id: "u-3", name: "Taro", rank: "User", pronouns: "he/him", online: true, connected: true, world_idx: Some(2), privacy: "Public", avatar: "Mono Hooded", bio: "Rhythm games, late-night arcades, and synthwave playlists." },
+    MockUserMeta { id: "u-4", name: "Nori", rank: "User", pronouns: "she/they", online: false, connected: false, world_idx: None, privacy: "", avatar: "Vespera", bio: "Weekend explorer. Always up for scenic walking worlds." },
+    MockUserMeta { id: "u-5", name: "Henrik", rank: "Legend", pronouns: "he/him", online: true, connected: true, world_idx: Some(11), privacy: "Friends", avatar: "Nordic Parka", bio: "Audio tinkerer and sauna enthusiast. EU evenings." },
+    MockUserMeta { id: "u-6", name: "Sora", rank: "User", pronouns: "they/them", online: true, connected: true, world_idx: Some(0), privacy: "Friends+", avatar: "Courier Jacket", bio: "Movie nights, prop tinkering, and casual chill instances." },
+    MockUserMeta { id: "u-7", name: "Lukas", rank: "User", pronouns: "he/him", online: true, connected: true, world_idx: Some(19), privacy: "Public", avatar: "Studio Tech", bio: "3D generalist working on avatar optimization and studio lighting rigs." },
+    MockUserMeta { id: "u-8", name: "Aino", rank: "Community Guide", pronouns: "she/her", online: true, connected: true, world_idx: Some(5), privacy: "Friends+", avatar: "Winter Knit", bio: "World creator from Finland. Prefers cozy cabins and quiet voice rooms." },
+    MockUserMeta { id: "u-9", name: "Devon", rank: "User", pronouns: "he/they", online: true, connected: true, world_idx: Some(8), privacy: "Public", avatar: "Field Runner", bio: "Late-night diner regular. Happy to help newcomers set up FBT." },
+    MockUserMeta { id: "u-10", name: "Mina", rank: "User", pronouns: "she/her", online: true, connected: true, world_idx: Some(23), privacy: "Friends", avatar: "Arcade Pilot", bio: "Retro hardware fan, LAN nights, and low-poly prop modeling." },
+    MockUserMeta { id: "u-11", name: "Tomas", rank: "Legend", pronouns: "he/him", online: true, connected: true, world_idx: Some(4), privacy: "Public", avatar: "Orbital Crew", bio: "Hard sci-fi world builder. Always tweaking skyboxes and reflection probes." },
+    MockUserMeta { id: "u-12", name: "Freja", rank: "User", pronouns: "she/her", online: true, connected: true, world_idx: Some(9), privacy: "Friends+", avatar: "Botanist Coat", bio: "Plant hoarder in real life and in VR." },
+    MockUserMeta { id: "u-13", name: "Kenji", rank: "User", pronouns: "he/him", online: true, connected: true, world_idx: Some(7), privacy: "Public", avatar: "Cedar Robe", bio: "Chill acoustic sessions and calm architectural worlds." },
+    MockUserMeta { id: "u-14", name: "Clara", rank: "Community Guide", pronouns: "she/her", online: true, connected: false, world_idx: None, privacy: "", avatar: "Quiet Reader", bio: "Mostly in desktop mode while working on Blender meshes." },
+    MockUserMeta { id: "u-15", name: "Oskar", rank: "User", pronouns: "he/him", online: true, connected: true, world_idx: Some(6), privacy: "Public", avatar: "Harbor Raincoat", bio: "Maritime history, foggy harbors, and relaxed evening chats." },
+    MockUserMeta { id: "u-16", name: "Yuki", rank: "User", pronouns: "she/they", online: true, connected: true, world_idx: Some(20), privacy: "Public", avatar: "Metro Commuter", bio: "Street photography references and rainy night scenes." },
+    MockUserMeta { id: "u-17", name: "Matteo", rank: "User", pronouns: "he/him", online: true, connected: true, world_idx: Some(13), privacy: "Friends+", avatar: "Slate Runner v2", bio: "Sharing vinyl rips, ambient sets, and jazz in listening rooms." },
+    MockUserMeta { id: "u-18", name: "Linnea", rank: "User", pronouns: "she/her", online: false, connected: false, world_idx: None, privacy: "", avatar: "Botanist Coat", bio: "Texture artist. Usually around on Friday and Saturday nights." },
+    MockUserMeta { id: "u-19", name: "Samir", rank: "User", pronouns: "he/him", online: true, connected: true, world_idx: Some(14), privacy: "Public", avatar: "Orbital Crew", bio: "Astronomy nerd and shader hobbyist." },
+    MockUserMeta { id: "u-20", name: "Hanna", rank: "User", pronouns: "she/her", online: true, connected: true, world_idx: Some(18), privacy: "Friends", avatar: "Winter Knit", bio: "Campfire hangs, acoustic guitar, and slow evenings." },
+    MockUserMeta { id: "u-21", name: "Joonas", rank: "User", pronouns: "he/him", online: true, connected: true, world_idx: Some(11), privacy: "Friends", avatar: "Nordic Parka", bio: "Mod tester and occasional world uploader." },
+    MockUserMeta { id: "u-22", name: "Nadia", rank: "User", pronouns: "she/her", online: false, connected: false, world_idx: None, privacy: "", avatar: "Quiet Reader", bio: "Piano player and conservatory world enjoyer." },
+    MockUserMeta { id: "u-23", name: "Caleb", rank: "User", pronouns: "he/him", online: true, connected: true, world_idx: Some(15), privacy: "Public", avatar: "Field Runner", bio: "Physics toys, skateparks, and testing movement mods." },
+    MockUserMeta { id: "u-24", name: "Signe", rank: "User", pronouns: "she/her", online: false, connected: false, world_idx: None, privacy: "", avatar: "Harbor Raincoat", bio: "Coastal landscapes and ambient sound design." },
+    MockUserMeta { id: "u-25", name: "Riku", rank: "User", pronouns: "he/him", online: true, connected: true, world_idx: Some(20), privacy: "Public", avatar: "Metro Commuter", bio: "Building small alleyways and tea rooms in Unity." },
+    MockUserMeta { id: "u-26", name: "Elena", rank: "User", pronouns: "she/her", online: true, connected: true, world_idx: Some(21), privacy: "Friends+", avatar: "Vespera", bio: "Train rides, lo-fi radio, and quiet hangouts." },
+];
+
 pub fn build_mock_host() -> HostStateSnapshot {
-    let worlds = vec![
-        ContentCardItem {
-            id: String::from("w-1"),
-            name: String::from("Obsidian Loft"),
-            image_key: String::new(),
-            player_count: 14,
-        },
-        ContentCardItem {
-            id: String::from("w-2"),
-            name: String::from("Rainy Rooftop"),
-            image_key: String::new(),
-            player_count: 9,
-        },
-        ContentCardItem {
-            id: String::from("w-3"),
-            name: String::from("Neon Arcade"),
-            image_key: String::new(),
-            player_count: 22,
-        },
-        ContentCardItem {
-            id: String::from("w-4"),
-            name: String::from("Quiet Library"),
-            image_key: String::new(),
-            player_count: 4,
-        },
-        ContentCardItem {
-            id: String::from("w-5"),
-            name: String::from("Orbital Station 04"),
-            image_key: String::new(),
-            player_count: 11,
-        },
-        ContentCardItem {
-            id: String::from("w-6"),
-            name: String::from("Alpine Cabin"),
-            image_key: String::new(),
-            player_count: 7,
-        },
-    ];
+    let worlds: Vec<ContentCardItem> = MOCK_WORLDS
+        .iter()
+        .enumerate()
+        .map(|(i, w)| ContentCardItem {
+            id: String::from(w.id),
+            name: String::from(w.name),
+            image_key: format!("mock:world:{i}"),
+            player_count: w.players,
+        })
+        .collect();
 
-    let avatars = vec![
-        ContentCardItem {
-            id: String::from("a-1"),
-            name: String::from("Slate Runner v2"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("a-2"),
-            name: String::from("Kestrel Synth"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("a-3"),
-            name: String::from("Mono Hooded"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("a-4"),
-            name: String::from("Vespera"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-    ];
+    let avatars: Vec<ContentCardItem> = [
+        ("a-1", "Slate Runner v2"),
+        ("a-2", "Kestrel Synth"),
+        ("a-3", "Mono Hooded"),
+        ("a-4", "Vespera"),
+        ("a-5", "Nordic Parka"),
+        ("a-6", "Courier Jacket"),
+        ("a-7", "Studio Tech"),
+        ("a-8", "Winter Knit"),
+        ("a-9", "Orbital Crew"),
+        ("a-10", "Botanist Coat"),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, (id, name))| ContentCardItem {
+        id: String::from(*id),
+        name: String::from(*name),
+        image_key: format!("mock:avatar:{i}"),
+        player_count: 0,
+    })
+    .collect();
 
-    let props = vec![
-        ContentCardItem {
-            id: String::from("p-1"),
-            name: String::from("Portable Mirror"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("p-2"),
-            name: String::from("Laser Pointer"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("p-3"),
-            name: String::from("Acoustic Guitar"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-        ContentCardItem {
-            id: String::from("p-4"),
-            name: String::from("Desk Lamp"),
-            image_key: String::new(),
-            player_count: 0,
-        },
-    ];
+    let props: Vec<ContentCardItem> = [
+        ("p-1", "Portable Mirror"),
+        ("p-2", "Laser Pointer"),
+        ("p-3", "Acoustic Guitar"),
+        ("p-4", "Desk Lamp"),
+        ("p-5", "Tripod Camera"),
+        ("p-6", "Campfire Ring"),
+        ("p-7", "Vinyl Turntable"),
+        ("p-8", "Whiteboard"),
+        ("p-9", "Coffee Thermos"),
+        ("p-10", "Folding Chair"),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, (id, name))| ContentCardItem {
+        id: String::from(*id),
+        name: String::from(*name),
+        image_key: format!("mock:prop:{i}"),
+        player_count: 0,
+    })
+    .collect();
 
     let mut host = HostStateSnapshot {
         is_vr: false,
@@ -190,52 +236,44 @@ pub fn build_mock_host() -> HostStateSnapshot {
                 },
             ],
         }],
-        online_friends: vec![
-            OnlineFriendItem {
-                id: String::from("u-1"),
-                name: String::from("Kestrel"),
-                world_name: String::from("Rainy Rooftop"),
-                status: String::from("In Instance"),
-                image_key: String::from("mock:pfp:0"),
-            },
-            OnlineFriendItem {
-                id: String::from("u-2"),
-                name: String::from("Maren"),
-                world_name: String::from("Obsidian Loft"),
-                status: String::from("Here"),
-                image_key: String::from("mock:pfp:1"),
-            },
-            OnlineFriendItem {
-                id: String::from("u-3"),
-                name: String::from("Taro"),
-                world_name: String::from("Neon Arcade"),
-                status: String::from("In Instance"),
-                image_key: String::new(),
-            },
-        ],
-        active_worlds: vec![
-            ActiveWorldItem {
-                id: String::from("w-3"),
-                name: String::from("Neon Arcade"),
-                player_count: 22,
-                region: String::from("EU"),
-                image_key: String::from("mock:world:0"),
-            },
-            ActiveWorldItem {
-                id: String::from("w-1"),
-                name: String::from("Obsidian Loft"),
-                player_count: 14,
-                region: String::from("EU"),
-                image_key: String::from("mock:world:1"),
-            },
-            ActiveWorldItem {
-                id: String::from("w-5"),
-                name: String::from("Orbital Station 04"),
-                player_count: 11,
-                region: String::from("US"),
-                image_key: String::new(),
-            },
-        ],
+        online_friends: MOCK_USERS
+            .iter()
+            .enumerate()
+            .filter(|(_, u)| u.online && u.connected)
+            .take(8)
+            .map(|(i, u)| {
+                let w_name = u
+                    .world_idx
+                    .and_then(|wi| MOCK_WORLDS.get(wi))
+                    .map(|w| w.name)
+                    .unwrap_or("Obsidian Loft");
+                let status = if u.world_idx == Some(0) {
+                    "Here"
+                } else {
+                    "In Instance"
+                };
+                OnlineFriendItem {
+                    id: String::from(u.id),
+                    name: String::from(u.name),
+                    world_name: String::from(w_name),
+                    status: String::from(status),
+                    image_key: format!("mock:pfp:{i}"),
+                }
+            })
+            .collect(),
+        active_worlds: [2usize, 8, 20, 25, 6, 11, 0, 21]
+            .iter()
+            .map(|&wi| {
+                let w = &MOCK_WORLDS[wi];
+                ActiveWorldItem {
+                    id: String::from(w.id),
+                    name: String::from(w.name),
+                    player_count: w.players,
+                    region: String::from(w.region),
+                    image_key: format!("mock:world:{wi}"),
+                }
+            })
+            .collect(),
         activity_feed: vec![
             ActivityFeedItem {
                 id: String::from("act-1"),
@@ -393,25 +431,25 @@ pub fn build_mock_host() -> HostStateSnapshot {
                     kind: String::from("avatar"),
                     id: String::from("a-1"),
                     name: String::from("Slate Runner v2"),
-                    image_key: String::new(),
+                    image_key: String::from("mock:avatar:0"),
                 },
                 PinnedContentItem {
                     kind: String::from("world"),
                     id: String::from("w-1"),
                     name: String::from("Obsidian Loft"),
-                    image_key: String::new(),
+                    image_key: String::from("mock:world:0"),
                 },
                 PinnedContentItem {
                     kind: String::from("prop"),
                     id: String::from("p-1"),
                     name: String::from("Portable Mirror"),
-                    image_key: String::new(),
+                    image_key: String::from("mock:prop:0"),
                 },
                 PinnedContentItem {
                     kind: String::from("world"),
                     id: String::from("w-3"),
                     name: String::from("Neon Arcade"),
-                    image_key: String::new(),
+                    image_key: String::from("mock:world:2"),
                 },
             ],
             world_categories: vec![
@@ -467,72 +505,45 @@ pub fn build_mock_host() -> HostStateSnapshot {
                 items: props.clone(),
                 ..Default::default()
             },
-            discover_worlds: worlds.into_iter().take(3).collect(),
-            discover_avatars: avatars.into_iter().take(3).collect(),
-            discover_props: props.into_iter().take(3).collect(),
+            discover_worlds: worlds.into_iter().take(10).collect(),
+            discover_avatars: avatars.into_iter().take(10).collect(),
+            discover_props: props.into_iter().take(10).collect(),
             discover_loaded: true,
             ..Default::default()
         },
         social: SocialSnapshot {
-            friends: vec![
-                FriendEntryItem {
-                    id: String::from("u-1"),
-                    name: String::from("Kestrel"),
-                    image_key: String::from("mock:pfp:0"),
-                    is_online: true,
-                    is_connected: true,
-                    instance_id: String::from("inst-9"),
-                    instance_name: String::from("Rainy Rooftop #1042"),
-                    instance_privacy: String::from("Friends"),
-                },
-                FriendEntryItem {
-                    id: String::from("u-2"),
-                    name: String::from("Maren"),
-                    image_key: String::from("mock:pfp:1"),
-                    is_online: true,
-                    is_connected: true,
-                    instance_id: String::from("inst-1"),
-                    instance_name: String::from("Obsidian Loft #4821"),
-                    instance_privacy: String::from("Public"),
-                },
-                FriendEntryItem {
-                    id: String::from("u-3"),
-                    name: String::from("Taro"),
-                    is_online: true,
-                    is_connected: true,
-                    instance_id: String::from("inst-4"),
-                    instance_name: String::from("Neon Arcade #331"),
-                    ..Default::default()
-                },
-                FriendEntryItem {
-                    id: String::from("u-5"),
-                    name: String::from("ExtremelyLongUsernameHere"),
-                    image_key: String::from("mock:pfp:2"),
-                    is_online: true,
-                    is_connected: true,
-                    ..Default::default()
-                },
-                FriendEntryItem {
-                    id: String::from("u-4"),
-                    name: String::from("Nori"),
-                    image_key: String::from("mock:pfp:3"),
-                    is_online: false,
-                    is_connected: false,
-                    ..Default::default()
-                },
-                FriendEntryItem {
-                    id: String::from("u-6"),
-                    name: String::from("Sora"),
-                    is_online: true,
-                    ..Default::default()
-                },
-            ],
+            friends: MOCK_USERS
+                .iter()
+                .enumerate()
+                .map(|(i, u)| {
+                    let (inst_id, inst_name) = match u.world_idx {
+                        Some(wi) => {
+                            let w = &MOCK_WORLDS[wi];
+                            (
+                                format!("inst-{}", wi + 1),
+                                format!("{} #{}", w.name, 1042 + wi * 317),
+                            )
+                        }
+                        None => (String::new(), String::new()),
+                    };
+                    FriendEntryItem {
+                        id: String::from(u.id),
+                        name: String::from(u.name),
+                        image_key: format!("mock:pfp:{i}"),
+                        is_online: u.online,
+                        is_connected: u.connected,
+                        instance_id: inst_id,
+                        instance_name: inst_name,
+                        instance_privacy: String::from(u.privacy),
+                    }
+                })
+                .collect(),
             recent_users: vec![
                 RecentUserEntryItem {
-                    id: String::from("r-1"),
-                    name: String::from("Pixel"),
-                    image_key: String::from("mock:pfp:2"),
-                    rank: String::from("Community Guide"),
+                    id: String::from("u-7"),
+                    name: String::from("Lukas"),
+                    image_key: String::from("mock:pfp:6"),
+                    rank: String::from("User"),
                     world_name: String::from("Obsidian Loft"),
                     instance_name: String::from("Obsidian Loft #4821"),
                     instance_privacy: String::from("Public"),
@@ -540,8 +551,21 @@ pub fn build_mock_host() -> HostStateSnapshot {
                     ..Default::default()
                 },
                 RecentUserEntryItem {
-                    id: String::from("r-2"),
-                    name: String::from("Quill"),
+                    id: String::from("u-15"),
+                    name: String::from("Oskar"),
+                    image_key: String::from("mock:pfp:14"),
+                    rank: String::from("User"),
+                    world_name: String::from("Harbor Pier"),
+                    instance_name: String::from("Harbor Pier #2944"),
+                    instance_privacy: String::from("Public"),
+                    last_seen_text: String::from("1 hr ago"),
+                    ..Default::default()
+                },
+                RecentUserEntryItem {
+                    id: String::from("u-18"),
+                    name: String::from("Linnea"),
+                    image_key: String::from("mock:pfp:17"),
+                    rank: String::from("User"),
                     instance_name: String::new(),
                     last_seen_text: String::from("Yesterday"),
                     ..Default::default()
@@ -551,6 +575,7 @@ pub fn build_mock_host() -> HostStateSnapshot {
                 InstancePlayerItem {
                     id: String::from("usr-local"),
                     name: String::from("LensError"),
+                    image_key: String::from("mock:pfp:26"),
                     rank: String::from("Legend"),
                     is_local: true,
                     ..Default::default()
@@ -558,13 +583,31 @@ pub fn build_mock_host() -> HostStateSnapshot {
                 InstancePlayerItem {
                     id: String::from("u-2"),
                     name: String::from("Maren"),
+                    image_key: String::from("mock:pfp:1"),
                     rank: String::from("Community Guide"),
                     is_friend: true,
                     ..Default::default()
                 },
                 InstancePlayerItem {
-                    id: String::from("u-5"),
+                    id: String::from("u-6"),
                     name: String::from("Sora"),
+                    image_key: String::from("mock:pfp:5"),
+                    rank: String::from("User"),
+                    is_friend: true,
+                    ..Default::default()
+                },
+                InstancePlayerItem {
+                    id: String::from("u-17"),
+                    name: String::from("Matteo"),
+                    image_key: String::from("mock:pfp:16"),
+                    rank: String::from("User"),
+                    is_friend: true,
+                    ..Default::default()
+                },
+                InstancePlayerItem {
+                    id: String::from("u-12"),
+                    name: String::from("Freja"),
+                    image_key: String::from("mock:pfp:11"),
                     rank: String::from("User"),
                     ..Default::default()
                 },
@@ -660,6 +703,7 @@ pub fn build_mock_host() -> HostStateSnapshot {
             scale_max: 5.0,
             scaling_allowed: true,
             profiles: vec![String::from("Casual"), String::from("Club")],
+            image_key: String::from("mock:avatar:2"),
             entries: vec![
                 AvatarSettingEntry {
                     name: String::from("Jacket"),
@@ -722,75 +766,88 @@ pub fn mock_content_detail(
     id: &str,
 ) -> ContentDetailSnapshot {
     let name = find_content_name(content, kind, id);
+    let world_idx = MOCK_WORLDS.iter().position(|w| w.id == id);
+    let world_meta = world_idx.map(|i| &MOCK_WORLDS[i]);
+    let image_key = match kind {
+        "world" => format!("mock:world:{}", world_idx.unwrap_or(0)),
+        "avatar" => {
+            let idx = content.avatars.items.iter().position(|a| a.id == id).unwrap_or(0);
+            format!("mock:avatar:{idx}")
+        }
+        _ => {
+            let idx = content.props.items.iter().position(|p| p.id == id).unwrap_or(0);
+            format!("mock:prop:{idx}")
+        }
+    };
+    let author_name = world_meta.map(|w| w.author).unwrap_or("LensError");
+    let author_idx = MOCK_USERS
+        .iter()
+        .position(|u| u.name == author_name)
+        .unwrap_or(0);
     ContentDetailSnapshot {
         kind: String::from(kind),
         id: String::from(id),
-        name,
-        description: String::from("Mock item preview inside the LumenicMenu internal preview."),
-        author_name: String::from("LensError"),
-        uploaded_at: String::from("2026-09-14"),
-        updated_at: String::from("2026-11-20"),
-        file_size_text: String::from("24.8 MB"),
+        name: name.clone(),
+        image_key,
+        description: String::from(
+            world_meta
+                .map(|w| w.description)
+                .unwrap_or("Optimized community content ready for desktop and VR sessions."),
+        ),
+        author_name: String::from(author_name),
+        author_image_key: format!("mock:pfp:{author_idx}"),
+        uploaded_at: String::from(world_meta.map(|w| w.uploaded).unwrap_or("2026-09-14")),
+        updated_at: String::from(world_meta.map(|w| w.updated).unwrap_or("2026-11-20")),
+        file_size_text: String::from(world_meta.map(|w| w.size_mb).unwrap_or("24.8 MB")),
         platforms: vec![String::from("PC"), String::from("Quest")],
-        tags: vec![
-            String::from("Loud Audio"),
-            String::from("Long Range Audio"),
-            String::from("Flashing Effects"),
-        ],
+        tags: if kind == "world" {
+            vec![String::from("Chill"), String::from("Video Player")]
+        } else {
+            vec![String::from("FBT Ready"), String::from("Custom Gestures")]
+        },
         has_3d_preview: kind == "avatar",
         is_public: true,
         can_use: true,
         categories: vec![String::from("Public"), String::from("Featured")],
         instances: if kind == "world" {
-            let sample_members: Vec<InstanceMemberItem> = [
-                "LensError",
-                "Kuro",
-                "Sora_VR",
-                "PixelFox",
-                "ExtremelyLongUsernameExample",
-                "Neko",
-                "Valkyrie",
-                "Driftwood_99",
-                "Mochi",
-                "StarlightChaser",
-                "Zero",
-                "LumenicTester",
-            ]
-            .iter()
-            .enumerate()
-            .map(|(i, n)| InstanceMemberItem {
-                id: format!("usr-{i}"),
-                name: String::from(*n),
-                image_key: String::new(),
-            })
-            .collect();
+            let sample_members: Vec<InstanceMemberItem> = MOCK_USERS
+                .iter()
+                .enumerate()
+                .take(8)
+                .map(|(i, u)| InstanceMemberItem {
+                    id: String::from(u.id),
+                    name: String::from(u.name),
+                    image_key: format!("mock:pfp:{i}"),
+                })
+                .collect();
+            let base_players = world_meta.map(|w| w.players).unwrap_or(14);
+            let region = world_meta.map(|w| w.region).unwrap_or("EU");
             vec![
                 WorldInstanceItem {
-                    id: String::from("inst-1"),
-                    name: String::from("Obsidian Loft #4821"),
-                    player_count: 14,
+                    id: format!("inst-{id}-1"),
+                    name: format!("{name} #4821"),
+                    player_count: base_players,
                     max_players: 32,
-                    region: String::from("EU"),
+                    region: String::from(region),
                     members: sample_members,
                 },
                 WorldInstanceItem {
-                    id: String::from("inst-2"),
-                    name: String::from("Obsidian Loft #9012"),
-                    player_count: 2,
+                    id: format!("inst-{id}-2"),
+                    name: format!("{name} #9012"),
+                    player_count: (base_players / 3).max(2),
                     max_players: 24,
-                    region: String::from("US"),
-                    members: vec![
-                        InstanceMemberItem {
-                            id: String::from("usr-a"),
-                            name: String::from("ModeratelyLongUsername"),
-                            image_key: String::new(),
-                        },
-                        InstanceMemberItem {
-                            id: String::from("usr-b"),
-                            name: String::from("Aria"),
-                            image_key: String::new(),
-                        },
-                    ],
+                    region: String::from(if region == "EU" { "US" } else { "EU" }),
+                    members: MOCK_USERS
+                        .iter()
+                        .enumerate()
+                        .skip(8)
+                        .take(3)
+                        .map(|(i, u)| InstanceMemberItem {
+                            id: String::from(u.id),
+                            name: String::from(u.name),
+                            image_key: format!("mock:pfp:{i}"),
+                        })
+                        .collect(),
                 },
             ]
         } else {
@@ -881,60 +938,160 @@ pub fn mock_uilib_mod_page(host: &HostStateSnapshot) -> UiLibPageSnapshot {
     }
 }
 
+pub fn mock_uilib_player_page() -> UiLibPageSnapshot {
+    fn s(v: &str) -> String {
+        String::from(v)
+    }
+    let info = |header: &str, text: &str, badge: bool| UiLibDetailBlock {
+        header: s(header),
+        text: s(text),
+        badge,
+    };
+    let el = |id: &str, kind: &str, label: &str| UiLibElement {
+        id: s(id),
+        kind: s(kind),
+        label: s(label),
+        ..Default::default()
+    };
+    let meta = &MOCK_USERS[0];
+    UiLibPageSnapshot {
+        id: s("CVRUI-QMUI-PlayerSelectPage"),
+        title: s(meta.name),
+        subtitle: s("Player Details"),
+        can_go_back: true,
+        selected_player_id: s(meta.id),
+        player_bio: s(meta.bio),
+        status_badges: vec![
+            UiLibStatusBadge { text: s("Friend"), bg_hex: s("#34D399"), ..Default::default() },
+            UiLibStatusBadge { text: s("Talking"), icon: s("vibe"), ..Default::default() },
+        ],
+        categories: vec![
+            UiLibCategory {
+                id: s("player_info"),
+                name: s("Player Info"),
+                elements: vec![UiLibElement {
+                    icon_key: s("mock:pfp:0"),
+                    detail_blocks: vec![
+                        info("", meta.name, false),
+                        info("", meta.rank, true),
+                        info("", meta.pronouns, true),
+                        info("World", MOCK_WORLDS[1].name, false),
+                        info("Ping", "38 ms", false),
+                    ],
+                    extra_buttons: vec![
+                        UiLibExtraButton { id: s("player_add_friend"), label: s("Add Friend"), ..Default::default() },
+                        UiLibExtraButton { id: s("player_send_invite"), label: s("Send Invite"), ..Default::default() },
+                        UiLibExtraButton { id: s("player_request_invite"), label: s("Request Invite"), ..Default::default() },
+                    ],
+                    ..el("player_details", "content_details", "")
+                }],
+                ..Default::default()
+            },
+            UiLibCategory {
+                id: s("player_quick_actions"),
+                name: s("Quick Actions"),
+                elements: vec![
+                    UiLibElement { icon_key: s("mock:avatar:0"), ..el("player_avatar", "button", meta.avatar) },
+                    UiLibElement {
+                        float_val: 100.0,
+                        max_val: 200.0,
+                        default_val: 100.0,
+                        allow_reset: true,
+                        ..el("player_voice_volume", "slider", "Player Voice Volume")
+                    },
+                ],
+                ..Default::default()
+            },
+            UiLibCategory {
+                id: s("player_moderation"),
+                name: s("Moderation"),
+                show_header: true,
+                elements: vec![
+                    el("player_mute", "toggle", "Mute"),
+                    el("player_block", "toggle", "Block"),
+                    UiLibElement { bool_val: true, ..el("player_show_avatar", "toggle", "Show Avatar") },
+                    el("player_hide_props", "toggle", "Hide Props"),
+                    el("player_kick", "button", "Kick"),
+                    el("player_report", "button", "Report"),
+                ],
+                ..Default::default()
+            },
+            UiLibCategory {
+                id: s("player_interactions"),
+                name: s("Interactions"),
+                show_header: true,
+                can_collapse: true,
+                elements: vec![
+                    el("player_teleport", "button", "Teleport To"),
+                    el("player_copy_avatar", "button", "Clone Avatar"),
+                    UiLibElement { bool_val: true, ..el("player_allow_touch", "toggle", "Allow Touch") },
+                ],
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    }
+}
+
 pub fn mock_user_detail(host: &HostStateSnapshot, user_id: &str) -> UserDetailSnapshot {
+    let meta_idx = MOCK_USERS.iter().position(|u| u.id == user_id);
+    let meta = meta_idx.map(|i| &MOCK_USERS[i]);
     let friend = host.social.friends.iter().find(|f| f.id == user_id);
     let player = host
         .social
         .instance_players
         .iter()
         .find(|p| p.id == user_id);
-    let name = friend
-        .map(|f| f.name.clone())
+    let name = meta
+        .map(|m| String::from(m.name))
+        .or_else(|| friend.map(|f| f.name.clone()))
         .or_else(|| player.map(|p| p.name.clone()))
         .unwrap_or_else(|| String::from("Player"));
+    let image_key = meta_idx
+        .map(|i| format!("mock:pfp:{i}"))
+        .or_else(|| friend.map(|f| f.image_key.clone()))
+        .unwrap_or_else(|| String::from("mock:pfp:0"));
+    let world_idx = meta.and_then(|m| m.world_idx).unwrap_or(0);
+    let world = &MOCK_WORLDS[world_idx];
     UserDetailSnapshot {
         id: String::from(user_id),
         name,
-        rank: player
-            .map(|p| p.rank.clone())
+        image_key,
+        rank: meta
+            .map(|m| String::from(m.rank))
+            .or_else(|| player.map(|p| p.rank.clone()))
             .unwrap_or_else(|| String::from("Community Guide")),
-        pronouns: String::from("they/them"),
-        bio: String::from("Mock user profile in the LumenicMenu internal preview."),
+        pronouns: String::from(meta.map(|m| m.pronouns).unwrap_or("they/them")),
+        bio: String::from(
+            meta.map(|m| m.bio)
+                .unwrap_or("Environment artist and VR regular. Usually hanging out in chill worlds."),
+        ),
         featured_badge: String::from("Early Supporter"),
         featured_group: String::from("Lumenic Testers"),
-        avatar_name: String::from("Slate Runner v2"),
+        avatar_name: String::from(meta.map(|m| m.avatar).unwrap_or("Slate Runner v2")),
         online_state: friend.map(|f| f.is_online).unwrap_or(true),
         is_connected: friend.map(|f| f.is_connected).unwrap_or(true),
         is_friend: friend.is_some(),
         is_local: player.map(|p| p.is_local).unwrap_or(false),
         voice_volume: 100,
-        instance_id: String::from("inst-1"),
-        instance_name: String::from("Obsidian Loft #4821"),
-        instance_region: String::from("EU"),
-        instance_player_count: 14,
+        instance_id: format!("inst-{}", world_idx + 1),
+        instance_name: format!("{} #{}", world.name, 1042 + world_idx * 317),
+        instance_region: String::from(world.region),
+        instance_player_count: world.players,
         instance_max_players: 32,
-        world_id: String::from("world-1"),
-        world_name: String::from("Obsidian Loft"),
-        instance_members: [
-            "LensError",
-            "Kuro",
-            "Sora_VR",
-            "PixelFox",
-            "ExtremelyLongUsernameExample",
-            "Neko",
-            "Valkyrie",
-            "Driftwood_99",
-            "Mochi",
-            "StarlightChaser",
-        ]
-        .iter()
-        .enumerate()
-        .map(|(i, n)| InstanceMemberItem {
-            id: format!("u-inst-{i}"),
-            name: String::from(*n),
-            image_key: String::new(),
-        })
-        .collect(),
+        world_id: String::from(world.id),
+        world_name: String::from(world.name),
+        world_image_key: format!("mock:world:{world_idx}"),
+        instance_members: MOCK_USERS
+            .iter()
+            .enumerate()
+            .take(8)
+            .map(|(i, u)| InstanceMemberItem {
+                id: String::from(u.id),
+                name: String::from(u.name),
+                image_key: format!("mock:pfp:{i}"),
+            })
+            .collect(),
         badges: vec![UserBadgeItem {
             id: String::from("badge-1"),
             name: String::from("Early Supporter"),
@@ -1292,4 +1449,44 @@ pub fn mock_cvr_settings_stress() -> CvrSettingsSnapshot {
             doc("privacy", "Privacy Policy"),
         ],
     }
+}
+
+/// Ten notifications covering every CVR message category and button layout.
+pub fn mock_notification_variety() -> Vec<NotificationItem> {
+    let btn = |id: &str, text: &str, accept: bool, decline: bool| NotificationButton {
+        id: id.to_owned(),
+        text: text.to_owned(),
+        is_accept: accept,
+        is_decline: decline,
+    };
+    let n = |id: &str, title: &str, body: &str, category: &str, buttons: Vec<NotificationButton>| {
+        NotificationItem {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            body: body.to_owned(),
+            category: category.to_owned(),
+            buttons,
+        }
+    };
+    vec![
+        n("nv-1", "Invite from Kestrel", "Join Rainy Rooftop #1042 (Friends+)", "Invite",
+            vec![btn("nv-1a", "Accept", true, false), btn("nv-1d", "Decline", false, true)]),
+        n("nv-7", "Group invite: Lumenic Testers", "You were invited to join the group Lumenic Testers by LensError", "Group",
+            vec![btn("nv-7a", "Join", true, false), btn("nv-7l", "Later", false, false), btn("nv-7d", "Decline", false, true)]),
+        n("nv-2", "Maren requests an invite", "Maren wants to join your instance", "InviteRequests",
+            vec![btn("nv-2a", "Invite", true, false), btn("nv-2d", "Ignore", false, true)]),
+        n("nv-3", "Friend request", "Taro wants to be your friend", "FriendRequests",
+            vec![btn("nv-3a", "Accept", true, false), btn("nv-3d", "Decline", false, true)]),
+        n("nv-4", "Vote kick: Henrik", "Henrik was reported for disruptive behaviour. Vote to remove them from this instance?", "Votes",
+            vec![btn("nv-4a", "Yes", true, false), btn("nv-4d", "No", false, true)]),
+        n("nv-5", "System", "Connection to the game server was restored after 12 seconds", "SystemNotif", Vec::new()),
+        n("nv-6", "Update available", "LumenicMenu 0.5.1 is ready", "Other",
+            vec![btn("nv-6a", "View", false, false)]),
+        n("nv-8", "Invite from Kestrel the Extremely Long Named Traveller of Worlds",
+            "Join Neon Arcade Midnight Mega Party #2077 (Public) with everyone from the lobby tonight, bring friends and snacks", "Invite",
+            vec![btn("nv-8a", "Accept", true, false), btn("nv-8d", "Decline", false, true)]),
+        n("nv-9", "Silenced message", "", "Silenced", Vec::new()),
+        n("nv-10", "Prop limit reached", "You can only have 20 props spawned in this instance", "SystemNotif",
+            vec![btn("nv-10a", "Clear my props", false, true)]),
+    ]
 }

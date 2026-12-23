@@ -4,6 +4,7 @@ mod user_detail;
 pub use group_detail::render_group_detail_view;
 pub use user_detail::render_user_detail_view;
 
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, TextAlign, UiContext};
 
@@ -92,7 +93,7 @@ pub fn render_friends_page(
                     .px(10.0)
                     .py(5.5)
                     .bg(if active {
-                        tint_alpha(accent, 50)
+                        crate::theme::tint_bg(accent, 50)
                     } else {
                         tile_idle_bg()
                     })
@@ -128,7 +129,7 @@ pub fn render_friends_page(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.0, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
 
         // Friends Grid (3 columns) or Recently Seen Users Grid (2 columns)
         ui.col(|ui| {
@@ -172,8 +173,8 @@ pub fn render_friends_page(
                             })
                             .min_h(tap_h())
                             .px(10.0)
-                            .bg(tint_alpha(accent, 26))
-                            .hover_bg(tint_alpha(accent, 52))
+                            .bg(crate::theme::tint_bg(accent, 26))
+                            .hover_bg(crate::theme::tint_bg(accent, 52))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(5.0, 1.0)
                             .clicked()
@@ -232,7 +233,6 @@ pub fn render_friends_page(
                         })
                         .grow(1.0)
                         .gap(8.0)
-                        .no_scrollbar()
                         .prev_rect();
                     crate::widgets::scroll_to_top_overlay(
                         ui,
@@ -285,8 +285,8 @@ pub fn render_friends_page(
                             })
                             .min_h(tap_h())
                             .px(10.0)
-                            .bg(tint_alpha(accent, 26))
-                            .hover_bg(tint_alpha(accent, 52))
+                            .bg(crate::theme::tint_bg(accent, 26))
+                            .hover_bg(crate::theme::tint_bg(accent, 52))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(5.0, 1.0)
                             .clicked()
@@ -365,7 +365,6 @@ pub fn render_friends_page(
                         })
                         .grow(1.0)
                         .gap(8.0)
-                        .no_scrollbar()
                         .prev_rect();
                     crate::widgets::scroll_to_top_overlay(
                         ui,
@@ -384,7 +383,7 @@ pub fn render_friends_page(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.5, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
     })
     .grow(1.0)
     .gap(9.0);
@@ -429,8 +428,8 @@ fn empty_state(
                     })
                     .min_h(tap_h())
                     .px(18.0)
-                    .bg(tint_alpha(accent, 45))
-                    .hover_bg(tint_alpha(accent, 78))
+                    .bg(crate::theme::tint_bg(accent, 45))
+                    .hover_bg(crate::theme::tint_bg(accent, 78))
                     .bd(1.0, tint_alpha(accent, 175))
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
@@ -518,7 +517,7 @@ fn render_recent_user_card(
                             })
                             .px(6.5)
                             .py(2.0)
-                            .bg(tint_alpha(accent, 36))
+                            .bg(crate::theme::tint_bg(accent, 36))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(4.5, 1.0);
                         }
@@ -549,7 +548,7 @@ fn render_recent_user_card(
                             })
                             .px(6.5)
                             .py(2.0)
-                            .bg(tint_alpha(priv_col, 26))
+                            .bg(crate::theme::tint_bg(priv_col, 26))
                             .bd(1.0, tint_alpha(priv_col, 120))
                             .bevel_rounded(4.0, 1.0);
                         }
@@ -609,16 +608,14 @@ pub(super) fn friend_action_btn(
     let (fg, bg, hover, bd) = match style {
         FriendBtnStyle::Primary => (
             TEXT_PRIMARY,
-            tint_alpha(EMERALD, 45),
-            tint_alpha(EMERALD, 75),
-            tint_alpha(EMERALD, 180),
-        ),
+            crate::theme::tint_bg(EMERALD, 45),
+            crate::theme::tint_bg(EMERALD, 75),
+            tint_alpha(EMERALD, 180),),
         FriendBtnStyle::Accent(c) => (
             TEXT_PRIMARY,
-            tint_alpha(c, 48),
-            tint_alpha(c, 80),
-            border_subtle(),
-        ),
+            crate::theme::tint_bg(c, 48),
+            crate::theme::tint_bg(c, 80),
+            border_subtle(),),
         FriendBtnStyle::Secondary => (TEXT_PRIMARY, tile_idle_bg(), tile_idle_hover(), border_subtle()),
         FriendBtnStyle::Disabled => (TEXT_DIM, TILE_DISABLED_BG, TILE_DISABLED_BG, border_subtle()),
     };
@@ -758,7 +755,7 @@ fn render_friend_card(
                             .fg(pcol)
                             .px(6.0)
                             .py(2.0)
-                            .bg(tint_alpha(pcol, 24))
+                            .bg(crate::theme::tint_bg(pcol, 24))
                             .bd(1.0, tint_alpha(pcol, 115))
                             .bevel_rounded(4.0, 1.0);
                     }
@@ -915,7 +912,7 @@ pub fn render_messages_page(
                     .min_h(tap_h())
                     .px(11.0)
                     .bg(if active {
-                        tint_alpha(accent, 50)
+                        crate::theme::tint_bg(accent, 50)
                     } else {
                         tile_idle_bg()
                     })
@@ -936,7 +933,7 @@ pub fn render_messages_page(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.0, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
 
         // Messages list
         let mut reset_messages_filter = false;
@@ -997,7 +994,7 @@ pub fn render_messages_page(
                                         ui.txt(&cat_lbl)
                                             .sz(crate::theme::fs(11.0))
                                             .fg(accent)
-                                            .bg(tint_alpha(accent, 28))
+                                            .bg(crate::theme::tint_bg(accent, 28))
                                             .px(6.0)
                                             .py(1.5)
                                             .bevel_rounded(4.0, 1.3);
@@ -1025,9 +1022,9 @@ pub fn render_messages_page(
                                         .min_h(tap_h())
                                         .px(12.0)
                                         .bg(if btn.is_accept {
-                                            tint_alpha(EMERALD, 52)
+                                            crate::theme::tint_bg(EMERALD, 52)
                                         } else if btn.is_decline {
-                                            tint_alpha(RED, 52)
+                                            crate::theme::tint_bg(RED, 52)
                                         } else {
                                             tile_idle_bg()
                                         })
@@ -1054,7 +1051,7 @@ pub fn render_messages_page(
                                     .min_w(tap_h())
                                     .min_h(tap_h())
                                     .bg(Color::TRANSPARENT)
-                                    .hover_bg(tint_alpha(RED, 60))
+                                    .hover_bg(crate::theme::tint_bg(RED, 60))
                                     .bevel_rounded(5.0, 1.3);
                                 if dismiss.hovered() {
                                     state.main_menu.hovered_tooltip =
@@ -1079,8 +1076,7 @@ pub fn render_messages_page(
                     }
                 })
                 .grow(1.0)
-                .gap(7.0)
-                .no_scrollbar();
+                .gap(7.0);
             }
         })
         .grow(1.0)
@@ -1089,7 +1085,7 @@ pub fn render_messages_page(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.5, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
         if reset_messages_filter {
             state.main_menu.messages_filter = String::from("all");
         }

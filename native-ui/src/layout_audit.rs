@@ -21,7 +21,7 @@ const MIN_HIT: f32 = 32.0;
 /// Geometry tolerance in logical px.
 const EPS: f32 = 1.5;
 
-const SCALES: [f32; 4] = [0.75, 1.0, 1.25, 1.5];
+const SCALES: [f32; 4] = [0.8, 1.0, 1.2, 1.4];
 
 const GENERIC_CONTAINERS: [&str; 6] = ["row", "col", "zstack", "grid", "stack", "grid_auto"];
 
@@ -746,15 +746,52 @@ pub(crate) fn main_scenarios() -> Vec<Scenario> {
             s.main_menu.active_tab = tab.clone();
         }));
     }
+    // Content detail foldouts, long description, Instance Options popover and 360 pano mode.
+    const LONG_DESC: &str = "A quiet penthouse loft above a rain-soaked city with warm indirect lighting, a synced video lounge, a rooftop terrace with a working telescope and a small recording booth. Mirrors in the bathroom and on the dance floor, seats everywhere, and a calm ambient soundtrack that follows the time of day.";
+    for (kind, id) in [("world", "w-1"), ("avatar", "a-1"), ("prop", "p-1")] {
+        v.push(sc(format!("MM[detail-{kind}-expanded]"), Surf::Main, move |s| {
+            let mut d = mock_data::mock_content_detail(&s.host.content, kind, id);
+            d.description = String::from(LONG_DESC);
+            s.host.content.detail = Some(d);
+            s.main_menu.active_tab = format!("{kind}s");
+            s.main_menu.det_ui_id = String::from(id);
+            s.main_menu.det_desc_expanded = true;
+            s.main_menu.det_details_open = true;
+        }));
+    }
+    for (name, privacy, pano) in [
+        ("popover", "FriendsOfFriends", false),
+        ("popover-group", "GroupPlus", false),
+        ("pano", "Friends", true),
+    ] {
+        v.push(sc(format!("MM[detail-world-{name}]"), Surf::Main, move |s| {
+            let mut d = mock_data::mock_content_detail(&s.host.content, "world", "w-1");
+            d.pano_url = String::from("mock://pano");
+            d.description = String::from(LONG_DESC);
+            s.host.content.detail = Some(d);
+            s.host.default_instance_privacy = String::from(privacy);
+            s.main_menu.active_tab = String::from("worlds");
+            s.main_menu.det_ui_id = String::from("w-1");
+            s.main_menu.det_inst_opts_open = !pano;
+            s.main_menu.world_pano_enabled = pano;
+        }));
+    }
     // Header, dock, modals and their armed states.
     v.push(sc("MM[info-modal]", Surf::Main, |s| s.main_menu.info_modal_open = true));
     v.push(sc("MM[info-modal-instance]", Surf::Main, |s| {
         s.main_menu.info_modal_open = true;
         s.main_menu.info_tab = 1;
     }));
-    v.push(sc("MM[quit-armed]", Surf::Main, |s| s.main_menu.quit_confirm = true));
-    v.push(sc("MM[leave-armed]", Surf::Main, |s| s.main_menu.leave_confirm = true));
+    v.push(sc("MM[quit-armed]", Surf::Main, |s| {
+        s.main_menu.exit_menu_open = true;
+        s.main_menu.quit_confirm = true;
+    }));
+    v.push(sc("MM[leave-armed]", Surf::Main, |s| {
+        s.main_menu.exit_menu_open = true;
+        s.main_menu.leave_confirm = true;
+    }));
     v.push(sc("MM[go-home-armed]", Surf::Main, |s| s.main_menu.go_home_confirm = true));
+    v.push(sc("MM[danger-menu]", Surf::Main, |s| s.main_menu.danger_menu_open = true));
     v.push(sc("MM[dropdown-modal]", Surf::Main, |s| {
         s.main_menu.active_dropdown = Some(crate::state::ActiveDropdown {
             title: String::from("Outfit Selection With A Long Title"),
@@ -793,6 +830,21 @@ pub(crate) fn main_scenarios() -> Vec<Scenario> {
     v.push(sc("MM[home-many-notifs]", Surf::Main, |s| {
         s.host.notifications = (0..12).map(|i| notification(i, true)).collect();
     }));
+    v.push(sc("MM[home-notif-variety]", Surf::Main, |s| {
+        s.host.notifications = crate::mock_data::mock_notification_variety();
+    }));
+    v.push(sc("MM[home-worlds]", Surf::Main, |s| s.main_menu.leaflet_tab = 1));
+    v.push(sc("MM[home-activity]", Surf::Main, |s| s.main_menu.home_inbox_tab = Some(1)));
+    v.push(sc("MM[home-many-friends]", Surf::Main, |s| {
+        let base = s.host.online_friends.clone();
+        s.host.online_friends = (0..40)
+            .map(|i| {
+                let mut f = base[i % base.len()].clone();
+                f.id = format!("many-{i}");
+                f
+            })
+            .collect();
+    }));
     v.push(onboarding("language", O::Language));
     v.push(onboarding("welcome", O::WelcomeDisclaimer));
     v.push(onboarding("quick", O::QuickSettings));
@@ -827,7 +879,8 @@ pub(crate) fn settings_scenarios() -> Vec<Scenario> {
     for q in ["a", "volume", "zzzz-nothing"] {
         v.push(sc(format!("MM[settings-search-{q}]"), Surf::Main, move |s| {
             s.main_menu.active_tab = String::from("settings");
-            s.main_menu.settings_search_input.set_text(q);
+            s.main_menu.search_scope_tab = String::from("settings");
+            s.main_menu.search_input.set_text(q);
         }));
     }
     v
@@ -853,6 +906,13 @@ pub(crate) fn quick_scenarios() -> Vec<Scenario> {
         s.host.notifications = (0..3).map(|i| notification(i, true)).collect();
     }));
     v.push(sc("QM[home-no-notif]", Surf::Quick, |s| s.host.notifications.clear()));
+    v.push(sc("QM[home-notif-variety]", Surf::Quick, |s| {
+        s.host.notifications = crate::mock_data::mock_notification_variety();
+    }));
+    v.push(sc("QM[home-actions-collapsed]", Surf::Quick, |s| {
+        s.host.notifications = crate::mock_data::mock_notification_variety();
+        s.quick.qm_actions_collapsed = true;
+    }));
     v.push(sc("QM[home-no-instance]", Surf::Quick, |s| {
         s.host.instance_name.clear();
         s.host.world_name.clear();
@@ -955,7 +1015,7 @@ fn audit_settings_scales_en_fi() {
 
 #[test]
 fn audit_cjk_locales() {
-    run_all("ja/zh-CN", &[1.0, 1.5], &["ja", "zh-CN"]);
+    run_all("ja/zh-CN", &[1.0, 1.4], &["ja", "zh-CN"]);
 }
 
 /// Debug helper: `AUDIT_SCEN="QM[home]" AUDIT_SCALE=1.5 AUDIT_LOC=fi cargo test --lib dump_scenario -- --ignored --nocapture`

@@ -1,3 +1,4 @@
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{App, Color, TextAlign, UiContext};
 
@@ -111,6 +112,8 @@ pub fn nav_reset_to_tab(state: &mut AppState, tab: &str, actions: &mut Vec<UiAct
     state.main_menu.nav_history.clear();
     state.main_menu.quit_confirm = false;
     state.main_menu.leave_confirm = false;
+    state.main_menu.exit_menu_open = false;
+    state.main_menu.danger_menu_open = false;
     state.main_menu.go_home_confirm = false;
     state.main_menu.aas_profile_edit_mode = false;
     state.main_menu.aas_profile_editor_target.clear();
@@ -382,17 +385,8 @@ pub fn render_main_menu(
     crate::onboarding::prepare_frame(state, actions);
     let accent = resolve_player_accent(state);
 
-    // Menu-wide hex cursor-follow glow shader behind all floating cards
-    let shader_uniforms = crate::widgets::compute_bg_glow_uniforms(
-        ui,
-        state.main_menu.mm_root_rect,
-        accent,
-    );
-
     let outer_resp = ui
         .zstack(|ui| {
-            crate::widgets::render_bg_glow(ui, "mm_bg_glow", 0x4C55_4D10, shader_uniforms);
-
             ui.col(|ui| {
                 render_main_header(ui, state, accent, actions);
                 ui.col(|ui| {
@@ -445,19 +439,20 @@ pub fn render_main_menu(
                 })
                 .grow(1.0)
                 .w_frac(1.0)
-                .p(5.0)
-                .gap(8.0)
+                .p(9.0)
+                .gap(9.0)
                 .bg(card_bg())
                 .bd(1.5, border_subtle())
                 .bevel_rounded(10.0, 2.0)
-                .shadow(12.0, SHADOW_CARD);
+                .shadow(12.0, SHADOW_CARD).card_glow();
 
                 // Extension folder tabs hang below the content panel (mirror of the top nav)
                 if !state.extensions.mm_tabs.is_empty() {
                     if active_mm_ext_page.is_some() {
-                        state.main_menu.ext_tabs_hint_dismissed = true;
+                        dismiss_ext_tabs_hint(state, actions);
                     }
                     let show_hint = state.host.onboarding_completed
+                        && !state.host.ext_tabs_hint_seen
                         && !state.main_menu.ext_tabs_hint_dismissed
                         && !has_active_modal(state);
                     ui.row(|ui| {
@@ -600,6 +595,12 @@ pub fn render_main_menu(
     if state.main_menu.info_modal_open {
         render_game_instance_info_modal(ui, state, accent, actions);
     }
+    if state.main_menu.exit_menu_open {
+        render_exit_menu(ui, state, actions);
+    }
+    if state.main_menu.danger_menu_open {
+        home_dashboard::render_danger_menu(ui, state, actions);
+    }
 
     if has_active_modal(state) {
         state.main_menu.aas_preview_rendered = false;
@@ -642,12 +643,13 @@ pub fn render_main_menu(
     }
 }
 
-const SEARCH_SCOPE_PAGES: [(&str, &str); 5] = [
+const SEARCH_SCOPE_PAGES: [(&str, &str); 6] = [
     ("worlds", "dock.worlds"),
     ("avatars", "dock.avatars"),
     ("props", "dock.props"),
     ("friends", "dock.friends"),
     ("discover", "dock.discover"),
+    ("settings", "dock.settings"),
 ];
 
 fn is_scoped_page(tab: &str) -> bool {
@@ -778,12 +780,12 @@ pub(crate) fn seg_btn(
         .px(10.0)
         .py(0.0)
         .bg(if active {
-            tint_alpha(accent, 50)
+            crate::theme::tint_bg(accent, 50)
         } else {
             Color::TRANSPARENT
         })
         .hover_bg(if active {
-            tint_alpha(accent, 78)
+            crate::theme::tint_bg(accent, 78)
         } else {
             tile_idle_hover()
         })
@@ -818,7 +820,7 @@ fn render_main_header(
                         .h_frac(1.0)
                         .py(0.0)
                         .bg(Color::TRANSPARENT)
-                        .hover_bg(tint_alpha(accent, 52))
+                        .hover_bg(crate::theme::tint_bg(accent, 52))
                         .bevel_rounded(7.0, 1.2)
                         .clicked();
                 }
@@ -829,10 +831,11 @@ fn render_main_header(
                     _ => crate::i18n::t("mm.search_placeholder").into_owned(),
                 };
                 let mut inp = ui
-                    .input("mm_search_input", &mut state.main_menu.search_input)
+                    .input("mm_search_input", &mut state.main_menu.search_input).sz(crate::theme::fs(12.0))
                     .placeholder(&search_ph)
                     .bg(Color::TRANSPARENT)
                     .fg(TEXT_PRIMARY)
+                    .min_h(crate::theme::hit())
                     .grow(1.0);
                 let submitted = inp.submitted();
                 if state.host.is_vr && inp.clicked() {
@@ -859,7 +862,7 @@ fn render_main_header(
             })
             .align_center()
             .w(crate::theme::text_box(if local { 270.0 } else { 340.0 }))
-            .h(crate::theme::text_box(34.0).max(crate::widgets::MIN_HIT + 4.0))
+            .h(crate::theme::text_box(34.0).max(crate::theme::hit() + 4.0))
             .px(6.0)
             .py(0.0)
             .gap(4.0)
@@ -890,8 +893,8 @@ fn render_main_header(
             .w(crate::theme::text_box(34.0))
             .h(crate::theme::text_box(34.0))
             .py(0.0)
-            .bg(tint_alpha(mic_color, 28))
-            .hover_bg(tint_alpha(mic_color, 54))
+            .bg(crate::theme::tint_bg(mic_color, 28))
+            .hover_bg(crate::theme::tint_bg(mic_color, 54))
             .bd(1.0, tint_alpha(mic_color, 120))
             .bevel_rounded(9.0, 2.0);
         if mic_resp.hovered() {
@@ -968,7 +971,7 @@ fn render_main_header(
             .px(13.0)
             .py(0.0)
             .bg(if clock_open {
-                tint_alpha(accent, 42)
+                crate::theme::tint_bg(accent, 42)
             } else {
                 card_inner_bg()
             })
@@ -1017,7 +1020,7 @@ fn dock_nav_btn_gestures(
     let (bg, hover_bg, bd, fg, icon_col) = if active {
         (
             card_bg(),
-            tint_alpha(accent, 52),
+            crate::theme::tint_bg(accent, 52),
             tint_alpha(accent, 175),
             TEXT_PRIMARY,
             accent,
@@ -1102,8 +1105,8 @@ fn dock_exit_btn(
 ) -> bool {
     let (bg, hover_bg, bd, fg, icon_col) = if armed {
         (
-            tint_alpha(tone, 54),
-            tint_alpha(tone, 78),
+            crate::theme::tint_bg(tone, 54),
+            crate::theme::tint_bg(tone, 78),
             tint_alpha(tone, 195),
             TEXT_PRIMARY,
             tone,
@@ -1122,14 +1125,20 @@ fn dock_exit_btn(
         .tap_btn_with(id, |ui| {
             ui.row(|ui| {
                 icons::icon(ui, icon, 15.0).fg(icon_col);
-                ui.txt(label).sz(crate::theme::fs(12.0)).semibold().fg(fg);
+                if !label.is_empty() {
+                    ui.txt(label).sz(crate::theme::fs(12.0)).semibold().fg(fg);
+                }
             })
             .center()
             .grow(1.0)
             .gap(6.0);
         })
-        .min_w(crate::theme::text_box(72.0))
-        .h(crate::theme::text_box(32.0))
+        .min_w(if label.is_empty() {
+            crate::theme::hit()
+        } else {
+            crate::theme::text_box(72.0)
+        })
+        .h(crate::theme::hit())
         .px(9.0)
         .py(5.0)
         .bg(bg)
@@ -1152,7 +1161,7 @@ fn render_ext_tabs_hint(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    let clicked = ui
+    let body_clicked = ui
         .tap_btn_with("mm_ext_tabs_hint", |ui| {
             ui.row(|ui| {
                 icons::icon(ui, icons::BACK, 15.0).fg(accent);
@@ -1160,25 +1169,48 @@ fn render_ext_tabs_hint(
                     .sz(crate::theme::fs(11.5))
                     .semibold()
                     .fg(TEXT_PRIMARY);
-                icons::icon(ui, icons::CLOSE, 13.0).fg(TEXT_MUTED);
             })
             .center()
             .grow(1.0)
             .gap(8.0);
         })
         .center()
-        .h(crate::theme::text_box(32.0))
+        .h(crate::theme::hit())
         .px(12.0)
         .py(0.0)
-        .bg(tint_alpha(accent, 24))
-        .hover_bg(tint_alpha(accent, 52))
+        .bg(crate::theme::tint_bg(accent, 24))
+        .hover_bg(crate::theme::tint_bg(accent, 52))
         .bd(1.0, tint_alpha(accent, 140))
         .bevel_rounded(9.0, 1.6)
         .clicked();
-    if clicked {
-        push_click(actions);
-        state.main_menu.ext_tabs_hint_dismissed = true;
+    let close = ui
+        .tap_btn_with("mm_ext_tabs_hint_close", |ui| {
+            icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
+        })
+        .center()
+        .w(crate::theme::hit())
+        .h(crate::theme::hit())
+        .p(0.0)
+        .bg(tile_idle_bg())
+        .hover_bg(crate::theme::tint_bg(RED, 60))
+        .bd(1.0, border_subtle())
+        .bevel_rounded(9.0, 1.6);
+    if close.hovered() {
+        state.main_menu.hovered_tooltip = crate::i18n::t("common.close").into_owned();
     }
+    if body_clicked || close.clicked() {
+        push_click(actions);
+        dismiss_ext_tabs_hint(state, actions);
+    }
+}
+
+/// Hides the extension tab hint now and persists it so it never shows again.
+fn dismiss_ext_tabs_hint(state: &mut AppState, actions: &mut Vec<UiAction>) {
+    if state.main_menu.ext_tabs_hint_dismissed || state.host.ext_tabs_hint_seen {
+        return;
+    }
+    state.main_menu.ext_tabs_hint_dismissed = true;
+    actions.push(UiAction::DismissExtTabsHint);
 }
 
 fn dock_badge(ui: &mut UiContext, text: &str, color: Color) {
@@ -1205,7 +1237,7 @@ fn dock_nav_btn(
     let (bg, hover_bg, bd, fg, icon_col) = if active {
         (
             card_bg(),
-            tint_alpha(accent, 52),
+            crate::theme::tint_bg(accent, 52),
             tint_alpha(accent, 175),
             TEXT_PRIMARY,
             accent,
@@ -1258,7 +1290,7 @@ fn ext_folder_tab_btn(
     let (bg, hover_bg, bd, fg, icon_col) = if active {
         (
             card_bg(),
-            tint_alpha(accent, 52),
+            crate::theme::tint_bg(accent, 52),
             tint_alpha(accent, 175),
             TEXT_PRIMARY,
             accent,
@@ -1391,93 +1423,26 @@ fn render_main_top_navigation(
 
         ui.col(|_| {}).grow(1.0);
 
-        // Short labels keep both buttons inside the dock once the text-size setting grows
-        let compact = crate::theme::text_box(100.0) > 115.0;
-        let confirm_lbl = crate::i18n::t("dock.confirm_q");
-        let leave_armed = state.main_menu.leave_confirm;
-        let leave_lbl = if leave_armed {
-            confirm_lbl.clone()
-        } else if compact {
-            crate::i18n::t("mmchrome.leave_short")
+        let exit_open = state.main_menu.exit_menu_open;
+        let exit_lbl = crate::i18n::t("mmchrome.exit");
+        let exit_lbl = if dock_fits_exit_label(ui, exit_lbl.as_ref()) {
+            exit_lbl
         } else {
-            crate::i18n::t("mmchrome.leave_instance")
+            "".into()
         };
-        let leave_tip = crate::i18n::t(if leave_armed {
-            "mmchrome.leave_armed_tip"
-        } else {
-            "mmchrome.leave_tip"
-        });
+        let exit_tip = crate::i18n::t("mmchrome.exit_tip");
         if dock_exit_btn(
             ui,
             state,
-            "mm_dock_leave",
-            icons::LOGOUT,
-            leave_lbl.as_ref(),
-            leave_tip.as_ref(),
-            leave_armed,
-            AMBER,
-        ) {
-            if leave_armed {
-                state.main_menu.leave_confirm = false;
-                push_click(actions);
-                actions.push(UiAction::DisconnectInstance);
-            } else {
-                state.main_menu.leave_confirm = true;
-                state.main_menu.quit_confirm = false;
-                actions.push(UiAction::PlayUiSound {
-                    sound: String::from("Select"),
-                });
-            }
-        }
-
-        let quit_armed = state.main_menu.quit_confirm;
-        let quit_lbl = if quit_armed {
-            confirm_lbl
-        } else if compact {
-            crate::i18n::t("mmchrome.quit_short")
-        } else {
-            crate::i18n::t("mmchrome.quit_game")
-        };
-        let quit_tip = crate::i18n::t(if quit_armed {
-            "mmchrome.quit_armed_tip"
-        } else {
-            "mmchrome.quit_tip"
-        });
-        if dock_exit_btn(
-            ui,
-            state,
-            "mm_dock_quit",
+            "mm_dock_exit",
             POWER,
-            quit_lbl.as_ref(),
-            quit_tip.as_ref(),
-            quit_armed,
+            exit_lbl.as_ref(),
+            exit_tip.as_ref(),
+            exit_open,
             RED,
         ) {
-            if quit_armed {
-                state.main_menu.quit_confirm = false;
-                push_click(actions);
-                actions.push(UiAction::QuitApplication);
-            } else {
-                state.main_menu.quit_confirm = true;
-                state.main_menu.leave_confirm = false;
-                actions.push(UiAction::PlayUiSound {
-                    sound: String::from("Select"),
-                });
-            }
-        }
-
-        // Onboarding spotlights both exit buttons through one rect
-        let leave_rect = state.main_menu.spotlight_rects.get("mm_dock_leave").copied();
-        let quit_rect = state.main_menu.spotlight_rects.get("mm_dock_quit").copied();
-        if let (Some(a), Some(b)) = (leave_rect, quit_rect) {
-            let x = a.x.min(b.x);
-            let y = a.y.min(b.y);
-            let right = (a.x + a.w).max(b.x + b.w);
-            let bottom = (a.y + a.h).max(b.y + b.h);
-            state
-                .main_menu
-                .spotlight_rects
-                .insert("mm_dock_exit", lumenic::Rect::new(x, y, right - x, bottom - y));
+            push_click(actions);
+            set_exit_menu_open(state, !exit_open);
         }
     })
     .w_frac(1.0)
@@ -1488,6 +1453,182 @@ fn render_main_top_navigation(
     .prev_rect();
     if let Some(r) = dock_rect {
         state.main_menu.spotlight_rects.insert("mm_dock", r);
+    }
+}
+
+/// No text measurement API: estimate the dock's natural width (semibold ~0.6 em per Latin char,
+/// 1 em per CJK char) to decide whether the Exit button can keep its label.
+fn dock_fits_exit_label(ui: &UiContext, exit_lbl: &str) -> bool {
+    let em = crate::theme::fs(12.0);
+    let chrome = 18.0 + crate::theme::ic(15.0) + 6.0;
+    let btn_w = |label: &str| {
+        let text: f32 = label
+            .chars()
+            .map(|c| if (c as u32) >= 0x2E80 { em } else { em * 0.6 })
+            .sum();
+        (chrome + text).max(crate::theme::text_box(72.0))
+    };
+    let tabs = [
+        "dock.home",
+        "dock.friends",
+        "dock.avatars",
+        "dock.worlds",
+        "dock.props",
+        "dock.messages",
+        "dock.discover",
+        "dock.settings",
+    ];
+    let tabs_w: f32 = tabs.iter().map(|k| btn_w(crate::i18n::t(k).as_ref()) + 4.0).sum();
+    tabs_w + btn_w(exit_lbl) + 24.0 + 32.0 <= ui.viewport_size()[0]
+}
+
+fn set_exit_menu_open(state: &mut AppState, open: bool) {
+    state.main_menu.exit_menu_open = open;
+    if !open {
+        state.main_menu.leave_confirm = false;
+        state.main_menu.quit_confirm = false;
+    }
+}
+
+/// Exit popover under the dock Exit button. Each option arms on the first click and fires on the second.
+fn render_exit_menu(ui: &mut UiContext, state: &mut AppState, actions: &mut Vec<UiAction>) {
+    let Some(btn) = state.main_menu.spotlight_rects.get("mm_dock_exit").copied() else {
+        return;
+    };
+    let menu_w = crate::theme::text_box(250.0);
+    let (mx, my) = ((btn.x + btn.w - menu_w).max(8.0), btn.y + btn.h + 4.0);
+    let mut open = true;
+    let mut picked: Option<bool> = None;
+    let leave_armed = state.main_menu.leave_confirm;
+    let quit_armed = state.main_menu.quit_confirm;
+    let mut tip: Option<&'static str> = None;
+    // The transparent full-viewport catcher also covers the Exit button, so clicking it again closes the menu.
+    ui.overlay(|ui| {
+        ui.zstack(|ui| {
+            if ui
+                .btn_with("mm_exit_menu_dismiss", |_| {})
+                .w_frac(1.0)
+                .h_frac(1.0)
+                .bg(Color::TRANSPARENT)
+                .hover_bg(Color::TRANSPARENT)
+                .borderless()
+                .r(0.0)
+                .clicked()
+            {
+                push_click(actions);
+                open = false;
+            }
+            ui.col(|ui| {
+                for (quit, id, icon, label_key, tip_key, armed_key, armed, tone) in [
+                    (
+                        false,
+                        "mm_exit_leave",
+                        icons::LOGOUT,
+                        "mmchrome.leave_instance",
+                        "mmchrome.leave_tip",
+                        "mmchrome.leave_armed_tip",
+                        leave_armed,
+                        AMBER,
+                    ),
+                    (
+                        true,
+                        "mm_exit_quit",
+                        POWER,
+                        "mmchrome.quit_game",
+                        "mmchrome.quit_tip",
+                        "mmchrome.quit_armed_tip",
+                        quit_armed,
+                        RED,
+                    ),
+                ] {
+                    let resp = ui
+                        .tap_btn_with(id, |ui| {
+                            ui.row(|ui| {
+                                icons::icon(ui, icon, 17.0).fg(tone);
+                                ui.col(|ui| {
+                                    ui.txt(crate::i18n::t(label_key).as_ref())
+                                        .sz(crate::theme::fs(12.5))
+                                        .semibold()
+                                        .fg(TEXT_PRIMARY);
+                                    if armed {
+                                        ui.txt(crate::i18n::t(armed_key).as_ref())
+                                            .sz(crate::theme::fs(11.0))
+                                            .semibold()
+                                            .fg(tone)
+                                            .wrap();
+                                    }
+                                })
+                                .grow(1.0)
+                                .gap(2.0);
+                            })
+                            .align_center()
+                            .grow(1.0)
+                            .gap(10.0);
+                        })
+                        .w_frac(1.0)
+                        .min_h(crate::theme::hit())
+                        .px(12.0)
+                        .py(6.0)
+                        .bg(if armed {
+                            crate::theme::tint_bg(tone, 54)
+                        } else {
+                            tile_idle_bg()
+                        })
+                        .hover_bg(crate::theme::tint_bg(tone, 78))
+                        .bd(
+                            if armed { 1.5 } else { 1.0 },
+                            if armed { tint_alpha(tone, 195) } else { border_subtle() },
+                        )
+                        .bevel_rounded(7.0, 1.4);
+                    if resp.hovered() && !armed {
+                        tip = Some(tip_key);
+                    }
+                    if resp.clicked() {
+                        picked = Some(quit);
+                    }
+                }
+            })
+            .pos(mx, my)
+            .w(menu_w)
+            .p(6.0)
+            .gap(5.0)
+            .bg(card_bg())
+            .bd(1.0, border_subtle())
+            .bevel_rounded(10.0, 2.0)
+            .shadow(14.0, SHADOW_CARD);
+        })
+        .w_frac(1.0)
+        .h_frac(1.0);
+    })
+    .grow(1.0);
+
+    if let Some(key) = tip {
+        state.main_menu.hovered_tooltip = crate::i18n::t(key).into_owned();
+    }
+    match picked {
+        Some(false) if leave_armed => {
+            push_click(actions);
+            set_exit_menu_open(state, false);
+            actions.push(UiAction::DisconnectInstance);
+            return;
+        }
+        Some(true) if quit_armed => {
+            push_click(actions);
+            set_exit_menu_open(state, false);
+            actions.push(UiAction::QuitApplication);
+            return;
+        }
+        Some(quit) => {
+            state.main_menu.leave_confirm = !quit;
+            state.main_menu.quit_confirm = quit;
+            actions.push(UiAction::PlayUiSound {
+                sound: String::from("Select"),
+            });
+        }
+        None => {}
+    }
+    if !open {
+        set_exit_menu_open(state, false);
     }
 }
 
@@ -1632,8 +1773,8 @@ fn render_game_instance_info_modal(
                             })
                             .mt(6.0)
                             .py(7.0)
-                            .bg(tint_alpha(accent, 45))
-                            .hover_bg(tint_alpha(accent, 78))
+                            .bg(crate::theme::tint_bg(accent, 45))
+                            .hover_bg(crate::theme::tint_bg(accent, 78))
                             .bd(1.0, border_subtle())
                             .bevel_rounded(6.5, 1.3)
                             .clicked()

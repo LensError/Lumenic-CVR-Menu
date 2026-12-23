@@ -1,3 +1,4 @@
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, TextAlign, TextEditState, UiContext};
 
@@ -134,7 +135,7 @@ fn render_entry_row(
                     .w(66.0)
                     .py(6.0)
                     .bg(if active {
-                        tint_alpha(EMERALD, 45)
+                        crate::theme::tint_bg(EMERALD, 45)
                     } else {
                         tile_idle_bg()
                     })
@@ -278,7 +279,7 @@ fn render_entry_row(
 
                 let inp_id = format!("mm_uix_n_{full_key}");
                 let mut inp = ui
-                    .input(&inp_id, buf)
+                    .input(&inp_id, buf).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                     .w(116.0)
                     .bg(tile_idle_bg())
                     .fg(TEXT_PRIMARY);
@@ -305,8 +306,8 @@ fn render_entry_row(
                     })
                     .px(10.0)
                     .py(6.0)
-                    .bg(tint_alpha(accent, 48))
-                    .hover_bg(tint_alpha(accent, 80))
+                    .bg(crate::theme::tint_bg(accent, 48))
+                    .hover_bg(crate::theme::tint_bg(accent, 80))
                     .bd(1.0, border_subtle())
                     .bevel_rounded(5.5, 1.3)
                     .clicked();
@@ -371,7 +372,7 @@ fn render_entry_row(
                 ui.row(|ui| {
                     let inp_id = format!("mm_uix_t_{full_key}");
                     let mut inp = ui
-                        .input(&inp_id, buf)
+                        .input(&inp_id, buf).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                         .bg(tile_idle_bg())
                         .fg(TEXT_PRIMARY)
                         .grow(1.0);
@@ -398,8 +399,8 @@ fn render_entry_row(
                         })
                         .px(11.0)
                         .py(6.0)
-                        .bg(tint_alpha(accent, 48))
-                        .hover_bg(tint_alpha(accent, 80))
+                        .bg(crate::theme::tint_bg(accent, 48))
+                        .hover_bg(crate::theme::tint_bg(accent, 80))
                         .bd(1.0, border_subtle())
                         .bevel_rounded(5.5, 1.3)
                         .clicked();
@@ -463,7 +464,7 @@ fn render_entry_row(
                                 .px(8.0)
                                 .py(5.5)
                                 .bg(if active {
-                                    tint_alpha(accent, 52)
+                                    crate::theme::tint_bg(accent, 52)
                                 } else {
                                     tile_idle_bg()
                                 })
@@ -622,8 +623,8 @@ fn render_entry_row(
                     })
                     .px(12.0)
                     .py(6.5)
-                    .bg(tint_alpha(accent, 42))
-                    .hover_bg(tint_alpha(accent, 78))
+                    .bg(crate::theme::tint_bg(accent, 42))
+                    .hover_bg(crate::theme::tint_bg(accent, 78))
                     .bd(1.0, border_subtle())
                     .bevel_rounded(6.0, 1.3)
                     .clicked()
@@ -730,7 +731,7 @@ pub fn render_uix_mod_settings(
                             .px(9.0)
                             .py(4.5)
                             .bg(if active {
-                                tint_alpha(accent, 52)
+                                crate::theme::tint_bg(accent, 52)
                             } else {
                                 tile_idle_bg()
                             })
@@ -756,7 +757,7 @@ pub fn render_uix_mod_settings(
             ui.txt(&count_txt)
                 .sz(crate::theme::fs(11.0))
                 .fg(accent)
-                .bg(tint_alpha(accent, 30))
+                .bg(crate::theme::tint_bg(accent, 30))
                 .px(8.0)
                 .py(3.5)
                 .bevel_rounded(5.0, 1.3);
@@ -792,7 +793,7 @@ pub fn render_uix_mod_settings(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.0, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
 
         // =====================================================================
         // BODY: LEFT CATEGORY LIST | RIGHT SETTINGS ENTRIES
@@ -814,7 +815,7 @@ pub fn render_uix_mod_settings(
             .bg(card_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(10.5, 2.0)
-            .shadow(14.0, SHADOW_CARD);
+            .shadow(14.0, SHADOW_CARD).card_glow();
         } else {
             ui.row(|ui| {
                 // --- LEFT SIDEBAR: SEARCH + CATEGORY LIST ---
@@ -822,7 +823,7 @@ pub fn render_uix_mod_settings(
                     ui.row(|ui| {
                         icons::icon(ui, icons::SEARCH, 13.0).fg(accent);
                         let mut u_inp = ui
-                            .input("mm_uix_cat_search", &mut state.main_menu.uix_search_input)
+                            .input("mm_uix_cat_search", &mut state.main_menu.uix_search_input).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                             .placeholder("Search mods & settings...")
                             .bg(card_inner_bg())
                             .fg(TEXT_PRIMARY)
@@ -933,7 +934,7 @@ pub fn render_uix_mod_settings(
                                     .px(8.0)
                                     .py(6.5)
                                     .bg(if active {
-                                        tint_alpha(cat_accent, 42)
+                                        crate::theme::tint_bg(cat_accent, 42)
                                     } else {
                                         card_inner_bg()
                                     })
@@ -956,8 +957,7 @@ pub fn render_uix_mod_settings(
                         }
                     })
                     .grow(1.0)
-                    .gap(5.0)
-                    .no_scrollbar();
+                    .gap(5.0);
                 })
                 .w(276.0)
                 .h_frac(1.0)
@@ -966,7 +966,7 @@ pub fn render_uix_mod_settings(
                 .bg(card_bg())
                 .bd(1.0, border_subtle())
                 .bevel_rounded(10.5, 2.0)
-                .shadow(14.0, SHADOW_CARD);
+                .shadow(14.0, SHADOW_CARD).card_glow();
 
                 // --- RIGHT PANEL: SELECTED CATEGORY ENTRIES + CUSTOM CONTROLS ---
                 let selected_cat = state
@@ -1248,7 +1248,7 @@ pub fn render_uix_mod_settings(
                                                     .w(66.0)
                                                     .py(6.0)
                                                     .bg(if active {
-                                                        tint_alpha(EMERALD, 45)
+                                                        crate::theme::tint_bg(EMERALD, 45)
                                                     } else {
                                                         tile_idle_bg()
                                                     })
@@ -1295,8 +1295,7 @@ pub fn render_uix_mod_settings(
                             }
                         })
                         .grow(1.0)
-                        .gap(8.0)
-                        .no_scrollbar();
+                        .gap(8.0);
                     } else {
                         ui.col(|ui| {
                             ui.txt("Select a mod category from the left.")
@@ -1314,7 +1313,7 @@ pub fn render_uix_mod_settings(
                 .bg(card_bg())
                 .bd(1.0, border_subtle())
                 .bevel_rounded(10.5, 2.0)
-                .shadow(14.0, SHADOW_CARD);
+                .shadow(14.0, SHADOW_CARD).card_glow();
             })
             .grow(1.0)
             .gap(10.0);

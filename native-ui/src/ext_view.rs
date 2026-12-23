@@ -18,10 +18,10 @@ fn apply_style<'a>(
     accent: Color,
 ) -> StyleBuilder<'a> {
     if let Some(v) = st.w {
-        sb = sb.w(v);
+        sb = sb.w(crate::theme::text_box(v));
     }
     if let Some(v) = st.h {
-        sb = sb.h(v);
+        sb = sb.h(crate::theme::text_box(v));
     }
     if let Some(v) = st.w_frac {
         sb = sb.w_frac(v);
@@ -30,16 +30,16 @@ fn apply_style<'a>(
         sb = sb.h_frac(v);
     }
     if let Some(v) = st.min_w {
-        sb = sb.min_w(v);
+        sb = sb.min_w(crate::theme::text_box(v));
     }
     if let Some(v) = st.max_w {
-        sb = sb.max_w(v);
+        sb = sb.max_w(crate::theme::text_box(v));
     }
     if let Some(v) = st.min_h {
-        sb = sb.min_h(v);
+        sb = sb.min_h(crate::theme::text_box(v));
     }
     if let Some(v) = st.max_h {
-        sb = sb.max_h(v);
+        sb = sb.max_h(crate::theme::text_box(v));
     }
     if let Some(v) = st.grow {
         sb = sb.grow(v);
@@ -197,7 +197,7 @@ pub fn render_ext_page(
                         .px(pad(9.0))
                         .py(pad(5.0))
                         .bg(tile_idle_bg())
-                        .hover_bg(tint_alpha(accent, 75))
+                        .hover_bg(crate::theme::tint_bg(accent, 75))
                         .bd(1.0, border_subtle())
                         .bevel_rounded(rad(6.2), bev(1.3))
                         .clicked()
@@ -799,7 +799,7 @@ pub fn render_ext_node(
                 .gap(sp(4.0))
                 .px(pad(7.0))
                 .py(pad(2.5))
-                .bg(tint_alpha(tint, 44))
+                .bg(crate::theme::tint_bg(tint, 44))
                 .bd(1.0, tint_alpha(tint, 155))
                 .bevel_rounded(rad(5.0), bev(1.2));
             let _ = apply_style(sb, &node.style, accent);
@@ -836,22 +836,22 @@ pub fn render_ext_node(
                 )
             } else if node.active || node.variant == "accent" {
                 (
-                    tint_alpha(accent, 52),
-                    tint_alpha(accent, 82),
+                    crate::theme::tint_bg(accent, 52),
+                    crate::theme::tint_bg(accent, 82),
                     tint_alpha(accent, 195),
                     text_primary(),
                 )
             } else if node.variant == "danger" {
                 (
-                    tint_alpha(RED, 48),
-                    tint_alpha(RED, 78),
+                    crate::theme::tint_bg(RED, 48),
+                    crate::theme::tint_bg(RED, 78),
                     tint_alpha(RED, 185),
                     text_primary(),
                 )
             } else if node.variant == "emerald" {
                 (
-                    tint_alpha(EMERALD, 48),
-                    tint_alpha(EMERALD, 78),
+                    crate::theme::tint_bg(EMERALD, 48),
+                    crate::theme::tint_bg(EMERALD, 78),
                     tint_alpha(EMERALD, 185),
                     text_primary(),
                 )
@@ -916,14 +916,14 @@ pub fn render_ext_node(
                 .opacity(if node.disabled { 0.52 } else { 1.0 });
 
             let st = &node.style;
-            if let Some(v) = st.w { sb = sb.w(v); }
-            if let Some(v) = st.h { sb = sb.h(v); }
+            if let Some(v) = st.w { sb = sb.w(crate::theme::text_box(v)); }
+            if let Some(v) = st.h { sb = sb.h(crate::theme::text_box(v)); }
             if let Some(v) = st.w_frac { sb = sb.w_frac(v); }
             if let Some(v) = st.h_frac { sb = sb.h_frac(v); }
-            if let Some(v) = st.min_w { sb = sb.min_w(v); }
-            if let Some(v) = st.max_w { sb = sb.max_w(v); }
-            if let Some(v) = st.min_h { sb = sb.min_h(v); }
-            if let Some(v) = st.max_h { sb = sb.max_h(v); }
+            if let Some(v) = st.min_w { sb = sb.min_w(crate::theme::text_box(v)); }
+            if let Some(v) = st.max_w { sb = sb.max_w(crate::theme::text_box(v)); }
+            if let Some(v) = st.min_h { sb = sb.min_h(crate::theme::text_box(v)); }
+            if let Some(v) = st.max_h { sb = sb.max_h(crate::theme::text_box(v)); }
             if let Some(v) = st.grow { sb = sb.grow(v); }
             if let Some(v) = st.p { sb = sb.p(pad(v)); }
             if let Some(v) = st.px { sb = sb.px(pad(v)); }
@@ -1027,11 +1027,11 @@ pub fn render_ext_node(
                                 .grow(1.0);
                         })
                         .min_w(50.0)
-                        .min_h(crate::widgets::MIN_HIT)
+                        .min_h(crate::theme::hit())
                         .px(pad(8.0))
                         .center()
                         .bg(if node.active {
-                            tint_alpha(EMERALD, 45)
+                            crate::theme::tint_bg(EMERALD, 45)
                         } else {
                             tile_idle_bg()
                         })
@@ -1199,6 +1199,7 @@ pub fn render_ext_node(
             } else {
                 ui.input(&widget_id, &mut slot.edit)
             }
+            .sz(crate::theme::fs(12.0))
             .bg(card_inner_bg())
             .fg(text_primary())
             .bd(1.0, border_subtle())
@@ -1207,12 +1208,12 @@ pub fn render_ext_node(
             if !node.placeholder.is_empty() {
                 sb = sb.placeholder(&node.placeholder);
             }
-            if let Some(v) = node.style.w { sb = sb.w(v); }
-            if let Some(v) = node.style.h { sb = sb.h(v); }
+            if let Some(v) = node.style.w { sb = sb.w(crate::theme::text_box(v)); }
+            if let Some(v) = node.style.h { sb = sb.h(crate::theme::text_box(v)); }
             if let Some(v) = node.style.w_frac { sb = sb.w_frac(v); }
             if let Some(v) = node.style.h_frac { sb = sb.h_frac(v); }
-            if let Some(v) = node.style.min_w { sb = sb.min_w(v); }
-            if let Some(v) = node.style.max_w { sb = sb.max_w(v); }
+            if let Some(v) = node.style.min_w { sb = sb.min_w(crate::theme::text_box(v)); }
+            if let Some(v) = node.style.max_w { sb = sb.max_w(crate::theme::text_box(v)); }
             if let Some(v) = node.style.grow { sb = sb.grow(v); }
             if let Some(c) = resolve_color_token(&node.style.bg, accent) { sb = sb.bg(c); }
             if let Some(op) = node.style.opacity { sb = sb.opacity(op.clamp(0.0, 1.0)); }
@@ -1359,7 +1360,7 @@ pub fn render_ext_node(
                             .py(pad(5.5))
                             .px(pad(11.0))
                             .bg(if is_sel {
-                                tint_alpha(accent, 52)
+                                crate::theme::tint_bg(accent, 52)
                             } else {
                                 tile_idle_bg()
                             })
@@ -1429,10 +1430,10 @@ fn build_dropdown_style(ov: Option<&ExtDropdownStyle>, accent: Color) -> Dropdow
             ds = ds.r(rad(r));
         }
         if let Some(v) = o.max_h {
-            ds = ds.max_h(v);
+            ds = ds.max_h(crate::theme::text_box(v));
         }
         if let Some(v) = o.min_w {
-            ds = ds.min_w(v);
+            ds = ds.min_w(crate::theme::text_box(v));
         }
         if let Some(v) = o.padding {
             ds = ds.p(pad(v));

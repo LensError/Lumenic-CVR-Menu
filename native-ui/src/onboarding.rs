@@ -1,3 +1,4 @@
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, Rect, TextAlign, UiContext};
 
@@ -258,7 +259,7 @@ fn centered_modal_shell(
                     .bg(card_bg())
                     .bd(1.5, border_subtle())
                     .bevel_rounded(12.0, 2.2)
-                    .shadow(24.0, SHADOW_CARD);
+                    .shadow(24.0, SHADOW_CARD).card_glow();
                 ui.col(|_| {}).grow(1.0);
             })
             .align_center();
@@ -348,7 +349,7 @@ fn render_language_stage(
                                         .fg(accent)
                                         .px(6.0)
                                         .py(2.0)
-                                        .bg(tint_alpha(accent, 34))
+                                        .bg(crate::theme::tint_bg(accent, 34))
                                         .bd(1.0, border_subtle())
                                         .r(4.0);
                                 } else if !loc.native_validated {
@@ -359,7 +360,7 @@ fn render_language_stage(
                                         .fg(AMBER)
                                         .px(6.0)
                                         .py(2.0)
-                                        .bg(tint_alpha(AMBER, 34))
+                                        .bg(crate::theme::tint_bg(AMBER, 34))
                                         .bd(1.0, tint_alpha(AMBER, 110))
                                         .r(4.0);
                                 }
@@ -372,7 +373,7 @@ fn render_language_stage(
                         .px(12.0)
                         .py(9.0)
                         .bg(if is_active {
-                            tint_alpha(accent, 52)
+                            crate::theme::tint_bg(accent, 52)
                         } else {
                             tile_idle_bg()
                         })
@@ -412,7 +413,7 @@ fn render_language_stage(
         .px(10.0)
         .py(6.0)
         .gap(7.0)
-        .bg(tint_alpha(AMBER, 22))
+        .bg(crate::theme::tint_bg(AMBER, 22))
         .bd(1.0, tint_alpha(AMBER, 95))
         .bevel_rounded(6.5, 1.2);
 
@@ -455,8 +456,8 @@ fn render_language_stage(
                 })
                 .px(22.0)
                 .py(9.0)
-                .bg(tint_alpha(accent, 65))
-                .hover_bg(tint_alpha(accent, 98))
+                .bg(crate::theme::tint_bg(accent, 65))
+                .hover_bg(crate::theme::tint_bg(accent, 98))
                 .bd(1.5, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
@@ -514,7 +515,9 @@ fn render_disclaimer_stage(
                 ui.txt(warn_title.as_ref())
                     .sz(crate::theme::fs(12.0))
                     .bold()
-                    .fg(AMBER);
+                    .fg(AMBER)
+                    .wrap()
+                    .grow(1.0);
             })
             .align_center()
             .gap(6.0);
@@ -527,7 +530,7 @@ fn render_disclaimer_stage(
         })
         .p(11.0)
         .gap(6.0)
-        .bg(tint_alpha(AMBER, 30))
+        .bg(crate::theme::tint_bg(AMBER, 30))
         .bd(1.5, tint_alpha(AMBER, 190))
         .bevel_rounded(8.0, 1.5);
 
@@ -613,8 +616,8 @@ fn render_disclaimer_stage(
                 })
                 .grow(1.0)
                 .py(9.0)
-                .bg(tint_alpha(accent, 65))
-                .hover_bg(tint_alpha(accent, 98))
+                .bg(crate::theme::tint_bg(accent, 65))
+                .hover_bg(crate::theme::tint_bg(accent, 98))
                 .bd(1.5, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
@@ -675,7 +678,7 @@ fn quick_toggle_row(
                 .px(8.0)
                 .py(3.0)
                 .bg(if active {
-                    tint_alpha(EMERALD, 42)
+                    crate::theme::tint_bg(EMERALD, 42)
                 } else {
                     tile_idle_bg()
                 })
@@ -745,7 +748,7 @@ fn render_quick_settings_stage(
                 .fg(accent)
                 .px(8.0)
                 .py(3.5)
-                .bg(tint_alpha(accent, 34))
+                .bg(crate::theme::tint_bg(accent, 34))
                 .bd(1.0, border_subtle())
                 .bevel_rounded(5.0, 1.2);
         })
@@ -763,7 +766,7 @@ fn render_quick_settings_stage(
                         .semibold()
                         .fg(TEXT_PRIMARY)
                         .min_w(120.0);
-                    for (pct, lbl) in [(75, "75%"), (100, "100%"), (125, "125%"), (150, "150%")] {
+                    for (pct, lbl) in [(80, "80%"), (100, "100%"), (120, "120%"), (140, "140%")] {
                         let active = (cur_pct - pct).abs() <= 2;
                         if ui
                             .tap_btn_with(&format!("mm_ob_ts_{pct}"), |ui| {
@@ -777,7 +780,7 @@ fn render_quick_settings_stage(
                             .grow(1.0)
                             .py(5.5)
                             .bg(if active {
-                                tint_alpha(accent, 52)
+                                crate::theme::tint_bg(accent, 52)
                             } else {
                                 tile_idle_bg()
                             })
@@ -933,7 +936,7 @@ fn render_quick_settings_stage(
                             .grow(1.0)
                             .py(5.5)
                             .bg(if active {
-                                tint_alpha(accent, 52)
+                                crate::theme::tint_bg(accent, 52)
                             } else {
                                 tile_idle_bg()
                             })
@@ -1128,8 +1131,8 @@ fn render_quick_settings_stage(
                 })
                 .px(24.0)
                 .py(8.5)
-                .bg(tint_alpha(accent, 65))
-                .hover_bg(tint_alpha(accent, 98))
+                .bg(crate::theme::tint_bg(accent, 65))
+                .hover_bg(crate::theme::tint_bg(accent, 98))
                 .bd(1.5, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
@@ -1245,8 +1248,8 @@ fn render_tour_offer_stage(
                 })
                 .grow(1.0)
                 .py(9.0)
-                .bg(tint_alpha(accent, 65))
-                .hover_bg(tint_alpha(accent, 98))
+                .bg(crate::theme::tint_bg(accent, 65))
+                .hover_bg(crate::theme::tint_bg(accent, 98))
                 .bd(1.5, border_subtle())
                 .bevel_rounded(6.5, 1.3)
                 .clicked()
@@ -1334,7 +1337,9 @@ fn render_spotlight_tour(
     let gesture = step.gesture_key.map(crate::i18n::t);
 
     if let Some(tr) = target_rect {
-        let card_w = 380.0_f32.min((vw - 32.0).max(260.0));
+        let card_w = (380.0 * crate::theme::font_scale() / crate::theme::BASE_UI_SCALE)
+            .max(380.0)
+            .min((vw - 32.0).max(260.0));
         let est_h = 215.0_f32;
         let gap = 14.0_f32;
         let margin = 16.0_f32;
@@ -1451,7 +1456,7 @@ fn render_spotlight_tour(
             .bg(card_bg())
             .bd(1.5, border_subtle())
             .bevel_rounded(11.0, 2.0)
-            .shadow(22.0, SHADOW_CARD);
+            .shadow(22.0, SHADOW_CARD).card_glow();
         });
     } else {
         centered_modal_shell(ui, "mm_tour_center", 480.0, 178, accent, |ui| {
@@ -1534,7 +1539,7 @@ fn render_tour_callout_contents(
             .fg(accent)
             .px(7.0)
             .py(2.5)
-            .bg(tint_alpha(accent, 34))
+            .bg(crate::theme::tint_bg(accent, 34))
             .bd(1.0, border_subtle())
             .bevel_rounded(4.5, 1.1);
 
@@ -1545,7 +1550,7 @@ fn render_tour_callout_contents(
                 .fg(AMBER)
                 .px(7.0)
                 .py(2.5)
-                .bg(tint_alpha(AMBER, 34))
+                .bg(crate::theme::tint_bg(AMBER, 34))
                 .bd(1.0, tint_alpha(AMBER, 120))
                 .bevel_rounded(4.5, 1.1);
         }
@@ -1628,8 +1633,8 @@ fn render_tour_callout_contents(
             })
             .px(18.0)
             .py(7.0)
-            .bg(tint_alpha(accent, 65))
-            .hover_bg(tint_alpha(accent, 98))
+            .bg(crate::theme::tint_bg(accent, 65))
+            .hover_bg(crate::theme::tint_bg(accent, 98))
             .bd(1.5, border_subtle())
             .bevel_rounded(6.0, 1.3)
             .clicked()

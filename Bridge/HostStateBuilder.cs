@@ -229,6 +229,7 @@ internal sealed class HostStateBuilder
         public float vr_quick_menu_scale;
         public bool disclaimer_accepted;
         public bool onboarding_completed;
+        public bool ext_tabs_hint_seen;
         public string ui_language;
         public bool show_whats_new;
         public UpdateStatusDto update_status;
@@ -455,7 +456,11 @@ internal sealed class HostStateBuilder
         {
             if ((mainVisible || quickVisible) && ((dirty & StateDomain.AvatarSettings) != 0 || string.IsNullOrEmpty(_lastAvatarSettingsJson)))
             {
-                string avatarJson = SerializeSnapshot(AvatarSettingsBridge.BuildSnapshot());
+                string avatarImageUrl = quickVisible ? AvatarSettingsBridge.CurrentAvatarImageUrl() : string.Empty;
+                string avatarImageKey = images != null && !string.IsNullOrWhiteSpace(avatarImageUrl)
+                    ? images.RequestThumbnail(NativeBridge.SurfaceQuick, avatarImageUrl)
+                    : string.Empty;
+                string avatarJson = SerializeSnapshot(AvatarSettingsBridge.BuildSnapshot(avatarImageKey));
                 PushIfChanged(bridge, NativeBridge.DomainAvatarSettings, "AvatarSettings", avatarJson, ref _lastAvatarSettingsJson);
             }
         }
@@ -750,6 +755,7 @@ internal sealed class HostStateBuilder
             vr_quick_menu_scale = Settings.VrQuickMenuScale,
             disclaimer_accepted = Settings.DisclaimerAccepted,
             onboarding_completed = Settings.OnboardingCompleted,
+            ext_tabs_hint_seen = Settings.ExtTabsHintSeen,
             ui_language = Settings.UiLanguage,
             show_whats_new = !string.Equals(Settings.LastSeenVersion, LumenicMenuMod.ModVersion, StringComparison.OrdinalIgnoreCase),
             update_status = mod.Updates?.BuildSnapshot() ?? new UpdateStatusDto { current_version = LumenicMenuMod.ModVersion },

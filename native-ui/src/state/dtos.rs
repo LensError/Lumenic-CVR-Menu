@@ -566,6 +566,8 @@ pub struct AvatarSettingsSnapshot {
     pub scaling_allowed: bool,
     pub entries: Vec<AvatarSettingEntry>,
     pub profiles: Vec<String>,
+    /// Quick-surface thumbnail of the local avatar (empty until fetched).
+    pub image_key: String,
 }
 
 impl Default for AvatarSettingsSnapshot {
@@ -582,6 +584,7 @@ impl Default for AvatarSettingsSnapshot {
             scaling_allowed: true,
             entries: Vec::new(),
             profiles: Vec::new(),
+            image_key: String::new(),
         }
     }
 }

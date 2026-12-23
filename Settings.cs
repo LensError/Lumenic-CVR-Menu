@@ -13,6 +13,7 @@ internal static class Settings
     private static MelonPreferences_Entry<bool> _enableHud;
     private static MelonPreferences_Entry<int> _maxRefreshHz;
     private static MelonPreferences_Entry<float> _fontScale;
+    private static MelonPreferences_Entry<int> _fontScaleBaseline;
     private static MelonPreferences_Entry<float> _desktopScrollMultiplier;
     private static MelonPreferences_Entry<float> _vrScrollMultiplier;
     private static MelonPreferences_Entry<float> _hudSpreadDesktop;
@@ -43,6 +44,7 @@ internal static class Settings
     private static MelonPreferences_Entry<float> _vrQuickMenuScale;
     private static MelonPreferences_Entry<bool> _disclaimerAccepted;
     private static MelonPreferences_Entry<bool> _onboardingCompleted;
+    private static MelonPreferences_Entry<bool> _extTabsHintSeen;
     private static MelonPreferences_Entry<string> _uiLanguage;
     private static MelonPreferences_Entry<string> _lastSeenVersion;
     private static MelonPreferences_Entry<string> _dismissedUpdateVersion;
@@ -111,6 +113,7 @@ internal static class Settings
     public static float VrQuickMenuScale => Mathf.Clamp(_vrQuickMenuScale?.Value ?? 1.0f, 0.70f, 1.50f);
     public static bool DisclaimerAccepted => _disclaimerAccepted?.Value ?? false;
     public static bool OnboardingCompleted => _onboardingCompleted?.Value ?? false;
+    public static bool ExtTabsHintSeen => _extTabsHintSeen?.Value ?? false;
     public static string UiLanguage => string.IsNullOrWhiteSpace(_uiLanguage?.Value) ? "en" : _uiLanguage.Value.Trim();
     public static string LastSeenVersion => _lastSeenVersion?.Value ?? string.Empty;
     public static string DismissedUpdateVersion => _dismissedUpdateVersion?.Value ?? string.Empty;
@@ -166,7 +169,21 @@ internal static class Settings
             "FontScale",
             1.0f,
             "Text Size",
-            "Global text size multiplier across Lumenic menus (presets: 75%, 100%, 125%, 150%; range 0.5-2.5).");
+            "Global text size multiplier across Lumenic menus (presets: 80%, 100%, 120%, 140%; range 0.5-2.5).");
+
+        // 100% was rebased to the old 125% look; saved sizes from before keep their on-screen size.
+        _fontScaleBaseline = CreateHiddenEntry(
+            "FontScaleBaseline",
+            0,
+            "Text Size Baseline",
+            "Internal migration marker for the Text Size rebase.");
+        if (_fontScaleBaseline.Value < 1)
+        {
+            if (Math.Abs(_fontScale.Value - 1.0f) > 0.001f)
+                _fontScale.Value = Mathf.Clamp(Mathf.Round(_fontScale.Value / 1.25f * 20f) / 20f, 0.5f, 2.5f);
+            _fontScaleBaseline.Value = 1;
+            ScheduleSave();
+        }
 
         _desktopScrollMultiplier = CreateHiddenEntry(
             "DesktopScrollMultiplier",
@@ -308,6 +325,12 @@ internal static class Settings
             false,
             "Onboarding Completed",
             "Tracks whether the LumenicMenu onboarding wizard and guided tour have been completed or skipped.");
+
+        _extTabsHintSeen = CreateHiddenEntry(
+            "ExtTabsHintSeen",
+            false,
+            "Extension Tabs Hint Seen",
+            "Tracks whether the Main Menu hint pointing at the mod and extension tabs has been dismissed.");
 
         _uiLanguage = CreateHiddenEntry(
             "UiLanguage",
@@ -506,6 +529,7 @@ internal static class Settings
     public static void SetVrQuickMenuScale(float value) => SetFloat(_vrQuickMenuScale, Mathf.Round(value * 20f) / 20f, 0.7f, 1.5f);
     public static void SetDisclaimerAccepted(bool value) => SetBool(_disclaimerAccepted, value);
     public static void SetOnboardingCompleted(bool value) => SetBool(_onboardingCompleted, value);
+    public static void SetExtTabsHintSeen(bool value) => SetBool(_extTabsHintSeen, value);
     public static void SetUiLanguage(string code)
     {
         string normalized = string.IsNullOrWhiteSpace(code) ? "en" : code.Trim();

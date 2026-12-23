@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use lumenic::{App, Color, LoopMode, OffscreenHost, OffscreenSurfaceConfig, UiContext, WindowConfig};
 use lumenic_cvr_ui::main_menu::render_main_menu;
 use lumenic_cvr_ui::mock_data::{
-    build_mock_host, find_content_name, mock_content_detail, mock_uilib_mod_page, mock_user_content,
-    mock_user_detail,
+    build_mock_host, find_content_name, mock_content_detail, mock_uilib_mod_page,
+    mock_uilib_player_page, mock_user_content, mock_user_detail,
 };
 use lumenic_cvr_ui::quick_menu::render_quick_menu;
 use lumenic_cvr_ui::state::{
@@ -50,6 +50,31 @@ const DEMO_ART_PALETTES: [([u8; 3], [u8; 3]); 3] = [
     ([16, 185, 129], [30, 64, 175]),
 ];
 
+// Curated atmospheric palettes (sky top, sky horizon, foreground silhouette, warm/accent glow).
+const SCENE_PALETTES: [([u8; 3], [u8; 3], [u8; 3], [u8; 3]); 12] = [
+    ([18, 26, 46], [56, 78, 112], [14, 18, 28], [248, 186, 116]),   // Obsidian evening
+    ([24, 38, 52], [72, 108, 124], [18, 24, 30], [186, 224, 236]),  // Rainy slate
+    ([20, 18, 44], [86, 42, 110], [12, 12, 22], [255, 110, 168]),   // Arcade dusk
+    ([42, 30, 22], [116, 82, 54], [24, 18, 14], [252, 206, 134]),   // Warm timber
+    ([10, 16, 30], [32, 58, 96], [10, 14, 22], [130, 210, 255]),    // Orbital blue
+    ([26, 42, 68], [132, 168, 204], [22, 30, 44], [240, 246, 255]), // Alpine snow
+    ([28, 44, 54], [126, 148, 152], [20, 28, 34], [246, 198, 136]), // Harbor fog
+    ([32, 46, 36], [94, 128, 92], [18, 26, 20], [234, 222, 174]),   // Cedar & fern
+    ([36, 22, 38], [166, 86, 74], [22, 16, 24], [255, 196, 122]),   // Diner sunset
+    ([18, 30, 40], [54, 98, 112], [14, 22, 28], [164, 232, 212]),   // Nordic fjord
+    ([48, 34, 28], [186, 122, 76], [28, 20, 18], [255, 226, 164]),  // Desert dusk
+    ([22, 24, 32], [68, 74, 92], [16, 18, 24], [238, 162, 92]),     // Industrial studio
+];
+
+fn lerp_rgb(a: [u8; 3], b: [u8; 3], t: f32) -> [f32; 3] {
+    let t = t.clamp(0.0, 1.0);
+    [
+        a[0] as f32 * (1.0 - t) + b[0] as f32 * t,
+        a[1] as f32 * (1.0 - t) + b[1] as f32 * t,
+        a[2] as f32 * (1.0 - t) + b[2] as f32 * t,
+    ]
+}
+
 fn mock_art_rgba(track: usize, size: u32) -> Vec<u8> {
     let (a, b) = DEMO_ART_PALETTES[track % DEMO_ART_PALETTES.len()];
     let half = size as f32 * 0.5;
@@ -72,19 +97,53 @@ fn mock_art_rgba(track: usize, size: u32) -> Vec<u8> {
 }
 
 fn mock_pfp_rgba(index: usize, size: u32) -> Vec<u8> {
-    let (a, b) = DEMO_ART_PALETTES[(index + 1) % DEMO_ART_PALETTES.len()];
-    let half = size as f32 * 0.5;
+    let (top, mid, fg, glow) = SCENE_PALETTES[(index * 5 + 1) % SCENE_PALETTES.len()];
+    let s = size as f32;
+    let half = s * 0.5;
+    let style = index % 4;
     let mut rgba = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
         for x in 0..size {
-            let t = y as f32 / size as f32;
-            let dx = x as f32 - half;
-            let head = ((dx).powi(2) + (y as f32 - half * 0.82).powi(2)).sqrt() < half * 0.34;
-            let body = y as f32 > half * 1.3 && dx.abs() < half * 0.7 - (y as f32 - half * 1.3) * 0.25;
-            let shade = if head || body { 0.0 } else { 1.0 };
+            let nx = (x as f32 - half) / half;
+            let ny = (y as f32 - half) / half;
+            let t = (y as f32 / s + x as f32 / s * 0.25).clamp(0.0, 1.0);
+            let mut col = lerp_rgb(top, mid, t);
+
+            // Soft radial studio backlight behind silhouette.
+            let r_back = ((nx + 0.08 * ((index % 3) as f32 - 1.0)).powi(2) + (ny + 0.12).powi(2)).sqrt();
+            let halo = (1.0 - r_back * 0.9).clamp(0.0, 1.0).powi(2) * 0.42;
             for c in 0..3 {
-                let bg = a[c] as f32 * (1.0 - t) + b[c] as f32 * t;
-                let v = bg * shade + 235.0 * (1.0 - shade);
+                col[c] = col[c] * (1.0 - halo) + glow[c] as f32 * halo;
+            }
+
+            // Subtle geometric ring for variety.
+            if style == 1 || style == 3 {
+                let ring = (1.0 - ((r_back - 0.72).abs() / 0.045)).clamp(0.0, 1.0) * 0.22;
+                for c in 0..3 {
+                    col[c] += glow[c] as f32 * ring;
+                }
+            }
+
+            // Clean stylized portrait silhouette (head + shoulders + subtle rim).
+            let head_r = if style == 2 { 0.30 } else { 0.28 };
+            let head_d = (nx.powi(2) + (ny + 0.16).powi(2)).sqrt();
+            let in_head = head_d < head_r;
+            let shoulder_w = 0.68 - ((ny - 0.22).max(0.0) * 0.22);
+            let in_body = ny > 0.20 && (nx / shoulder_w.max(0.1)).powi(2) + ((ny - 0.92) / 0.72).powi(2) < 1.0;
+
+            if in_head || in_body {
+                let rim = if in_head {
+                    ((head_d / head_r).powi(3) * 0.35).clamp(0.0, 0.45)
+                } else {
+                    ((1.0 - (ny - 0.20).clamp(0.0, 0.8)) * 0.18).clamp(0.0, 0.25)
+                };
+                for c in 0..3 {
+                    let base = fg[c] as f32 * 0.85 + 28.0;
+                    col[c] = base * (1.0 - rim) + glow[c] as f32 * rim;
+                }
+            }
+
+            for v in col {
                 rgba.push(v.clamp(0.0, 255.0) as u8);
             }
             rgba.push(255);
@@ -94,24 +153,135 @@ fn mock_pfp_rgba(index: usize, size: u32) -> Vec<u8> {
 }
 
 fn mock_world_rgba(index: usize, width: u32, height: u32) -> Vec<u8> {
-    let (a, b) = DEMO_ART_PALETTES[index % DEMO_ART_PALETTES.len()];
+    let (top, hor, fg, glow) = SCENE_PALETTES[index % SCENE_PALETTES.len()];
+    let archetype = index % 6;
+    let w = width as f32;
+    let h = height as f32;
+    let phase = (index as f32) * 1.37;
     let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+
     for y in 0..height {
+        let ny = y as f32 / h;
         for x in 0..width {
-            let t = y as f32 / height as f32;
-            let sun = ((x as f32 - width as f32 * 0.7).powi(2) + (y as f32 - height as f32 * 0.35).powi(2)).sqrt()
-                < height as f32 * 0.16;
-            let ridge = height as f32 * (0.62 + 0.12 * ((x as f32 / width as f32) * 9.0).sin());
-            let ground = y as f32 > ridge;
+            let nx = x as f32 / w;
+            let mut col = lerp_rgb(top, hor, ny.powf(0.85));
+
+            // Soft sun / moon / horizon glow
+            let sx = 0.25 + ((index * 37) % 55) as f32 / 100.0;
+            let sy = 0.26 + ((index * 19) % 24) as f32 / 100.0;
+            let sd = ((nx - sx).powi(2) + (ny - sy).powi(2)).sqrt();
+            let halo = (1.0 - sd * 2.1).clamp(0.0, 1.0).powi(2) * 0.55;
             for c in 0..3 {
-                let sky = a[c] as f32 * (1.0 - t) + b[c] as f32 * t;
-                let v = if sun {
-                    250.0
-                } else if ground {
-                    sky * 0.35
-                } else {
-                    sky
-                };
+                col[c] = col[c] * (1.0 - halo) + glow[c] as f32 * halo;
+            }
+            if sd < 0.085 && archetype != 1 {
+                for c in 0..3 {
+                    col[c] = col[c] * 0.25 + glow[c] as f32 * 0.75;
+                }
+            }
+
+            // Star speckles in upper sky for night/orbital scenes
+            if ny < 0.55 && (archetype == 0 || archetype == 3 || archetype == 4) {
+                let hash = ((x.wrapping_mul(374761393) ^ y.wrapping_mul(668265263) ^ (index as u32).wrapping_mul(2246822519)) >> 20) & 0xFF;
+                if hash == 7 {
+                    for c in 0..3 {
+                        col[c] = (col[c] + 150.0).min(255.0);
+                    }
+                }
+            }
+
+            match archetype {
+                // 0: Layered mountain ridges + calm lake reflection
+                0 | 5 => {
+                    let far_ridge = 0.56 + 0.09 * (nx * 5.5 + phase).sin() + 0.04 * (nx * 13.0).cos();
+                    let near_ridge = 0.68 + 0.07 * (nx * 8.0 + phase * 1.6).sin() + 0.03 * (nx * 19.0).sin();
+                    if ny > 0.78 {
+                        // Water reflection
+                        let ripple = ((ny * 48.0 + nx * 9.0).sin() * 0.06).clamp(-0.08, 0.08);
+                        for c in 0..3 {
+                            col[c] = col[c] * 0.55 + fg[c] as f32 * 0.45 + glow[c] as f32 * (halo * 0.4 + ripple);
+                        }
+                    } else if ny > near_ridge {
+                        for c in 0..3 {
+                            col[c] = fg[c] as f32 * 0.85;
+                        }
+                    } else if ny > far_ridge {
+                        for c in 0..3 {
+                            col[c] = fg[c] as f32 * 0.55 + hor[c] as f32 * 0.45;
+                        }
+                    }
+                }
+                // 1: City skyline with lit windows
+                1 => {
+                    let col_i = (nx * 11.0).floor() as i32;
+                    let b_seed = ((col_i.wrapping_mul(73) + index as i32 * 19).abs() % 100) as f32 / 100.0;
+                    let roof = 0.38 + b_seed * 0.34;
+                    if ny > roof {
+                        for c in 0..3 {
+                            col[c] = fg[c] as f32 * 0.9;
+                        }
+                        let wx = ((nx * 11.0).fract() * 4.0) as i32;
+                        let wy = ((ny * 28.0).fract() * 2.0) as i32;
+                        let lit = ((col_i * 17 + (ny * 28.0) as i32 * 31 + wx * 13 + index as i32) & 7) == 0;
+                        if lit && wx > 0 && wx < 3 && wy == 0 {
+                            for c in 0..3 {
+                                col[c] = glow[c] as f32 * 0.92;
+                            }
+                        }
+                    }
+                }
+                // 2: Coastal horizon + lighthouse / pier silhouette
+                2 => {
+                    if ny > 0.64 {
+                        let wave = ((ny * 36.0 + nx * 12.0 + phase).sin() * 0.05).max(0.0);
+                        for c in 0..3 {
+                            col[c] = col[c] * 0.45 + fg[c] as f32 * 0.55 + glow[c] as f32 * (wave + halo * 0.5);
+                        }
+                    }
+                    let cliff = 0.64 - ((0.35 - nx).max(0.0) * 0.55);
+                    if ny > cliff && nx < 0.36 {
+                        for c in 0..3 {
+                            col[c] = fg[c] as f32;
+                        }
+                    }
+                    // Tower silhouette
+                    if (nx - 0.24).abs() < 0.025 && ny > 0.36 && ny < 0.60 {
+                        for c in 0..3 {
+                            col[c] = fg[c] as f32 * 0.9 + 20.0;
+                        }
+                    }
+                }
+                // 3: Observatory dome + canyon horizon
+                3 => {
+                    let dome_d = ((nx - 0.55).powi(2) + (ny - 0.66).powi(2)).sqrt();
+                    let ground = 0.66 + 0.05 * (nx * 4.0 + phase).sin();
+                    if dome_d < 0.16 && ny < 0.68 {
+                        for c in 0..3 {
+                            col[c] = fg[c] as f32 * 0.7 + hor[c] as f32 * 0.3;
+                        }
+                    } else if ny > ground {
+                        for c in 0..3 {
+                            col[c] = fg[c] as f32 * 0.9;
+                        }
+                    }
+                }
+                // 4: Cozy architectural window frame + warm interior lamp glow
+                _ => {
+                    let in_frame = nx < 0.10 || nx > 0.90 || ny < 0.10 || ny > 0.76 || (nx - 0.5).abs() < 0.02;
+                    if in_frame {
+                        for c in 0..3 {
+                            col[c] = fg[c] as f32 * 0.95;
+                        }
+                    }
+                    let lamp_d = ((nx - 0.72).powi(2) + (ny - 0.74).powi(2)).sqrt();
+                    let lamp = (1.0 - lamp_d * 2.8).clamp(0.0, 1.0).powi(2) * 0.5;
+                    for c in 0..3 {
+                        col[c] = col[c] * (1.0 - lamp) + glow[c] as f32 * lamp;
+                    }
+                }
+            }
+
+            for v in col {
                 rgba.push(v.clamp(0.0, 255.0) as u8);
             }
             rgba.push(255);
@@ -120,28 +290,160 @@ fn mock_world_rgba(index: usize, width: u32, height: u32) -> Vec<u8> {
     rgba
 }
 
-fn ensure_mock_art(app: &mut App, state: &mut AppState) {
-    let mut keys: Vec<String> = vec![state.host.media.art_key.clone()];
+fn mock_avatar_rgba(index: usize, size: u32) -> Vec<u8> {
+    let (top, hor, fg, glow) = SCENE_PALETTES[(index * 3 + 2) % SCENE_PALETTES.len()];
+    let s = size as f32;
+    let half = s * 0.5;
+    let mut rgba = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let nx = (x as f32 - half) / half;
+            let ny = (y as f32 - half) / half;
+            let mut col = lerp_rgb(top, hor, (y as f32 / s).powf(1.2));
+            // Studio floor vignette
+            if ny > 0.62 {
+                for c in 0..3 {
+                    col[c] *= 0.65;
+                }
+            }
+            // Subtle pedestal spotlight
+            let spot = (1.0 - (nx.powi(2) + (ny - 0.1).powi(2)).sqrt() * 0.95).clamp(0.0, 1.0).powi(2) * 0.35;
+            for c in 0..3 {
+                col[c] = col[c] * (1.0 - spot) + glow[c] as f32 * spot;
+            }
+            // Full-body stylized avatar silhouette
+            let head = (nx.powi(2) + (ny + 0.44).powi(2)).sqrt() < 0.17;
+            let torso = ny > -0.24 && ny < 0.28 && nx.abs() < (0.28 - (ny + 0.24) * 0.14);
+            let legs = ny >= 0.28 && ny < 0.78 && ((nx - 0.11).abs() < 0.085 || (nx + 0.11).abs() < 0.085);
+            if head || torso || legs {
+                let edge = (nx.abs() * 1.4).clamp(0.0, 0.4);
+                for c in 0..3 {
+                    col[c] = (fg[c] as f32 + 24.0) * (1.0 - edge) + glow[c] as f32 * edge;
+                }
+            }
+            for v in col {
+                rgba.push(v.clamp(0.0, 255.0) as u8);
+            }
+            rgba.push(255);
+        }
+    }
+    rgba
+}
+
+fn mock_prop_rgba(index: usize, size: u32) -> Vec<u8> {
+    let (top, hor, fg, glow) = SCENE_PALETTES[(index * 7 + 4) % SCENE_PALETTES.len()];
+    let s = size as f32;
+    let half = s * 0.5;
+    let mut rgba = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let nx = (x as f32 - half) / half;
+            let ny = (y as f32 - half) / half;
+            let mut col = lerp_rgb(top, hor, (y as f32 / s + 0.15).clamp(0.0, 1.0));
+            // Isometric diamond / cube emblem in center
+            let manhattan = nx.abs() + ny.abs();
+            if manhattan < 0.52 {
+                let shade = if ny < 0.0 {
+                    0.82
+                } else if nx < 0.0 {
+                    0.52
+                } else {
+                    0.34
+                };
+                for c in 0..3 {
+                    col[c] = fg[c] as f32 * (1.0 - shade) + glow[c] as f32 * shade;
+                }
+            } else if manhattan < 0.56 {
+                for c in 0..3 {
+                    col[c] = glow[c] as f32 * 0.65;
+                }
+            }
+            for v in col {
+                rgba.push(v.clamp(0.0, 255.0) as u8);
+            }
+            rgba.push(255);
+        }
+    }
+    rgba
+}
+
+fn collect_mock_image_keys(state: &AppState) -> Vec<String> {
+    let mut keys: Vec<String> = vec![
+        state.host.media.art_key.clone(),
+        state.host.local_pfp_key.clone(),
+        state.host.avatar_settings.image_key.clone(),
+    ];
     keys.extend(state.host.online_friends.iter().map(|f| f.image_key.clone()));
     keys.extend(state.host.social.friends.iter().map(|f| f.image_key.clone()));
     keys.extend(state.host.social.recent_users.iter().map(|u| u.image_key.clone()));
+    keys.extend(state.host.social.instance_players.iter().map(|p| p.image_key.clone()));
     keys.extend(state.host.active_worlds.iter().map(|w| w.image_key.clone()));
-    for key in keys {
+    keys.extend(state.host.content.worlds.items.iter().map(|w| w.image_key.clone()));
+    keys.extend(state.host.content.avatars.items.iter().map(|a| a.image_key.clone()));
+    keys.extend(state.host.content.props.items.iter().map(|p| p.image_key.clone()));
+    keys.extend(state.host.content.discover_worlds.iter().map(|w| w.image_key.clone()));
+    keys.extend(state.host.content.discover_avatars.iter().map(|a| a.image_key.clone()));
+    keys.extend(state.host.content.discover_props.iter().map(|p| p.image_key.clone()));
+    keys.extend(state.host.content.pinned_items.iter().map(|p| p.image_key.clone()));
+    if let Some(ref d) = state.host.content.detail {
+        keys.push(d.image_key.clone());
+        keys.push(d.author_image_key.clone());
+        for inst in &d.instances {
+            keys.extend(inst.members.iter().map(|m| m.image_key.clone()));
+        }
+    }
+    if let Some(ref p) = state.host.uilib.active_page {
+        for cat in &p.categories {
+            keys.extend(cat.elements.iter().map(|e| e.icon_key.clone()));
+        }
+    }
+    if let Some(ref u) = state.host.social.user_detail {
+        keys.push(u.image_key.clone());
+        keys.push(u.world_image_key.clone());
+        keys.extend(u.instance_members.iter().map(|m| m.image_key.clone()));
+    }
+    keys
+}
+
+fn generate_mock_texture(key: &str) -> Option<(u32, u32, Vec<u8>)> {
+    let parse = |prefix: &str| key.strip_prefix(prefix).and_then(|t| t.parse::<usize>().ok());
+    if let Some(n) = parse("mock:art:") {
+        Some((256, 256, mock_art_rgba(n, 256)))
+    } else if let Some(n) = parse("mock:pfp:") {
+        Some((128, 128, mock_pfp_rgba(n, 128)))
+    } else if let Some(n) = parse("mock:world:") {
+        Some((256, 256, mock_world_rgba(n, 256, 256)))
+    } else if let Some(n) = parse("mock:avatar:") {
+        Some((256, 256, mock_avatar_rgba(n, 256)))
+    } else if let Some(n) = parse("mock:prop:") {
+        Some((256, 256, mock_prop_rgba(n, 256)))
+    } else {
+        None
+    }
+}
+
+fn ensure_mock_art(app: &mut App, state: &mut AppState) {
+    for key in collect_mock_image_keys(state) {
         if key.is_empty() || state.main_textures.get(&key).is_some() {
             continue;
         }
-        let parse = |prefix: &str| key.strip_prefix(prefix).and_then(|t| t.parse::<usize>().ok());
-        let (w, h, rgba) = if let Some(n) = parse("mock:art:") {
-            (256, 256, mock_art_rgba(n, 256))
-        } else if let Some(n) = parse("mock:pfp:") {
-            (96, 96, mock_pfp_rgba(n, 96))
-        } else if let Some(n) = parse("mock:world:") {
-            (144, 96, mock_world_rgba(n, 144, 96))
-        } else {
+        if let Some((w, h, rgba)) = generate_mock_texture(&key) {
+            if let Ok(tex) = app.create_texture_rgba(w, h, &rgba) {
+                state.main_textures.insert(app, key, tex);
+            }
+        }
+    }
+}
+
+fn ensure_quick_mock_art(app: &mut App, state: &mut AppState) {
+    for key in collect_mock_image_keys(state) {
+        if key.is_empty() || state.quick_textures.get(&key).is_some() {
             continue;
-        };
-        if let Ok(tex) = app.create_texture_rgba(w, h, &rgba) {
-            state.main_textures.insert(app, key, tex);
+        }
+        if let Some((w, h, rgba)) = generate_mock_texture(&key) {
+            if let Ok(tex) = app.create_texture_rgba(w, h, &rgba) {
+                state.quick_textures.insert(app, key, tex);
+            }
         }
     }
 }
@@ -195,6 +497,9 @@ struct SnapOpts {
     surface: String,
     tab: Option<String>,
     qm_tab: Option<String>,
+    qm_player: bool,
+    detail: Option<(String, String)>,
+    detail_ui: String,
     settings_tab: Option<String>,
     settings_sub: usize,
     settings_search: Option<String>,
@@ -209,6 +514,12 @@ struct SnapOpts {
     media: String,
     onboarding: bool,
     calendar: bool,
+    exit_menu: bool,
+    danger_menu: bool,
+    home_worlds: bool,
+    home_activity: bool,
+    notif_test: bool,
+    qm_actions_collapsed: bool,
     transparent: bool,
     out_dir: PathBuf,
 }
@@ -220,6 +531,9 @@ impl Default for SnapOpts {
             surface: String::from("all"),
             tab: None,
             qm_tab: None,
+            qm_player: false,
+            detail: None,
+            detail_ui: String::new(),
             settings_tab: None,
             settings_sub: 0,
             settings_search: None,
@@ -234,11 +548,19 @@ impl Default for SnapOpts {
             media: String::from("playing"),
             onboarding: false,
             calendar: false,
+            exit_menu: false,
+            danger_menu: false,
+            home_worlds: false,
+            home_activity: false,
+            notif_test: false,
+            qm_actions_collapsed: false,
             transparent: false,
             out_dir: PathBuf::from("../.preview-shots"),
         }
     }
 }
+
+const LONG_DETAIL_DESC: &str = "A quiet penthouse loft above a rain-soaked city. Warm indirect lighting, a synced video lounge with a 4K screen, a rooftop terrace with a working telescope and a small recording booth for podcasts. Mirrors in the bathroom and the dance floor, seats everywhere, and a calm ambient soundtrack that follows the time of day. Please keep the music area respectful and use the private booth for loud sessions.";
 
 fn parse_snap_opts() -> SnapOpts {
     let mut opts = SnapOpts::default();
@@ -256,6 +578,15 @@ fn parse_snap_opts() -> SnapOpts {
             }
             "--qm-tab" => {
                 opts.qm_tab = args.next();
+            }
+            "--qm-player" => opts.qm_player = true,
+            "--detail" => {
+                opts.detail = args.next().and_then(|v| {
+                    v.split_once(':').map(|(k, i)| (k.to_string(), i.to_string()))
+                });
+            }
+            "--detail-ui" => {
+                opts.detail_ui = args.next().unwrap_or_default();
             }
             "--settings-tab" => {
                 opts.settings_tab = args.next();
@@ -311,6 +642,12 @@ fn parse_snap_opts() -> SnapOpts {
             }
             "--onboarding" => opts.onboarding = true,
             "--calendar" => opts.calendar = true,
+            "--exit-menu" => opts.exit_menu = true,
+            "--danger-menu" => opts.danger_menu = true,
+            "--home-worlds" => opts.home_worlds = true,
+            "--home-activity" => opts.home_activity = true,
+            "--notif-test" => opts.notif_test = true,
+            "--qm-actions-collapsed" => opts.qm_actions_collapsed = true,
             "--transparent" => opts.transparent = true,
             "--out" => {
                 if let Some(v) = args.next() {
@@ -368,6 +705,7 @@ fn render_surface_png(
                 ensure_mock_art(app, state);
                 render_main_menu(ui, app, state, &mut actions);
             } else {
+                ensure_quick_mock_art(app, state);
                 render_quick_menu(ui, app, state, &mut actions);
             }
         })
@@ -427,7 +765,8 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     }
     if let Some(ref text) = opts.settings_search {
         ctx.state.main_menu.active_tab = String::from("settings");
-        ctx.state.main_menu.settings_search_input.set_text(text);
+        ctx.state.main_menu.search_scope_tab = String::from("settings");
+        ctx.state.main_menu.search_input.set_text(text);
     }
     if let Some(ref tab_id) = opts.qm_tab {
         if tab_id == "video" || tab_id == "ext" {
@@ -439,6 +778,29 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
                 tab_id.clone()
             };
             handle_actions(ctx, vec![UiAction::UiLibSelectTab { tab_id }]);
+        }
+    }
+    if opts.qm_player {
+        handle_actions(ctx, vec![UiAction::UiLibSelectTab { tab_id: String::from("players") }]);
+    }
+    if let Some((ref kind, ref id)) = opts.detail {
+        ctx.state.main_menu.active_tab = format!("{kind}s");
+        handle_actions(ctx, vec![UiAction::ContentLoadDetail { kind: kind.clone(), id: id.clone() }]);
+        // Comma list: long (long description), expand (description + Details open), popover, pano.
+        let ui_flags: Vec<&str> = opts.detail_ui.split(',').map(str::trim).collect();
+        let mm = &mut ctx.state.main_menu;
+        mm.det_ui_id = id.clone();
+        mm.det_desc_expanded = ui_flags.contains(&"expand");
+        mm.det_details_open = ui_flags.contains(&"expand");
+        mm.det_inst_opts_open = ui_flags.contains(&"popover");
+        mm.world_pano_enabled = ui_flags.contains(&"pano");
+        if let Some(d) = ctx.state.host.content.detail.as_mut() {
+            if d.kind == "world" {
+                d.pano_url = String::from("mock://pano");
+            }
+            if ui_flags.contains(&"long") {
+                d.description = String::from(LONG_DETAIL_DESC);
+            }
         }
     }
     ctx.state.main_menu.friends_filter = opts.friends_filter;
@@ -483,6 +845,24 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
         ctx.state.main_menu.calendar_modal_open = true;
         ctx.state.quick.show_calendar_modal = true;
     }
+    if opts.exit_menu {
+        ctx.state.main_menu.exit_menu_open = true;
+    }
+    if opts.home_worlds {
+        ctx.state.main_menu.leaflet_tab = 1;
+    }
+    if opts.home_activity {
+        ctx.state.main_menu.home_inbox_tab = Some(1);
+    }
+    if opts.qm_actions_collapsed {
+        ctx.state.quick.qm_actions_collapsed = true;
+    }
+    if opts.notif_test {
+        ctx.state.host.notifications = lumenic_cvr_ui::mock_data::mock_notification_variety();
+    }
+    if opts.danger_menu {
+        ctx.state.main_menu.danger_menu_open = true;
+    }
 
     let clear = if opts.transparent {
         Color::TRANSPARENT
@@ -493,6 +873,18 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     let mut host = OffscreenHost::new().map_err(|e| format!("OffscreenHost::new: {e}"))?;
     let settings_tag = opts.settings_tab.as_ref().map(|t| format!("settings_{t}{}", opts.settings_sub));
     let tag = match (&opts.user, opts.tab.as_deref(), opts.qm_tab.as_deref()) {
+        _ if opts.qm_player => String::from("qm_player"),
+        (None, _, None) if opts.detail.is_some() => opts
+            .detail
+            .as_ref()
+            .map(|(k, i)| {
+                if opts.detail_ui.is_empty() {
+                    format!("detail_{k}_{i}")
+                } else {
+                    format!("detail_{k}_{i}_{}", opts.detail_ui.replace(',', "-"))
+                }
+            })
+            .unwrap_or_default(),
         (None, _, None) if opts.settings_search.is_some() => String::from("settings_search"),
         (None, _, None) if settings_tag.is_some() => settings_tag.clone().unwrap_or_default(),
         (Some(_), _, _) => format!("user{}", opts.user_tab),
@@ -505,6 +897,8 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
             format!("main_onboarding_{}.png", opts.locale)
         } else if opts.calendar {
             format!("main_calendar_{}.png", opts.locale)
+        } else if opts.exit_menu {
+            format!("main_exit_menu_{}.png", opts.locale)
         } else {
             format!("main_{}_{}.png", tag, opts.locale)
         };
@@ -606,6 +1000,7 @@ fn render_demo(ui: &mut UiContext, app: &mut App, ctx: &mut DemoContext) {
         }
     }
     ensure_mock_art(app, &mut ctx.state);
+    ensure_quick_mock_art(app, &mut ctx.state);
 
     ui.col(|ui| {
         render_toolbar(ui, ctx);
@@ -858,6 +1253,10 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                 ctx.state.host.disclaimer_accepted = true;
                 ctx.last_action = String::from("Disclaimer accepted");
             }
+            UiAction::DismissExtTabsHint => {
+                ctx.state.host.ext_tabs_hint_seen = true;
+                ctx.last_action = String::from("Extension tabs hint dismissed");
+            }
             UiAction::SwitchTourSurface { surface } => {
                 ctx.surface = if surface == "quick" {
                     DemoSurface::QuickMenu
@@ -905,10 +1304,6 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                         ctx.video_queue
                             .push((title, String::from("Requested by You")));
                         ctx.video_url.clear();
-                    }
-                    "vp_open" => {
-                        rebuild_demo_extensions(ctx, true);
-                        return;
                     }
                     other if other.starts_with("vp_rm_") => {
                         if let Ok(idx) = other["vp_rm_".len()..].parse::<usize>() {
@@ -1171,11 +1566,11 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                 for t in &mut ctx.state.host.uilib.tabs {
                     t.active = t.id == tab_id;
                 }
-                if tab_id == "mod:lumenic" {
-                    ctx.state.host.uilib.active_page = Some(mock_uilib_mod_page(&ctx.state.host));
-                } else {
-                    ctx.state.host.uilib.active_page = None;
-                }
+                ctx.state.host.uilib.active_page = match tab_id.as_str() {
+                    "mod:lumenic" => Some(mock_uilib_mod_page(&ctx.state.host)),
+                    "players" => Some(mock_uilib_player_page()),
+                    _ => None,
+                };
                 ctx.last_action = format!("UILib tab: {tab_id}");
             }
             UiAction::UiLibToggleCategory { category_id } => {
@@ -1344,7 +1739,7 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
 
 fn rebuild_demo_extensions(ctx: &mut DemoContext, open_video_tab: bool) {
     use lumenic_cvr_ui::ext::{
-        ExtNode, ExtNodeStyle, ExtPageSnapshot, ExtSectionPatch, ExtSlotEntry, ExtTabSnapshot,
+        ExtNode, ExtNodeStyle, ExtPageSnapshot, ExtTabSnapshot,
     };
 
     let fmt_time = |s: f32| -> String {
@@ -1376,98 +1771,6 @@ fn rebuild_demo_extensions(ctx: &mut DemoContext, open_video_tab: bool) {
     ];
 
     ctx.state.extensions.mm_tabs = ctx.state.extensions.qm_tabs.clone();
-
-    // Compact Now Playing banner mounted on qm.home.banner
-    let banner_node = ExtNode {
-        kind: String::from("card"),
-        style: ExtNodeStyle {
-            px: Some(10.0),
-            py: Some(6.0),
-            ..Default::default()
-        },
-        children: vec![ExtNode {
-            kind: String::from("row"),
-            style: ExtNodeStyle {
-                align: String::from("center"),
-                gap: Some(8.0),
-                ..Default::default()
-            },
-            children: vec![
-                ExtNode {
-                    kind: String::from("icon"),
-                    icon: String::from("smart_display"),
-                    size: Some(16.0),
-                    fg: String::from("accent"),
-                    ..Default::default()
-                },
-                ExtNode {
-                    kind: String::from("col"),
-                    style: ExtNodeStyle {
-                        grow: Some(1.0),
-                        gap: Some(3.0),
-                        ..Default::default()
-                    },
-                    children: vec![
-                        ExtNode {
-                            kind: String::from("text"),
-                            text: format!(
-                                "Now Playing: Synthwave Mix ({} / 03:45)",
-                                fmt_time(ctx.video_pos)
-                            ),
-                            size: Some(11.0),
-                            weight: String::from("semibold"),
-                            ellipsis: true,
-                            ..Default::default()
-                        },
-                        ExtNode {
-                            kind: String::from("progress"),
-                            value: ctx.video_pos,
-                            min: 0.0,
-                            max: 225.0,
-                            style: ExtNodeStyle {
-                                h: Some(4.0),
-                                ..Default::default()
-                            },
-                            ..Default::default()
-                        },
-                    ],
-                    ..Default::default()
-                },
-                ExtNode {
-                    kind: String::from("button"),
-                    id: String::from("vp_play"),
-                    icon: String::from(if ctx.video_playing {
-                        "pause"
-                    } else {
-                        "play_arrow"
-                    }),
-                    variant: String::from("accent"),
-                    ..Default::default()
-                },
-                ExtNode {
-                    kind: String::from("button"),
-                    id: String::from("vp_open"),
-                    text: String::from("Remote"),
-                    icon: String::from("open_in_new"),
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        }],
-        ..Default::default()
-    };
-
-    ctx.state.extensions.sections.insert(
-        String::from("qm.home.banner"),
-        ExtSectionPatch {
-            inside_end: vec![ExtSlotEntry {
-                ext_id: String::from("demo_video"),
-                slot_id: String::from("banner"),
-                root: banner_node,
-            }],
-            ..Default::default()
-        },
-    );
 
     if !open_video_tab {
         ctx.state.extensions.qm_active_page = None;

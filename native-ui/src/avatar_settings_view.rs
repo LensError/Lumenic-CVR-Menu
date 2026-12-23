@@ -1,3 +1,4 @@
+use crate::theme::CardGlow;
 use crate::widgets::TapExt;
 use lumenic::{Color, Rect, TextAlign, UiContext};
 
@@ -40,8 +41,10 @@ pub fn render_avatar_turntable_stage(
         .col(|ui| {
             ui.col(|ui| {
                 if has_status {
-                    icons::icon(ui, icons::AVATAR, 30.0)
-                        .fg(Color::rgba(148, 163, 184, 90));
+                    if crate::theme::font_scale() <= 1.6 {
+                        icons::icon(ui, icons::AVATAR, 30.0)
+                            .fg(Color::rgba(148, 163, 184, 90));
+                    }
                     ui.txt(effective_status)
                         .sz(crate::theme::fs(11.0))
                         .semibold()
@@ -70,6 +73,7 @@ pub fn render_avatar_turntable_stage(
         .grow(1.0)
         .w_frac(1.0)
         .p(8.0)
+        .clip()
         .bg_radial(Color::rgb(26, 36, 54), Color::rgb(10, 14, 22))
         .bd(1.0, border_subtle())
         .bevel_rounded(8.5, 1.5);
@@ -237,7 +241,7 @@ pub fn render_avatar_settings_page(
             // Apply / Discard staged changes controls
             ui.row(|ui| {
                 let apply_bg = if has_staged {
-                    tint_alpha(EMERALD, 64)
+                    crate::theme::tint_bg(EMERALD, 64)
                 } else {
                     tile_idle_bg()
                 };
@@ -268,7 +272,7 @@ pub fn render_avatar_settings_page(
                     .py(7.0)
                     .bg(apply_bg)
                     .hover_bg(if has_staged {
-                        tint_alpha(EMERALD, 90)
+                        crate::theme::tint_bg(EMERALD, 90)
                     } else {
                         tile_idle_hover()
                     })
@@ -288,8 +292,8 @@ pub fn render_avatar_settings_page(
                         })
                         .px(9.0)
                         .py(7.0)
-                        .bg(tint_alpha(AMBER, 42))
-                        .hover_bg(tint_alpha(AMBER, 70))
+                        .bg(crate::theme::tint_bg(AMBER, 42))
+                        .hover_bg(crate::theme::tint_bg(AMBER, 70))
                         .bd(1.0, tint_alpha(AMBER, 175))
                         .bevel_rounded(6.0, 1.3)
                         .clicked()
@@ -320,7 +324,7 @@ pub fn render_avatar_settings_page(
                             .bold()
                             .fg(if auto_apply { EMERALD } else { TEXT_MUTED })
                             .bg(if auto_apply {
-                                tint_alpha(EMERALD, 42)
+                                crate::theme::tint_bg(EMERALD, 42)
                             } else {
                                 card_inner_bg()
                             })
@@ -360,7 +364,7 @@ pub fn render_avatar_settings_page(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.5, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
 
         // =====================================================================
         // COLUMN 2: PROFILES PANEL (DEFAULT + SAVED + EDIT/REORDER + ADD NEW)
@@ -407,7 +411,7 @@ pub fn render_avatar_settings_page(
                     .px(10.0)
                     .py(6.0)
                     .bg(if edit_mode {
-                        tint_alpha(accent, 48)
+                        crate::theme::tint_bg(accent, 48)
                     } else {
                         tile_idle_bg()
                     })
@@ -468,7 +472,7 @@ pub fn render_avatar_settings_page(
                     .px(9.0)
                     .py(8.0)
                     .bg(if default_selected {
-                        tint_alpha(accent, 42)
+                        crate::theme::tint_bg(accent, 42)
                     } else {
                         card_inner_bg()
                     })
@@ -534,7 +538,7 @@ pub fn render_avatar_settings_page(
                         .px(10.0)
                         .py(7.0)
                         .bg(if highlighted {
-                            tint_alpha(accent, 42)
+                            crate::theme::tint_bg(accent, 42)
                         } else {
                             card_inner_bg()
                         })
@@ -611,8 +615,8 @@ pub fn render_avatar_settings_page(
                             .w_frac(1.0)
                             .px(9.0)
                             .py(8.0)
-                            .bg(tint_alpha(EMERALD, 38))
-                            .hover_bg(tint_alpha(EMERALD, 68))
+                            .bg(crate::theme::tint_bg(EMERALD, 38))
+                            .hover_bg(crate::theme::tint_bg(EMERALD, 68))
                             .bd(1.0, tint_alpha(EMERALD, 165))
                             .bevel_rounded(6.5, 1.3)
                             .clicked()
@@ -703,8 +707,8 @@ pub fn render_avatar_settings_page(
                             .w_frac(1.0)
                             .px(8.0)
                             .py(7.0)
-                            .bg(tint_alpha(RED, 28))
-                            .hover_bg(tint_alpha(RED, 52))
+                            .bg(crate::theme::tint_bg(RED, 28))
+                            .hover_bg(crate::theme::tint_bg(RED, 52))
                             .bd(1.0, tint_alpha(RED, 135))
                             .bevel_rounded(5.5, 1.3)
                             .clicked()
@@ -743,7 +747,7 @@ pub fn render_avatar_settings_page(
                         .input(
                             "mm_aas_new_profile",
                             &mut state.main_menu.aas_new_profile_input,
-                        )
+                        ).sz(crate::theme::fs(12.0)).min_h(crate::theme::hit())
                         .placeholder("Preset name (max 12)")
                         .w_frac(1.0)
                         .px(9.0)
@@ -790,12 +794,12 @@ pub fn render_avatar_settings_page(
                         .w_frac(1.0)
                         .py(9.0)
                         .bg(if can_save {
-                            tint_alpha(accent, 42)
+                            crate::theme::tint_bg(accent, 42)
                         } else {
                             tile_idle_bg()
                         })
                         .hover_bg(if can_save {
-                            tint_alpha(accent, 72)
+                            crate::theme::tint_bg(accent, 72)
                         } else {
                             tile_idle_hover()
                         })
@@ -823,7 +827,7 @@ pub fn render_avatar_settings_page(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.5, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
 
         // =====================================================================
         // COLUMN 3: ADVANCED PARAMETER CONTROLS GRID
@@ -845,7 +849,7 @@ pub fn render_avatar_settings_page(
                         .sz(crate::theme::fs(11.0))
                         .bold()
                         .fg(AMBER)
-                        .bg(tint_alpha(AMBER, 34))
+                        .bg(crate::theme::tint_bg(AMBER, 34))
                         .bd(1.0, tint_alpha(AMBER, 150))
                         .px(7.0)
                         .py(2.5)
@@ -862,8 +866,8 @@ pub fn render_avatar_settings_page(
                     })
                     .px(9.0)
                     .py(5.0)
-                    .bg(tint_alpha(accent, 38))
-                    .hover_bg(tint_alpha(accent, 68))
+                    .bg(crate::theme::tint_bg(accent, 38))
+                    .hover_bg(crate::theme::tint_bg(accent, 68))
                     .bd(1.0, border_subtle())
                     .bevel_rounded(5.5, 1.3)
                     .clicked()
@@ -900,7 +904,7 @@ pub fn render_avatar_settings_page(
                                 .sz(crate::theme::fs(11.0))
                                 .bold()
                                 .fg(AMBER)
-                                .bg(tint_alpha(AMBER, 34))
+                                .bg(crate::theme::tint_bg(AMBER, 34))
                                 .bd(1.0, tint_alpha(AMBER, 150))
                                 .px(6.0)
                                 .py(2.0)
@@ -910,7 +914,7 @@ pub fn render_avatar_settings_page(
                                 .sz(crate::theme::fs(11.0))
                                 .semibold()
                                 .fg(accent)
-                                .bg(tint_alpha(accent, 30))
+                                .bg(crate::theme::tint_bg(accent, 30))
                                 .bd(1.0, border_subtle())
                                 .px(7.0)
                                 .py(2.0)
@@ -1034,7 +1038,7 @@ pub fn render_avatar_settings_page(
         .bg(card_bg())
         .bd(1.0, border_subtle())
         .bevel_rounded(10.5, 2.0)
-        .shadow(14.0, SHADOW_CARD);
+        .shadow(14.0, SHADOW_CARD).card_glow();
     })
     .grow(1.0)
     .gap(9.0);
@@ -1119,7 +1123,7 @@ fn render_param_card(
                     })
                     .w(54.0)
                     .py(5.0)
-                    .bg(if on { tint_alpha(EMERALD, 58) } else { tile_idle_bg() })
+                    .bg(if on { crate::theme::tint_bg(EMERALD, 58) } else { tile_idle_bg() })
                     .hover_bg(tile_idle_hover())
                     .bd(
                         1.0,
@@ -1172,8 +1176,8 @@ fn render_param_card(
                 .w_frac(1.0)
                 .px(9.0)
                 .py(7.0)
-                .bg(tint_alpha(accent, 32))
-                .hover_bg(tint_alpha(accent, 58))
+                .bg(crate::theme::tint_bg(accent, 32))
+                .hover_bg(crate::theme::tint_bg(accent, 58))
                 .bd(1.0, border_subtle())
                 .bevel_rounded(6.0, 1.3)
                 .clicked()

@@ -985,6 +985,7 @@ pub unsafe extern "C" fn lumenic_cvr_clear_focus(handle: *mut HostHandle, surfac
         } else {
             hnd.state.main_menu.quit_confirm = false;
             hnd.state.main_menu.leave_confirm = false;
+            hnd.state.main_menu.exit_menu_open = false;
             hnd.state.main_menu.go_home_confirm = false;
             if hnd.state.main_menu.uix_sliders.len() > 256 {
                 hnd.state.main_menu.uix_sliders.clear();
@@ -2343,7 +2344,7 @@ mod tests {
                         .map(|n| n.bounds)
                         .expect("expected the master channel mute button on the Audio page");
                     assert!(
-                        b.w >= crate::widgets::MIN_HIT && b.h >= crate::widgets::MIN_HIT,
+                        b.w >= crate::theme::hit() && b.h >= crate::theme::hit(),
                         "channel mute button below the hit target: {}x{}",
                         b.w,
                         b.h
@@ -2580,7 +2581,7 @@ mod tests {
         unsafe {
             {
                 let hnd = &mut *handle;
-                hnd.state.host.font_scale = 1.5;
+                hnd.state.host.font_scale = 1.2;
                 hnd.state.host.username = String::from("LensErrorLongName");
                 hnd.state.host.user_rank = String::from("Community Guide");
                 hnd.state.host.featured_badge = String::from("Founder Badge");
@@ -2721,7 +2722,7 @@ mod tests {
                     .map(|n| n.bounds)
                     .expect("expected Master Volume slider");
                 assert!(
-                    rect.h <= crate::widgets::SLIDER_TRACK_H + 10.0,
+                    rect.h <= crate::widgets::slider_track_h() + 10.0,
                     "compact slider track height should have no built-in header, got {}",
                     rect.h
                 );
@@ -3397,7 +3398,7 @@ mod tests {
                 {
                     let hnd = &mut *handle;
                     hnd.state.host.ui_language = String::from(meta.code);
-                    hnd.state.host.font_scale = 1.5;
+                    hnd.state.host.font_scale = 1.2;
                     hnd.state.host.onboarding_completed = true;
                     hnd.state.host.disclaimer_accepted = true;
                     hnd.state.main_menu.active_tab = String::from("home");
