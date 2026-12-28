@@ -1517,6 +1517,7 @@ pub fn render_uilib_modal(
                             .tap_btn_with("uilib_modal_close", |ui| {
                                 icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                             })
+                            .center()
                             .p(5.0)
                             .bg(Color::TRANSPARENT)
                             .hover_bg(Color::rgba(239, 68, 68, 80))

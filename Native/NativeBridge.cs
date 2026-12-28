@@ -18,7 +18,7 @@ namespace LumenicMenu.Native;
 /// </summary>
 internal sealed class NativeBridge : IDisposable
 {
-    public const uint ExpectedAbiVersion = 9;
+    public const uint ExpectedAbiVersion = 10;
     public const uint SurfaceMain = 0;
     public const uint SurfaceQuick = 1;
 
@@ -37,6 +37,7 @@ internal sealed class NativeBridge : IDisposable
     public const uint StepFlagPointerOverUi = 1u << 2;
     public const uint StepFlagHasActions = 1u << 3;
     public const uint StepFlagPixelsRead = 1u << 4;
+    public const uint StepFlagFxActive = 1u << 5;
     public const uint StepFlagErrorOrPanic = 1u << 31;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -241,6 +242,7 @@ internal sealed class NativeBridge : IDisposable
     private KeyDownFn _keyDown;
     private TextInputFn _textInput;
     private SurfaceOnlyFn _clearFocus;
+    private SurfaceOnlyFn _openFxStart;
     private CommitVirtualKeyboardFn _commitVirtualKeyboard;
     private UploadImageBytesFn _uploadImageBytes;
     private UploadRgbaTextureFn _uploadRgbaTexture;
@@ -439,6 +441,7 @@ internal sealed class NativeBridge : IDisposable
         _keyDown = Bind<KeyDownFn>("lumenic_cvr_key_down");
         _textInput = Bind<TextInputFn>("lumenic_cvr_text_input");
         _clearFocus = Bind<SurfaceOnlyFn>("lumenic_cvr_clear_focus");
+        _openFxStart = Bind<SurfaceOnlyFn>("lumenic_cvr_open_fx_start");
         _commitVirtualKeyboard = Bind<CommitVirtualKeyboardFn>("lumenic_cvr_commit_virtual_keyboard");
         _uploadImageBytes = Bind<UploadImageBytesFn>("lumenic_cvr_upload_image_bytes");
         _uploadRgbaTexture = Bind<UploadRgbaTextureFn>("lumenic_cvr_upload_rgba_texture");
@@ -466,6 +469,7 @@ internal sealed class NativeBridge : IDisposable
             && _pointerScroll != null
             && _pointerLeave != null
             && _pointerCancel != null
+            && _openFxStart != null
             && _keyDown != null
             && _textInput != null
             && _clearFocus != null
@@ -576,6 +580,12 @@ internal sealed class NativeBridge : IDisposable
                 _textInput(_handle, surfaceId, (IntPtr)ptr, (UIntPtr)byteCount);
             }
         }
+    }
+
+    public void OpenFxStart(uint surfaceId)
+    {
+        if (!IsHealthy) return;
+        _openFxStart(_handle, surfaceId);
     }
 
     public void ClearFocus(uint surfaceId)
@@ -1080,6 +1090,7 @@ internal sealed class NativeBridge : IDisposable
             _pointerScroll = null;
             _pointerLeave = null;
             _pointerCancel = null;
+            _openFxStart = null;
             _keyDown = null;
             _textInput = null;
             _clearFocus = null;

@@ -602,5 +602,13 @@
   "notif.kind.silenced": "ミュート中",
   "notif.kind.other": "通知",
   "common.expand": "展開",
-  "common.collapse": "折りたたむ"
+  "common.collapse": "折りたたむ",
+  "qm.move_tip": "メニューを移動: タップしてから反対の手でメニューを掴みます。長押しで位置をリセット。",
+  "qm.move_disabled_tip": "メニューを移動するには設定で「クイックメニューを手に固定」をオンにしてください。",
+  "qm.move_title": "クイックメニューを移動",
+  "qm.move_step_grab": "反対の手でメニューを掴み、使いやすい位置に置いてください。",
+  "qm.move_step_save": "メニューボタンを押して保存します。",
+  "settings.lumenic.qm_anchor": "クイックメニューを手に固定",
+  "settings.lumenic.qm_adjust": "クイックメニューの位置を調整",
+  "settings.lumenic.qm_reset": "クイックメニューの位置をリセット"
 }

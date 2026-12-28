@@ -142,6 +142,8 @@ pub fn render_group_detail_view(
         state.main_menu.group_member_role_filter = String::from("all");
         state.main_menu.group_selected_members.clear();
         state.main_menu.group_mass_confirm = false;
+        state.main_menu.group_invite_modal_open = false;
+        state.main_menu.group_invited_ids.clear();
     }
 
     let show_manage_tab = gd.can_edit || gd.is_owner;
@@ -343,6 +345,35 @@ pub fn render_group_detail_view(
                             request_only: is_req,
                         });
                     }
+                }
+            }
+
+            if !gd.loading && !gd.id.is_empty() && gd.can_invite {
+                if ui
+                    .tap_btn_with("mm_gd_invite", |ui| {
+                        ui.row(|ui| {
+                            icons::icon(ui, super::ICON_INVITE, 12.5).fg(EMERALD);
+                            ui.txt("Invite")
+                                .sz(crate::theme::fs(11.0))
+                                .semibold()
+                                .fg(TEXT_PRIMARY);
+                        })
+                        .center()
+                        .gap(4.0);
+                    })
+                    .min_h(super::tap_h())
+                    .px(10.0)
+                    .py(5.5)
+                    .bg(crate::theme::tint_bg(EMERALD, 42))
+                    .hover_bg(crate::theme::tint_bg(EMERALD, 74))
+                    .bd(1.0, tint_alpha(EMERALD, 175))
+                    .bevel_rounded(5.5, 1.3)
+                    .clicked()
+                {
+                    push_click(actions);
+                    state.main_menu.group_invite_modal_open = true;
+                    state.main_menu.group_invite_group_id = gd.id.clone();
+                    state.main_menu.group_invite_filter.set_text("");
                 }
             }
 
@@ -2253,4 +2284,361 @@ fn render_manage_tab(
     })
     .grow(1.0)
     .gap(10.0);
+}
+
+pub fn render_group_invite_modal(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    gd: &GroupDetailSnapshot,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let instance_candidates: Vec<(String, String, String, bool)> = state
+        .host
+        .social
+        .instance_players
+        .iter()
+        .filter(|p| !p.is_local && !p.id.is_empty())
+        .map(|p| (p.id.clone(), p.name.clone(), p.image_key.clone(), true))
+        .collect();
+
+    let mut friend_candidates: Vec<(String, String, String, bool)> = state
+        .host
+        .social
+        .friends
+        .iter()
+        .filter(|f| !f.id.is_empty())
+        .map(|f| (f.id.clone(), f.name.clone(), f.image_key.clone(), f.is_online))
+        .collect();
+    friend_candidates.sort_by(|a, b| {
+        b.3.cmp(&a.3)
+            .then_with(|| a.1.to_ascii_lowercase().cmp(&b.1.to_ascii_lowercase()))
+    });
+
+    let inst_count = instance_candidates.len();
+    let friends_count = friend_candidates.len();
+
+    ui.zstack(|ui| {
+        if crate::theme::modal_scrim(ui, "mm_grp_inv_scrim_fx", "mm_grp_inv_scrim_hit") {
+            push_click(actions);
+            state.main_menu.group_invite_modal_open = false;
+        }
+
+        ui.col(|ui| {
+            ui.col(|_| {}).grow(1.0);
+            ui.row(|ui| {
+                ui.col(|_| {}).grow(1.0);
+                let mut card = ui
+                    .col(|ui| {
+                        ui.row(|ui| {
+                            icons::icon(ui, super::ICON_INVITE, 17.0).fg(EMERALD);
+                            let title = if gd.name.is_empty() {
+                                String::from("Invite to Group")
+                            } else {
+                                format!("Invite to {}", gd.name)
+                            };
+                            ui.txt(&title)
+                                .sz(crate::theme::fs(14.0))
+                                .bold()
+                                .fg(TEXT_PRIMARY)
+                                .ellipsis()
+                                .grow(1.0);
+
+                            if ui
+                                .tap_btn_with("mm_grp_inv_close", |ui| {
+                                    icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_PRIMARY);
+                                })
+                                .center()
+                                .p(6.0)
+                                .bg(tile_idle_bg())
+                                .hover_bg(crate::theme::tint_bg(RED, 60))
+                                .bd(1.0, border_subtle())
+                                .bevel_rounded(6.0, 1.2)
+                                .clicked()
+                            {
+                                push_click(actions);
+                                state.main_menu.group_invite_modal_open = false;
+                            }
+                        })
+                        .align_center()
+                        .gap(8.0);
+
+                        if !gd.error.is_empty() {
+                            ui.row(|ui| {
+                                ui.txt(&gd.error)
+                                    .sz(crate::theme::fs(11.0))
+                                    .fg(RED)
+                                    .wrap()
+                                    .grow(1.0);
+                            })
+                            .px(9.0)
+                            .py(6.0)
+                            .bg(crate::theme::tint_bg(RED, 28))
+                            .bd(1.0, tint_alpha(RED, 130))
+                            .bevel_rounded(6.0, 1.2);
+                        } else if !gd.status_msg.is_empty() {
+                            ui.row(|ui| {
+                                icons::icon(ui, icons::CHECK, 13.0).fg(EMERALD);
+                                ui.txt(&gd.status_msg)
+                                    .sz(crate::theme::fs(11.0))
+                                    .fg(EMERALD)
+                                    .ellipsis()
+                                    .grow(1.0);
+                            })
+                            .align_center()
+                            .gap(6.0)
+                            .px(9.0)
+                            .py(6.0)
+                            .bg(crate::theme::tint_bg(EMERALD, 24))
+                            .bd(1.0, tint_alpha(EMERALD, 120))
+                            .bevel_rounded(6.0, 1.2);
+                        }
+
+                        // Tabs: In Instance | Friends
+                        ui.row(|ui| {
+                            let inst_lbl = format!(
+                                "{} ({})",
+                                crate::i18n::t("cb.in_instance"),
+                                inst_count
+                            );
+                            let fr_lbl = format!(
+                                "{} ({})",
+                                crate::i18n::t("dock.friends"),
+                                friends_count
+                            );
+                            for (idx, id, lbl) in [
+                                (0usize, "mm_grp_inv_tab_inst", inst_lbl),
+                                (1usize, "mm_grp_inv_tab_friends", fr_lbl),
+                            ] {
+                                let active = state.main_menu.group_invite_tab == idx;
+                                if ui
+                                    .tap_btn_with(id, |ui| {
+                                        ui.txt(&lbl)
+                                            .sz(crate::theme::fs(11.0))
+                                            .semibold()
+                                            .align(TextAlign::Center)
+                                            .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED })
+                                            .grow(1.0);
+                                    })
+                                    .min_h(super::tap_h())
+                                    .grow(1.0)
+                                    .py(5.5)
+                                    .bg(if active {
+                                        crate::theme::tint_bg(accent, 52)
+                                    } else {
+                                        tile_idle_bg()
+                                    })
+                                    .hover_bg(tile_idle_hover())
+                                    .bd(
+                                        1.0,
+                                        if active {
+                                            tint_alpha(accent, 175)
+                                        } else {
+                                            border_subtle()
+                                        },
+                                    )
+                                    .bevel_rounded(6.0, 1.2)
+                                    .clicked()
+                                {
+                                    push_click(actions);
+                                    state.main_menu.group_invite_tab = idx;
+                                }
+                            }
+                        })
+                        .gap(6.0);
+
+                        // Filter input
+                        ui.row(|ui| {
+                            icons::icon(ui, icons::SEARCH, 13.5).fg(TEXT_MUTED);
+                            let ph = crate::i18n::t("cb.filter_users");
+                            let mut f_inp = ui
+                                .input(
+                                    "mm_grp_inv_filter",
+                                    &mut state.main_menu.group_invite_filter,
+                                )
+                                .sz(crate::theme::fs(12.0))
+                                .min_h(crate::theme::hit())
+                                .placeholder(ph.as_ref())
+                                .bg(card_inner_bg())
+                                .fg(TEXT_PRIMARY)
+                                .grow(1.0);
+                            if state.host.is_vr && f_inp.clicked() {
+                                actions.push(UiAction::OpenVirtualKeyboard {
+                                    surface_id: 0,
+                                    field_id: String::from("mm_grp_inv_filter"),
+                                    initial_text: state.main_menu.group_invite_filter.text(),
+                                    title: ph.into_owned(),
+                                    placeholder: String::from("Filter users..."),
+                                    max_len: 64,
+                                    hidden: false,
+                                });
+                            }
+                            crate::widgets::search_clear_btn(
+                                ui,
+                                "mm_grp_inv_filter_clear",
+                                &mut state.main_menu.group_invite_filter,
+                                actions,
+                            );
+                        })
+                        .align_center()
+                        .gap(6.0)
+                        .px(7.0)
+                        .py(3.5)
+                        .bg(card_inner_bg())
+                        .bd(1.0, border_subtle())
+                        .bevel_rounded(6.0, 1.2);
+
+                        let q = state
+                            .main_menu
+                            .group_invite_filter
+                            .text()
+                            .trim()
+                            .to_ascii_lowercase();
+                        let source = if state.main_menu.group_invite_tab == 0 {
+                            &instance_candidates
+                        } else {
+                            &friend_candidates
+                        };
+                        let filtered: Vec<&(String, String, String, bool)> = source
+                            .iter()
+                            .filter(|(_, name, _, _)| {
+                                q.is_empty() || name.to_ascii_lowercase().contains(&q)
+                            })
+                            .collect();
+
+                        if filtered.is_empty() {
+                            ui.col(|ui| {
+                                icons::icon(ui, icons::PLAYERS, 24.0).fg(TEXT_DIM);
+                                ui.txt(if source.is_empty() {
+                                    if state.main_menu.group_invite_tab == 0 {
+                                        "No other players in this instance."
+                                    } else {
+                                        "No friends loaded."
+                                    }
+                                } else {
+                                    "No users match your search."
+                                })
+                                .sz(crate::theme::fs(11.5))
+                                .fg(TEXT_MUTED)
+                                .align(TextAlign::Center)
+                                .wrap();
+                            })
+                            .center()
+                            .grow(1.0)
+                            .gap(6.0)
+                            .p(14.0);
+                        } else {
+                            ui.scroll("mm_grp_inv_list", |ui| {
+                                for (uid, uname, img_key, is_online) in filtered {
+                                    let is_member = gd
+                                        .members
+                                        .iter()
+                                        .any(|m| m.id.eq_ignore_ascii_case(uid));
+                                    let already_invited =
+                                        state.main_menu.group_invited_ids.contains(uid);
+                                    let status_col = if *is_online { EMERALD } else { TEXT_DIM };
+
+                                    ui.row(|ui| {
+                                        render_member_avatar(
+                                            ui,
+                                            state,
+                                            img_key,
+                                            uname,
+                                            status_col,
+                                            30.0,
+                                        );
+                                        ui.txt(uname)
+                                            .sz(crate::theme::fs(11.5))
+                                            .semibold()
+                                            .fg(TEXT_PRIMARY)
+                                            .ellipsis()
+                                            .grow(1.0);
+
+                                        if is_member {
+                                            ui.txt("Member")
+                                                .sz(crate::theme::fs(11.0))
+                                                .semibold()
+                                                .fg(TEXT_MUTED)
+                                                .px(8.0)
+                                                .py(4.0)
+                                                .bg(tile_idle_bg())
+                                                .bd(1.0, border_subtle())
+                                                .bevel_rounded(5.0, 1.1);
+                                        } else if already_invited {
+                                            ui.row(|ui| {
+                                                icons::icon(ui, icons::CHECK, 12.0).fg(EMERALD);
+                                                ui.txt("Invited")
+                                                    .sz(crate::theme::fs(11.0))
+                                                    .semibold()
+                                                    .fg(EMERALD);
+                                            })
+                                            .align_center()
+                                            .gap(4.0)
+                                            .px(8.0)
+                                            .py(4.0)
+                                            .bg(crate::theme::tint_bg(EMERALD, 24))
+                                            .bd(1.0, tint_alpha(EMERALD, 125))
+                                            .bevel_rounded(5.0, 1.1);
+                                        } else if ui
+                                            .tap_btn_with(&format!("mm_grp_inv_u_{uid}"), |ui| {
+                                                ui.row(|ui| {
+                                                    icons::icon(ui, super::ICON_INVITE, 12.0)
+                                                        .fg(EMERALD);
+                                                    ui.txt("Invite")
+                                                        .sz(crate::theme::fs(11.0))
+                                                        .semibold()
+                                                        .fg(TEXT_PRIMARY);
+                                                })
+                                                .center()
+                                                .gap(4.0);
+                                            })
+                                            .min_h(super::tap_h())
+                                            .px(10.0)
+                                            .bg(crate::theme::tint_bg(EMERALD, 44))
+                                            .hover_bg(crate::theme::tint_bg(EMERALD, 76))
+                                            .bd(1.0, tint_alpha(EMERALD, 175))
+                                            .bevel_rounded(5.5, 1.2)
+                                            .clicked()
+                                        {
+                                            push_click(actions);
+                                            state.main_menu.group_invited_ids.insert(uid.clone());
+                                            actions.push(UiAction::SocialInviteUserToGroup {
+                                                group_id: gd.id.clone(),
+                                                user_id: uid.clone(),
+                                                user_name: uname.clone(),
+                                            });
+                                        }
+                                    })
+                                    .align_center()
+                                    .gap(8.0)
+                                    .px(8.0)
+                                    .py(6.0)
+                                    .bg(card_inner_bg())
+                                    .bd(1.0, border_subtle())
+                                    .bevel_rounded(6.5, 1.2);
+                                }
+                            })
+                            .grow(1.0)
+                            .gap(5.0);
+                        }
+                    })
+                    .w(540.0)
+                    .h(520.0)
+                    .p(14.0)
+                    .gap(9.0)
+                    .bg(Color::rgba(14, 18, 28, 252))
+                    .bd(1.5, tint_alpha(accent, 145))
+                    .bevel_rounded(12.0, 2.2)
+                    .shadow(24.0, Color::rgba(0, 0, 0, 200));
+                let _ = card.clicked();
+                ui.col(|_| {}).grow(1.0);
+            })
+            .align_center();
+            ui.col(|_| {}).grow(1.0);
+        })
+        .w_frac(1.0)
+        .h_frac(1.0);
+    })
+    .w_frac(1.0)
+    .h_frac(1.0);
 }

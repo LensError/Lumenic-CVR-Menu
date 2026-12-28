@@ -10,6 +10,7 @@ pub mod main_menu;
 #[cfg(any(test, feature = "preview"))]
 pub mod mock_data;
 pub mod onboarding;
+pub mod open_fx;
 pub mod quick_audio;
 pub mod quick_menu;
 pub mod settings_view;
@@ -21,7 +22,7 @@ pub mod uix_view;
 pub mod virtual_keyboard;
 pub mod widgets;
 
-pub const ABI_VERSION: u32 = 9;
+pub const ABI_VERSION: u32 = 10;
 
 pub const SURFACE_MAIN: u32 = 0;
 pub const SURFACE_QUICK: u32 = 1;
@@ -42,6 +43,8 @@ pub const STEP_FLAG_TEXT_FOCUSED: u32 = 1 << 1;
 pub const STEP_FLAG_POINTER_OVER_UI: u32 = 1 << 2;
 pub const STEP_FLAG_HAS_ACTIONS: u32 = 1 << 3;
 pub const STEP_FLAG_PIXELS_READ: u32 = 1 << 4;
+/// The open-dust effect is armed or playing: the host must not throttle this surface.
+pub const STEP_FLAG_FX_ACTIVE: u32 = 1 << 5;
 pub const STEP_FLAG_ERROR_OR_PANIC: u32 = 1 << 31;
 
 pub const MOD_SHIFT: u32 = 1 << 0;
@@ -354,6 +357,8 @@ pub struct HostHandle {
     state: AppState,
     actions: Vec<UiAction>,
     actions_scratch: Vec<u8>,
+    main_fx: open_fx::OpenFx,
+    quick_fx: open_fx::OpenFx,
 }
 
 impl HostHandle {
@@ -377,6 +382,14 @@ impl HostHandle {
         match surface_id {
             SURFACE_MAIN => Some(&mut self.main_drag),
             SURFACE_QUICK => Some(&mut self.quick_drag),
+            _ => None,
+        }
+    }
+
+    fn fx_mut(&mut self, surface_id: u32) -> Option<&mut open_fx::OpenFx> {
+        match surface_id {
+            SURFACE_MAIN => Some(&mut self.main_fx),
+            SURFACE_QUICK => Some(&mut self.quick_fx),
             _ => None,
         }
     }
@@ -497,6 +510,8 @@ pub extern "C" fn lumenic_cvr_create(
             state: app_state,
             actions: Vec::new(),
             actions_scratch: Vec::new(),
+            main_fx: open_fx::OpenFx::default(),
+            quick_fx: open_fx::OpenFx::default(),
         });
         Ok(Box::into_raw(handle))
     }));
@@ -580,6 +595,9 @@ pub unsafe extern "C" fn lumenic_cvr_resize(
     }
 }
 
+/// Laser hands drift while the trigger is squeezed; anything tighter turns taps into cancelled scroll-drags.
+const VR_DRAG_SCROLL_THRESHOLD: f32 = 36.0;
+
 #[no_mangle]
 pub unsafe extern "C" fn lumenic_cvr_pointer_move(
     handle: *mut HostHandle,
@@ -630,7 +648,11 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_move(
                     let r = lumenic::Rect::new(rx, ry, rw, rh);
                     r.contains(updated_drag.press_pos[0], updated_drag.press_pos[1])
                 });
-                let drag_threshold = if hnd.state.host.is_vr { 14.0 } else { 8.0 };
+                let drag_threshold = if hnd.state.host.is_vr {
+                    VR_DRAG_SCROLL_THRESHOLD
+                } else {
+                    8.0
+                };
                 let wants_scroll = if updated_drag.started_on_slider {
                     if total_dx.abs() > drag_threshold && total_dx.abs() >= total_dy.abs() {
                         updated_drag.ignore_drag = true;
@@ -869,6 +891,20 @@ pub unsafe extern "C" fn lumenic_cvr_pointer_leave(handle: *mut HostHandle, surf
                 surf.ui_mut().on_pointer_leave();
             }
         }
+    });
+}
+
+/// Arms the menu open "dust" effect for the next step of `surface_id`.
+#[no_mangle]
+pub unsafe extern "C" fn lumenic_cvr_open_fx_start(handle: *mut HostHandle, surface_id: u32) {
+    let Some(hnd) = (unsafe { handle.as_mut() }) else {
+        return;
+    };
+    ffi_void(|| {
+        if let Some(fx) = hnd.fx_mut(surface_id) {
+            fx.arm();
+        }
+        hnd.mark_surface_dirty(surface_id);
     });
 }
 
@@ -1770,6 +1806,20 @@ pub unsafe extern "C" fn lumenic_cvr_push_telemetry(
     }
 }
 
+fn render_surface_ui(
+    ui: &mut lumenic::UiContext,
+    app: &mut lumenic::App,
+    state: &mut AppState,
+    actions: &mut Vec<UiAction>,
+    surface_id: u32,
+) {
+    if surface_id == SURFACE_MAIN {
+        render_main_menu(ui, app, state, actions);
+    } else {
+        render_quick_menu(ui, app, state, actions);
+    }
+}
+
 fn step_surface_inner(
     hnd: &mut HostHandle,
     surface_id: u32,
@@ -1808,19 +1858,52 @@ fn step_surface_inner(
         actions,
         main_last_hovered,
         quick_last_hovered,
+        main_fx,
+        quick_fx,
         ..
     } = hnd;
+    let fx = if surface_id == SURFACE_MAIN { main_fx } else { quick_fx };
 
     state
         .gesture_state_mut(surface_id)
         .begin_frame(left_down, safe_dt);
 
-    let render_fn = |ui: &mut lumenic::UiContext, app: &mut lumenic::App| {
-        if surface_id == SURFACE_MAIN {
-            render_main_menu(ui, app, state, actions);
-        } else {
-            render_quick_menu(ui, app, state, actions);
+    let mut fx_finished = false;
+    if fx.is_armed() {
+        // Settle and capture the real menu once, then play the dust from frame zero.
+        let accent = theme::resolve_player_accent(state);
+        let guard = MakeNotCurrentGuard(host);
+        for _ in 0..2 {
+            guard
+                .0
+                .step_frame_forced(sid, 0.0, |ui, app| {
+                    render_surface_ui(ui, app, state, actions, surface_id)
+                })
+                .map_err(|e| format!("open_fx capture step_frame: {e}"))?;
         }
+        let (w, h, len) = guard
+            .0
+            .surface(sid)
+            .map(|s| (s.width(), s.height(), s.rgba_byte_len()))
+            .ok_or_else(|| String::from("surface missing"))?;
+        let buf = fx.scratch_mut();
+        buf.resize(len, 0);
+        guard
+            .0
+            .read_pixels_rgba_into(sid, buf, false)
+            .map_err(|e| format!("open_fx read_pixels_rgba_into: {e}"))?;
+        fx.begin(w, h, accent);
+    } else if fx.is_playing() {
+        fx_finished = fx.tick(safe_dt);
+    }
+    let force_redraw = force_redraw || fx.is_playing() || fx_finished;
+    let fx = &*fx;
+
+    let render_fn = |ui: &mut lumenic::UiContext, app: &mut lumenic::App| {
+        if !fx.hides_ui() {
+            render_surface_ui(ui, app, state, actions, surface_id);
+        }
+        fx.draw(ui);
     };
 
     let (rendered, pixels_read) = {
@@ -1884,6 +1967,9 @@ fn step_surface_inner(
     }
     if pixels_read {
         flags |= STEP_FLAG_PIXELS_READ;
+    }
+    if fx.is_active() {
+        flags |= STEP_FLAG_FX_ACTIVE;
     }
     let current_hovered = host.surface(sid).and_then(|s| s.ui().hovered_id());
     let prev_hovered = if surface_id == SURFACE_MAIN {
@@ -2170,6 +2256,103 @@ mod tests {
                 state::UiAction::SocialLoadUserDetail { user_id } if user_id == "friend-1"
             )));
 
+            lumenic_cvr_destroy(handle);
+        }
+    }
+
+    unsafe fn drift_click(handle: *mut HostHandle, label: &str, drift: f32) -> bool {
+        let rect = {
+            let hnd = &*handle;
+            hnd.host.surface(hnd.main_surface).unwrap().ui().semantics().iter()
+                .find(|n| n.label == label).map(|n| n.bounds).unwrap()
+        };
+        let cx = rect.x + rect.w * 0.5;
+        let cy = rect.y + rect.h * 0.5;
+        (&mut *handle).actions.clear();
+        lumenic_cvr_pointer_move(handle, SURFACE_MAIN, cx, cy);
+        let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+        lumenic_cvr_pointer_move(handle, SURFACE_MAIN, cx, cy);
+        lumenic_cvr_pointer_down(handle, SURFACE_MAIN, 0);
+        let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+        // drift vertically (still inside the card) during the hold
+        lumenic_cvr_pointer_move(handle, SURFACE_MAIN, cx, cy + drift);
+        let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+        lumenic_cvr_pointer_move(handle, SURFACE_MAIN, cx, cy + drift);
+        lumenic_cvr_pointer_up(handle, SURFACE_MAIN, 0);
+        lumenic_cvr_pointer_leave(handle, SURFACE_MAIN);
+        lumenic_cvr_pointer_up(handle, SURFACE_MAIN, 0);
+        let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+        let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, false);
+        (&*handle).actions.iter().any(|a| matches!(a, state::UiAction::SocialLoadUserDetail { .. }))
+    }
+
+    #[test]
+    fn ffi_vr_laser_click_survives_trigger_drift_but_long_drag_scrolls() {
+        for (drift, expect_click) in [(0.0f32, true), (20.0, true), (30.0, true), (80.0, false)] {
+            let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+            unsafe {
+                (&mut *handle).state.host.is_vr = true;
+                (&mut *handle).state.host.online_friends = vec![state::OnlineFriendItem {
+                    id: String::from("friend-1"),
+                    name: String::from("Kestrel"),
+                    world_name: String::from("Rainy Rooftop"),
+                    status: String::new(),
+                    image_key: String::new(),
+                }];
+                let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+                let _ = lumenic_cvr_step(handle, SURFACE_MAIN, 0.016, true);
+                let ok = drift_click(handle, "Kestrel", drift);
+                assert_eq!(ok, expect_click, "drift {drift}px");
+                lumenic_cvr_destroy(handle);
+            }
+        }
+    }
+
+    #[test]
+    fn ffi_open_fx_plays_dust_then_restores_the_exact_menu() {
+        fn diff_fraction(a: &[u8], b: &[u8]) -> f32 {
+            let n = a.len() / 4;
+            let changed = (0..n)
+                .filter(|&i| (0..3).any(|c| a[i * 4 + c].abs_diff(b[i * 4 + c]) > 12))
+                .count();
+            changed as f32 / n as f32
+        }
+
+        let handle = lumenic_cvr_create(1280, 720, 800, 800, 1.0);
+        assert!(!handle.is_null());
+        unsafe {
+            let len = 1280 * 720 * 4;
+            let mut baseline = vec![0u8; len];
+            for _ in 0..3 {
+                let _ = lumenic_cvr_step_and_read(handle, SURFACE_MAIN, 0.016, true, baseline.as_mut_ptr(), len);
+            }
+
+            lumenic_cvr_open_fx_start(handle, SURFACE_MAIN);
+            let mut frame = vec![0u8; len];
+            let mut mid = vec![0u8; len];
+            let mut steps = 0;
+            loop {
+                let flags = lumenic_cvr_step_and_read(handle, SURFACE_MAIN, 0.016, false, frame.as_mut_ptr(), len);
+                assert_eq!(flags & STEP_FLAG_ERROR_OR_PANIC, 0, "{}", read_last_error());
+                steps += 1;
+                if steps == 12 {
+                    assert_ne!(flags & STEP_FLAG_FX_ACTIVE, 0);
+                    mid.copy_from_slice(&frame);
+                }
+                if flags & STEP_FLAG_FX_ACTIVE == 0 {
+                    break;
+                }
+                assert!(steps < 120, "effect never finished");
+            }
+            assert!((25..=45).contains(&steps), "0.5s at 16ms should take ~32 steps, got {steps}");
+            assert!(
+                diff_fraction(&mid, &baseline) > 0.2,
+                "mid-animation frame must differ from the finished menu"
+            );
+            assert!(
+                diff_fraction(&frame, &baseline) < 0.02,
+                "final frame must be the real menu again"
+            );
             lumenic_cvr_destroy(handle);
         }
     }

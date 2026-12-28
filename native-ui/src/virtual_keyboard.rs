@@ -80,6 +80,9 @@ pub fn commit_virtual_keyboard(
         "mm_gd_member_search" => {
             state.main_menu.group_member_search = TextEditState::with_text(text);
         }
+        "mm_grp_inv_filter" => {
+            state.main_menu.group_invite_filter = TextEditState::with_text(text);
+        }
         "mm_prof_pronouns" => {
             let clipped: String = text.trim().chars().take(32).collect();
             state.main_menu.profile_pronouns_input = TextEditState::with_text(&clipped);
@@ -98,6 +101,33 @@ pub fn commit_virtual_keyboard(
                 actions.push(UiAction::AvatarSaveProfile { profile: trimmed });
             }
             state.main_menu.aas_new_profile_input = TextEditState::new();
+        }
+        other if other.starts_with("mm_aas_num_") => {
+            if let Some(param) = other.strip_prefix("mm_aas_num_") {
+                if let Some((buf, last_host)) = state.main_menu.avatar_inputs.get_mut(param) {
+                    buf.set_text(text);
+                    if let Ok(value) = text.trim().parse::<f32>() {
+                        if value.is_finite() {
+                            *last_host = value;
+                            actions.push(UiAction::AvatarSetParam {
+                                param: param.to_owned(),
+                                value,
+                            });
+                        }
+                    }
+                } else if let Ok(value) = text.trim().parse::<f32>() {
+                    if value.is_finite() {
+                        state
+                            .main_menu
+                            .avatar_inputs
+                            .insert(param.to_owned(), (TextEditState::with_text(text), value));
+                        actions.push(UiAction::AvatarSetParam {
+                            param: param.to_owned(),
+                            value,
+                        });
+                    }
+                }
+            }
         }
         other if other.starts_with("ext|") => {
             // Format: ext|<surface>|<ext_id>|<target_id>|<node_id>

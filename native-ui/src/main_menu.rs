@@ -113,13 +113,13 @@ pub fn nav_reset_to_tab(state: &mut AppState, tab: &str, actions: &mut Vec<UiAct
     state.main_menu.quit_confirm = false;
     state.main_menu.leave_confirm = false;
     state.main_menu.exit_menu_open = false;
-    state.main_menu.danger_menu_open = false;
     state.main_menu.go_home_confirm = false;
     state.main_menu.aas_profile_edit_mode = false;
     state.main_menu.aas_profile_editor_target.clear();
     state.main_menu.profile_editing = false;
     state.main_menu.safety_confirm_action.clear();
     state.main_menu.group_edit_id.clear();
+    state.main_menu.group_invite_modal_open = false;
     state.main_menu.active_tab = String::from(tab);
     close_all_detail_overlays(actions);
     actions.push(UiAction::ExtSelectTab {
@@ -161,6 +161,7 @@ pub fn nav_go_back(state: &mut AppState, fallback_tab: &str, actions: &mut Vec<U
     state.main_menu.profile_editing = false;
     state.main_menu.safety_confirm_action.clear();
     state.main_menu.group_edit_id.clear();
+    state.main_menu.group_invite_modal_open = false;
 
     match state.main_menu.nav_history.pop() {
         Some(MainNavEntry::Tab(tab)) => {
@@ -263,6 +264,7 @@ pub(crate) fn has_active_modal(state: &AppState) -> bool {
         || state.main_menu.active_dropdown.is_some()
         || state.main_menu.info_modal_open
         || state.main_menu.share_modal_open
+        || state.main_menu.group_invite_modal_open
         || state.main_menu.cb_create_cat_kind.is_some()
         || state.main_menu.cb_delete_cat_confirm.is_some()
         || state.main_menu.cb_cat_picker_open
@@ -551,6 +553,19 @@ pub fn render_main_menu(
                 } else {
                     state.main_menu.cb_cat_picker_open = false;
                 }
+            } else if state.main_menu.group_invite_modal_open {
+                let inv_gd = state.host.social.group_detail.clone();
+                if let Some(gd) = inv_gd {
+                    if state.main_menu.group_invite_group_id == gd.id && gd.can_invite {
+                        crate::social_view::render_group_invite_modal(
+                            ui, state, &gd, accent, actions,
+                        );
+                    } else {
+                        state.main_menu.group_invite_modal_open = false;
+                    }
+                } else {
+                    state.main_menu.group_invite_modal_open = false;
+                }
             } else if state.main_menu.share_modal_open {
                 let share_detail = state.host.content.detail.clone();
                 if let Some(detail) = share_detail {
@@ -597,9 +612,6 @@ pub fn render_main_menu(
     }
     if state.main_menu.exit_menu_open {
         render_exit_menu(ui, state, actions);
-    }
-    if state.main_menu.danger_menu_open {
-        home_dashboard::render_danger_menu(ui, state, actions);
     }
 
     if has_active_modal(state) {
@@ -752,15 +764,16 @@ fn render_search_scope_toggle(
         }
     })
     .align_center()
-    .h(crate::theme::text_box(34.0))
-    .p(1.0)
+    .h(crate::theme::hit() + 4.0)
+    .p(2.0)
     .gap(2.0)
+    .clip()
     .bg(tile_idle_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(9.0, 2.0);
 }
 
-/// Segment button for a `.h(text_box(34.0)).p(1.0)` segmented group. Returns (hovered, clicked).
+/// Segment button for a `.h(theme::hit() + 4.0).p(2.0).clip()` segmented group. Returns (hovered, clicked).
 pub(crate) fn seg_btn(
     ui: &mut UiContext,
     id: &str,
@@ -769,13 +782,14 @@ pub(crate) fn seg_btn(
     accent: Color,
 ) -> (bool, bool) {
     let resp = ui
-        .tap_btn_with(id, |ui| {
+        .btn_with(id, |ui| {
             ui.txt(label)
                 .sz(crate::theme::fs(11.0))
                 .semibold()
                 .fg(if active { TEXT_PRIMARY } else { TEXT_MUTED });
         })
         .center()
+        .min_w(crate::theme::hit())
         .h_frac(1.0)
         .px(10.0)
         .py(0.0)
@@ -1662,6 +1676,7 @@ fn render_game_instance_info_modal(
                                 .tap_btn_with("mm_info_modal_close", |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                 })
+                                .center()
                                 .p(5.0)
                                 .bg(Color::TRANSPARENT)
                                 .hover_bg(Color::rgba(239, 68, 68, 80))

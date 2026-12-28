@@ -602,5 +602,13 @@
   "notif.kind.silenced": "Mykistetty",
   "notif.kind.other": "Ilmoitus",
   "common.expand": "Laajenna",
-  "common.collapse": "Pienennä"
+  "common.collapse": "Pienennä",
+  "qm.move_tip": "Siirrä valikkoa: napauta ja tartu valikkoon toisella kädellä. Pidä pohjassa palauttaaksesi sijainnin.",
+  "qm.move_disabled_tip": "Ota \"Pikavalikko kiinnitetty käteen\" käyttöön asetuksissa siirtääksesi valikkoa.",
+  "qm.move_title": "Siirrä pikavalikkoa",
+  "qm.move_step_grab": "Tartu valikkoon toisella kädellä ja aseta se mukavaan kohtaan.",
+  "qm.move_step_save": "Tallenna painamalla valikkopainiketta.",
+  "settings.lumenic.qm_anchor": "Pikavalikko kiinnitetty käteen",
+  "settings.lumenic.qm_adjust": "Säädä pikavalikon sijaintia",
+  "settings.lumenic.qm_reset": "Palauta pikavalikon sijainti"
 }

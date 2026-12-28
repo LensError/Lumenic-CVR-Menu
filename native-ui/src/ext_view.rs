@@ -315,6 +315,7 @@ pub fn render_ext_modal(
                                 .tap_btn_with(&format!("ext_modal_close_{surface_name}"), |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(text_muted());
                                 })
+                                .center()
                                 .p(pad(5.0))
                                 .bg(Color::TRANSPARENT)
                                 .hover_bg(Color::rgba(239, 68, 68, 80))

@@ -53,6 +53,7 @@ internal sealed class MenuSurfaceHost : IDisposable
     public bool WasHovered { get; private set; }
     public bool IsTextFocused { get; private set; }
     public bool PointerOverUi { get; private set; }
+    private bool _openFxActive;
     public bool WasGrabAborted { get; set; }
 
     public int Width => _width;
@@ -155,8 +156,19 @@ internal sealed class MenuSurfaceHost : IDisposable
         _needsFirstBlit = true;
     }
 
+    public void StartOpenFx(NativeBridge bridge)
+    {
+        if (bridge == null || !bridge.IsHealthy)
+            return;
+
+        bridge.OpenFxStart(SurfaceId);
+        _openFxActive = true;
+        _needsFirstBlit = true;
+    }
+
     public void ResetTransientInteraction(NativeBridge bridge)
     {
+        _openFxActive = false;
         HitThisFrame = false;
         HasDiscreteInput = false;
         WasHovered = false;
@@ -230,7 +242,7 @@ internal sealed class MenuSurfaceHost : IDisposable
         // but never delay discrete clicks, releases, pokes, or keyboard events.
         float now = Time.unscaledTime;
         float minInterval = 1.0f / Settings.MaxRefreshHz;
-        bool throttled = !_needsFirstBlit && !HasDiscreteInput && (now - _lastRenderUnscaledTime) < minInterval;
+        bool throttled = !_needsFirstBlit && !HasDiscreteInput && !_openFxActive && (now - _lastRenderUnscaledTime) < minInterval;
         if (throttled)
         {
             return false;
@@ -258,6 +270,7 @@ internal sealed class MenuSurfaceHost : IDisposable
             return false;
         }
 
+        _openFxActive = (flags & NativeBridge.StepFlagFxActive) != 0;
         IsTextFocused = (flags & NativeBridge.StepFlagTextFocused) != 0;
         PointerOverUi = (flags & NativeBridge.StepFlagPointerOverUi) != 0;
         hasActions = (flags & NativeBridge.StepFlagHasActions) != 0;

@@ -191,6 +191,11 @@ internal static class GameEvents
 
         PatchSafe(
             harmony,
+            AccessTools.Method(typeof(ViewManager), nameof(ViewManager.GetGroupDetailAsync), new[] { typeof(string) }),
+            postfix: nameof(Postfix_ViewManager_GetGroupDetailAsync));
+
+        PatchSafe(
+            harmony,
             AccessTools.Method(typeof(ViewManager), "ShowGroupModeratedInstanceAlert", new[] { typeof(InstanceDetailsResponse) }),
             prefix: nameof(Prefix_ViewManager_ShowGroupModeratedInstanceAlert));
 
@@ -893,6 +898,15 @@ internal static class GameEvents
 
     private static void Postfix_ViewManager_OpenInstanceDetails(string instanceId)
         => HandleViewManagerDetailNav("OpenInstanceDetails", instanceId, "worlds", (m, id) => m.Content?.LoadInstanceDetail(id));
+
+    private static void Postfix_ViewManager_GetGroupDetailAsync(string groupId)
+        => HandleViewManagerDetailNav("GetGroupDetailAsync", groupId, "friends", (m, id) =>
+        {
+            m.Content?.CloseDetail();
+            m.Content?.CloseInstanceDetail();
+            m.Social?.CloseUserDetail();
+            m.Social?.LoadGroupDetail(id);
+        });
 
     private static bool Prefix_ViewManager_ShowGroupModeratedInstanceAlert(
         InstanceDetailsResponse groupInstanceDetails,

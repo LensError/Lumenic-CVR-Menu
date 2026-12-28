@@ -534,6 +534,8 @@ internal static class SettingsBridge
                 continue;
             }
             string category = (og != null && !string.IsNullOrEmpty(og.Category)) ? og.Category : CategorizeKey(key);
+            if (category == "general" && CategorizeKey(key) == "hud")
+                category = "hud";
             string sub_tab = !string.IsNullOrEmpty(og?.SubTab)
                 ? og.SubTab
                 : (category == "safety"

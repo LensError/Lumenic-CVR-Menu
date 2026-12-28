@@ -107,6 +107,8 @@ pub struct HostStateSnapshot {
     pub enable_recent_history: bool,
     #[serde(default = "default_true")]
     pub enable_media_metadata: bool,
+    #[serde(default = "default_true")]
+    pub menu_open_dust: bool,
     #[serde(default)]
     pub qm_mod_tabs_icon_only: bool,
     #[serde(default = "default_qm_preset_confirm_mode")]
@@ -126,6 +128,10 @@ pub struct HostStateSnapshot {
     pub onboarding_completed: bool,
     #[serde(default)]
     pub ext_tabs_hint_seen: bool,
+    #[serde(default)]
+    pub qm_move_mode: bool,
+    #[serde(default = "default_true")]
+    pub qm_anchor_to_hand: bool,
     #[serde(default = "default_ui_language")]
     pub ui_language: String,
     #[serde(default)]
@@ -287,6 +293,8 @@ pub struct CoreStatePatch {
     pub enable_recent_history: bool,
     #[serde(default = "default_true")]
     pub enable_media_metadata: bool,
+    #[serde(default = "default_true")]
+    pub menu_open_dust: bool,
     #[serde(default)]
     pub qm_mod_tabs_icon_only: bool,
     #[serde(default = "default_qm_preset_confirm_mode")]
@@ -306,6 +314,10 @@ pub struct CoreStatePatch {
     pub onboarding_completed: bool,
     #[serde(default)]
     pub ext_tabs_hint_seen: bool,
+    #[serde(default)]
+    pub qm_move_mode: bool,
+    #[serde(default = "default_true")]
+    pub qm_anchor_to_hand: bool,
     #[serde(default = "default_ui_language")]
     pub ui_language: String,
     pub show_whats_new: bool,
@@ -402,6 +414,7 @@ impl HostStateSnapshot {
         self.ui_sound_pack = patch.ui_sound_pack;
         self.enable_recent_history = patch.enable_recent_history;
         self.enable_media_metadata = patch.enable_media_metadata;
+        self.menu_open_dust = patch.menu_open_dust;
         self.qm_mod_tabs_icon_only = patch.qm_mod_tabs_icon_only;
         self.qm_preset_confirm_mode = patch.qm_preset_confirm_mode;
         self.panel_opacity = patch.panel_opacity;
@@ -412,6 +425,8 @@ impl HostStateSnapshot {
         self.disclaimer_accepted = patch.disclaimer_accepted;
         self.onboarding_completed = patch.onboarding_completed;
         self.ext_tabs_hint_seen = patch.ext_tabs_hint_seen;
+        self.qm_move_mode = patch.qm_move_mode;
+        self.qm_anchor_to_hand = patch.qm_anchor_to_hand;
         self.ui_language = patch.ui_language;
         self.show_whats_new = patch.show_whats_new;
         self.update_status = patch.update_status;
@@ -560,6 +575,7 @@ impl Default for HostStateSnapshot {
             ui_sound_pack: String::from("SoftSub"),
             enable_recent_history: true,
             enable_media_metadata: true,
+            menu_open_dust: true,
             qm_mod_tabs_icon_only: false,
             qm_preset_confirm_mode: default_qm_preset_confirm_mode(),
             panel_opacity: 1.0,
@@ -570,6 +586,8 @@ impl Default for HostStateSnapshot {
             disclaimer_accepted: true,
             onboarding_completed: true,
             ext_tabs_hint_seen: false,
+            qm_move_mode: false,
+            qm_anchor_to_hand: true,
             ui_language: default_ui_language(),
             available_locales: Vec::new(),
             show_whats_new: false,

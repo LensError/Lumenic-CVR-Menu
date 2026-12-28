@@ -304,6 +304,11 @@ pub enum UiAction {
         group_id: String,
         target_id: String,
     },
+    SocialInviteUserToGroup {
+        group_id: String,
+        user_id: String,
+        user_name: String,
+    },
     SocialJoinGroup {
         group_id: String,
         request_only: bool,
@@ -370,6 +375,9 @@ pub enum UiAction {
     SetEnableMediaMetadata {
         enabled: bool,
     },
+    SetMenuOpenDust {
+        enabled: bool,
+    },
     SetQmModTabsIconOnly {
         enabled: bool,
     },
@@ -392,6 +400,12 @@ pub enum UiAction {
         value: f32,
     },
     ResetVrMenuLayout,
+    /// Enters CVR's Quick Menu reposition (grab) mode.
+    QmEnterMoveMode,
+    QmResetPosition,
+    SetQmAnchorToHand {
+        value: bool,
+    },
     SetDesktopScrollMultiplier {
         value: f32,
     },

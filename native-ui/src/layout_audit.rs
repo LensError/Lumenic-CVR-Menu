@@ -791,7 +791,6 @@ pub(crate) fn main_scenarios() -> Vec<Scenario> {
         s.main_menu.leave_confirm = true;
     }));
     v.push(sc("MM[go-home-armed]", Surf::Main, |s| s.main_menu.go_home_confirm = true));
-    v.push(sc("MM[danger-menu]", Surf::Main, |s| s.main_menu.danger_menu_open = true));
     v.push(sc("MM[dropdown-modal]", Surf::Main, |s| {
         s.main_menu.active_dropdown = Some(crate::state::ActiveDropdown {
             title: String::from("Outfit Selection With A Long Title"),
@@ -808,6 +807,12 @@ pub(crate) fn main_scenarios() -> Vec<Scenario> {
         s.main_menu.active_tab = String::from("worlds");
         s.main_menu.share_modal_open = true;
         s.main_menu.share_modal_content_id = String::from("w-1");
+    }));
+    v.push(sc("MM[group-invite-modal]", Surf::Main, |s| {
+        s.main_menu.active_tab = String::from("friends");
+        s.host.social.group_detail = Some(crate::mock_data::mock_group_detail());
+        s.main_menu.group_invite_modal_open = true;
+        s.main_menu.group_invite_group_id = String::from("g-1");
     }));
     v.push(sc("MM[home-reorder]", Surf::Main, |s| s.main_menu.mm_tools_reorder_mode = true));
     v.push(sc("MM[home-no-media]", Surf::Main, |s| {
@@ -908,6 +913,11 @@ pub(crate) fn quick_scenarios() -> Vec<Scenario> {
     v.push(sc("QM[home-no-notif]", Surf::Quick, |s| s.host.notifications.clear()));
     v.push(sc("QM[home-notif-variety]", Surf::Quick, |s| {
         s.host.notifications = crate::mock_data::mock_notification_variety();
+    }));
+    v.push(sc("QM[home-vr]", Surf::Quick, |s| s.host.is_vr = true));
+    v.push(sc("QM[move-mode]", Surf::Quick, |s| {
+        s.host.is_vr = true;
+        s.host.qm_move_mode = true;
     }));
     v.push(sc("QM[home-actions-collapsed]", Surf::Quick, |s| {
         s.host.notifications = crate::mock_data::mock_notification_variety();

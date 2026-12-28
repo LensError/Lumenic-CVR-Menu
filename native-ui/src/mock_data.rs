@@ -747,6 +747,21 @@ pub fn build_mock_host() -> HostStateSnapshot {
                     ],
                     ..Default::default()
                 },
+                AvatarSettingEntry {
+                    name: String::from("Camera Zoom"),
+                    param: String::from("CameraZoom"),
+                    kind: String::from("inputsingle"),
+                    val_x: 45.0,
+                    ..Default::default()
+                },
+                AvatarSettingEntry {
+                    name: String::from("Eye Offset"),
+                    param: String::from("EyeOffset"),
+                    kind: String::from("inputvector2"),
+                    val_x: 2.5,
+                    val_y: -1.25,
+                    ..Default::default()
+                },
             ],
             ..Default::default()
         },
@@ -1171,6 +1186,7 @@ pub fn mock_group_detail() -> GroupDetailSnapshot {
         can_manage_roles: true,
         can_kick: true,
         can_edit: true,
+        can_invite: true,
         setting_listed: true,
         members_page: 1,
         members_total_pages: 2,

@@ -322,6 +322,7 @@ public sealed class LumenicMenuMod : MelonMod
         }
 
         // Quick Menu surface
+        QuickMenuPlacement.Poll(this);
         if (quickActive)
         {
             if (qm.IsViewShown)
@@ -653,8 +654,33 @@ public sealed class LumenicMenuMod : MelonMod
             MarkStateDirty(StateDomain.Core | StateDomain.UiLib);
         }
         EnsureUiRayActive(onOpen: true);
-        GetSurface(surfaceId)?.RequestForceRedraw();
+        MenuSurfaceHost opened = GetSurface(surfaceId);
+        opened?.RequestForceRedraw();
+        if (Settings.MenuOpenDust && opened != null)
+        {
+            opened.StartOpenFx(_bridge);
+            SkipGameOpenTransition(surfaceId);
+        }
         AvatarSettingsBridge.RefreshPreviewRendering();
+    }
+
+    // The game plays a dissolve through the view Animator's "Open" bool, which is already set when OnOpen
+    // fires. Fast-forwarding the Animator lands it on the finished state so only the dust is seen.
+    private static void SkipGameOpenTransition(uint surfaceId)
+    {
+        try
+        {
+            Component manager = surfaceId == NativeBridge.SurfaceMain
+                ? (Component)ViewManager.Instance
+                : CVR_MenuManager.Instance;
+            Animator animator = manager != null ? manager.GetComponent<Animator>() : null;
+            if (animator != null && animator.isActiveAndEnabled)
+                animator.Update(10f);
+        }
+        catch (Exception ex)
+        {
+            MelonLogger.Warning($"[LumenicMenu] Could not skip the game open transition: {ex.Message}");
+        }
     }
 
     private static void EnsureUiRayActive(bool onOpen)

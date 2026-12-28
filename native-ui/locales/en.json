@@ -602,5 +602,13 @@
   "notif.kind.silenced": "Silenced",
   "notif.kind.other": "Notification",
   "common.expand": "Expand",
-  "common.collapse": "Collapse"
+  "common.collapse": "Collapse",
+  "qm.move_tip": "Move menu: tap, then grab the menu with your other hand. Hold to reset its position.",
+  "qm.move_disabled_tip": "Turn on \"Quick Menu Anchored To Hand\" in Settings to move the menu.",
+  "qm.move_title": "Move Quick Menu",
+  "qm.move_step_grab": "Grab the menu with your other hand and place it where it feels comfortable.",
+  "qm.move_step_save": "Press the menu button to save.",
+  "settings.lumenic.qm_anchor": "Quick Menu Anchored To Hand",
+  "settings.lumenic.qm_adjust": "Adjust Quick Menu Position",
+  "settings.lumenic.qm_reset": "Reset Quick Menu Position"
 }

@@ -1511,7 +1511,7 @@ fn render_lumenic_settings(
     let show_vr_menu_layout = in_general
         && m(
             "VR Menu Scale & Distance",
-            "vr menu scale distance size main quick keyboard layout",
+            "vr menu scale distance size main quick keyboard layout hand anchor position move reposition",
         );
     if show_vr_menu_layout {
         hits += 1;
@@ -1648,6 +1648,55 @@ fn render_lumenic_settings(
             })
             .gap(6.0);
             actions.extend(emit.into_iter().flatten());
+
+            if state.host.is_vr {
+                let anchor = state.host.qm_anchor_to_hand;
+                let anchor_lbl = crate::i18n::t("settings.lumenic.qm_anchor");
+                let (clicked, hov) =
+                    compact_toggle_cell(ui, "mm_set_lm_qm_anchor", anchor_lbl.as_ref(), anchor);
+                if hov {
+                    state.main_menu.hovered_tooltip = String::from(
+                        "Attach the Quick Menu to your hand. When off, it opens in front of you like the Main Menu.",
+                    );
+                }
+                if clicked {
+                    push_click(actions);
+                    actions.push(UiAction::SetQmAnchorToHand { value: !anchor });
+                }
+                ui.row(|ui| {
+                    for (id, key, action) in [
+                        ("mm_set_lm_qm_adjust", "settings.lumenic.qm_adjust", UiAction::QmEnterMoveMode),
+                        ("mm_set_lm_qm_reset", "settings.lumenic.qm_reset", UiAction::QmResetPosition),
+                    ] {
+                        let lbl = crate::i18n::t(key);
+                        if ui
+                            .tap_btn_with(id, |ui| {
+                                ui.txt(lbl.as_ref())
+                                    .sz(crate::theme::fs(11.0))
+                                    .semibold()
+                                    .align(TextAlign::Center)
+                                    .fg(if anchor { TEXT_PRIMARY } else { TEXT_DIM })
+                                    .grow(1.0);
+                            })
+                            .grow(1.0)
+                            .px(10.0)
+                            .py(5.0)
+                            .min_h(crate::theme::hit())
+                            .bg(tile_idle_bg())
+                            .hover_bg(if anchor { tile_idle_hover() } else { tile_idle_bg() })
+                            .bd(1.0, border_subtle())
+                            .bevel_rounded(6.0, 1.3)
+                            .opacity(if anchor { 1.0 } else { 0.55 })
+                            .clicked()
+                            && anchor
+                        {
+                            push_click(actions);
+                            actions.push(action);
+                        }
+                    }
+                })
+                .gap(6.0);
+            }
         });
     }
 
@@ -2246,6 +2295,11 @@ fn render_lumenic_settings(
             "Show Now Playing",
             "media now playing music spotify song helper exe metadata",
         );
+    let show_dust = in_quick
+        && m(
+            "Menu Open Dust Animation",
+            "menu open animation dust smoke particles effect intro motion",
+        );
     let show_clear =
         in_quick && m("Clear User Data", "clear reset history pinned pins userdata layouts");
     if show_qm_icon_tabs
@@ -2253,6 +2307,7 @@ fn render_lumenic_settings(
         || show_quick_join_privacy
         || show_recent
         || show_media
+        || show_dust
         || show_clear
     {
         let qm_title = crate::i18n::t("settings.lumenic.qm_user_data");
@@ -2427,6 +2482,27 @@ fn render_lumenic_settings(
                 push_click(actions);
                 actions.push(UiAction::SetEnableRecentHistory {
                     enabled: !state.host.enable_recent_history,
+                });
+            }
+        }
+
+        if show_dust {
+            hits += 1;
+            let (clicked, hov) = compact_toggle_cell(
+                ui,
+                "mm_set_lm_dust",
+                "Menu Open Dust Animation",
+                state.host.menu_open_dust,
+            );
+            if hov {
+                state.main_menu.hovered_tooltip = String::from(
+                    "Play a short dust and smoke animation that forms each menu when it opens.",
+                );
+            }
+            if clicked {
+                push_click(actions);
+                actions.push(UiAction::SetMenuOpenDust {
+                    enabled: !state.host.menu_open_dust,
                 });
             }
         }
@@ -4245,6 +4321,7 @@ pub fn render_dropdown_modal(
                                 .tap_btn_with(&format!("{prefix}_dd_close"), |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                 })
+                                .center()
                                 .p(5.0)
                                 .bg(tile_idle_bg())
                                 .hover_bg(tile_idle_hover())

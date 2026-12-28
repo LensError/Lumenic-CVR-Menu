@@ -75,6 +75,7 @@ fn render_entry_reset_btn(
         .tap_btn_with(btn_id, |ui| {
             icons::icon(ui, icons::RESPAWN, 13.0).fg(accent);
         })
+        .center()
         .px(7.0)
         .py(6.0)
         .bg(tile_idle_bg())
@@ -494,6 +495,7 @@ fn render_entry_row(
                             .tap_btn_with(&prev_id, |ui| {
                                 icons::icon(ui, icons::BACK, 13.0).fg(TEXT_PRIMARY);
                             })
+                            .center()
                             .px(10.0)
                             .py(5.5)
                             .bg(tile_idle_bg())
@@ -563,6 +565,7 @@ fn render_entry_row(
                             .tap_btn_with(&next_id, |ui| {
                                 icons::icon(ui, icons::CHEVRON_RIGHT, 13.0).fg(TEXT_PRIMARY);
                             })
+                            .center()
                             .px(10.0)
                             .py(5.5)
                             .bg(tile_idle_bg())

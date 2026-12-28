@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using ABI.CCK.Components;
 using ABI_RC.Core.InteractionSystem;
+using ABI_RC.Systems.UI.UILib.Features;
 using ABI_RC.Core.Networking;
 using ABI_RC.Core.Networking.Crier;
 using ABI_RC.Core.Networking.GameServer;
@@ -220,6 +221,7 @@ internal sealed class HostStateBuilder
         public string ui_sound_pack;
         public bool enable_recent_history;
         public bool enable_media_metadata;
+        public bool menu_open_dust;
         public bool qm_mod_tabs_icon_only;
         public string qm_preset_confirm_mode;
         public float panel_opacity;
@@ -230,6 +232,8 @@ internal sealed class HostStateBuilder
         public bool disclaimer_accepted;
         public bool onboarding_completed;
         public bool ext_tabs_hint_seen;
+        public bool qm_move_mode;
+        public bool qm_anchor_to_hand;
         public string ui_language;
         public bool show_whats_new;
         public UpdateStatusDto update_status;
@@ -746,6 +750,7 @@ internal sealed class HostStateBuilder
             ui_sound_pack = Settings.UiSoundPack,
             enable_recent_history = Settings.EnableRecentHistory,
             enable_media_metadata = Settings.EnableMediaMetadata,
+            menu_open_dust = Settings.MenuOpenDust,
             qm_mod_tabs_icon_only = Settings.QmModTabsIconOnly,
             qm_preset_confirm_mode = Settings.QmPresetConfirmMode,
             panel_opacity = Settings.PanelOpacity,
@@ -756,6 +761,8 @@ internal sealed class HostStateBuilder
             disclaimer_accepted = Settings.DisclaimerAccepted,
             onboarding_completed = Settings.OnboardingCompleted,
             ext_tabs_hint_seen = Settings.ExtTabsHintSeen,
+            qm_move_mode = CVR_MenuManager.Instance != null && CVR_MenuManager.Instance.IsQuickMenuInGrabMode,
+            qm_anchor_to_hand = QuickMenuSettings.AnchorToHand,
             ui_language = Settings.UiLanguage,
             show_whats_new = !string.Equals(Settings.LastSeenVersion, LumenicMenuMod.ModVersion, StringComparison.OrdinalIgnoreCase),
             update_status = mod.Updates?.BuildSnapshot() ?? new UpdateStatusDto { current_version = LumenicMenuMod.ModVersion },

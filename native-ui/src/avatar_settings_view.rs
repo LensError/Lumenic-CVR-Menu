@@ -290,6 +290,7 @@ pub fn render_avatar_settings_page(
                         .tap_btn_with("mm_aas_discard_staged", |ui| {
                             icons::icon(ui, icons::CLOSE, 14.0).fg(AMBER);
                         })
+                        .center()
                         .px(9.0)
                         .py(7.0)
                         .bg(crate::theme::tint_bg(AMBER, 42))
@@ -1095,6 +1096,136 @@ fn render_slider_axis(
     }
 }
 
+fn format_aas_number(v: f32) -> String {
+    if !v.is_finite() {
+        return String::from("0");
+    }
+    let rounded = (v * 10000.0).round() / 10000.0;
+    let clean = if rounded == 0.0 { 0.0 } else { rounded };
+    let s = format!("{clean:.4}");
+    let trimmed = s.trim_end_matches('0').trim_end_matches('.');
+    if trimmed.is_empty() || trimmed == "-0" {
+        String::from("0")
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_number_input_axis(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    key: &str,
+    label: &str,
+    host_val: f32,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let is_vr = state.host.is_vr;
+    let (buf, last_host) = state
+        .main_menu
+        .avatar_inputs
+        .entry(key.to_owned())
+        .or_insert_with(|| (lumenic::TextEditState::with_text(&format_aas_number(host_val)), host_val));
+    if (*last_host - host_val).abs() > 0.0001 {
+        buf.set_text(&format_aas_number(host_val));
+        *last_host = host_val;
+    }
+
+    let mut commit_val: Option<f32> = None;
+    ui.row(|ui| {
+        if !label.is_empty() {
+            ui.txt(label)
+                .sz(crate::theme::fs(11.0))
+                .semibold()
+                .fg(TEXT_MUTED)
+                .min_w(16.0);
+        }
+
+        if ui
+            .tap_btn_with(&format!("mm_aas_dec_{key}"), |ui| {
+                icons::icon(ui, "remove", 13.0).fg(TEXT_PRIMARY);
+            })
+            .center()
+            .bg(tile_idle_bg())
+            .hover_bg(tile_idle_hover())
+            .bd(1.0, border_subtle())
+            .bevel_rounded(5.0, 1.2)
+            .clicked()
+        {
+            let cur = buf.text().trim().parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(host_val);
+            commit_val = Some(cur - 1.0);
+        }
+
+        let inp_id = format!("mm_aas_num_{key}");
+        let mut inp = ui
+            .input(&inp_id, buf)
+            .sz(crate::theme::fs(12.0))
+            .min_h(crate::theme::hit())
+            .bg(tile_idle_bg())
+            .fg(TEXT_PRIMARY)
+            .grow(1.0);
+        let submitted = inp.submitted();
+        if is_vr && inp.clicked() {
+            actions.push(UiAction::OpenVirtualKeyboard {
+                surface_id: 0,
+                field_id: inp_id.clone(),
+                initial_text: buf.text(),
+                title: if label.is_empty() { key.to_owned() } else { label.to_owned() },
+                placeholder: String::from("0"),
+                max_len: 32,
+                hidden: false,
+            });
+        }
+
+        if ui
+            .tap_btn_with(&format!("mm_aas_inc_{key}"), |ui| {
+                icons::icon(ui, icons::ADD, 13.0).fg(TEXT_PRIMARY);
+            })
+            .center()
+            .bg(tile_idle_bg())
+            .hover_bg(tile_idle_hover())
+            .bd(1.0, border_subtle())
+            .bevel_rounded(5.0, 1.2)
+            .clicked()
+        {
+            let cur = buf.text().trim().parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(host_val);
+            commit_val = Some(cur + 1.0);
+        }
+
+        let apply_clicked = ui
+            .tap_btn_with(&format!("mm_aas_set_{key}"), |ui| {
+                icons::icon(ui, icons::CHECK, 13.0).fg(accent);
+            })
+            .center()
+            .bg(crate::theme::tint_bg(accent, 40))
+            .hover_bg(crate::theme::tint_bg(accent, 72))
+            .bd(1.0, border_subtle())
+            .bevel_rounded(5.0, 1.2)
+            .clicked();
+
+        if submitted || apply_clicked {
+            if let Ok(parsed) = buf.text().trim().parse::<f32>() {
+                if parsed.is_finite() {
+                    commit_val = Some(parsed);
+                }
+            }
+        }
+    })
+    .align_center()
+    .gap(5.0);
+
+    if let Some(val) = commit_val {
+        push_click(actions);
+        buf.set_text(&format_aas_number(val));
+        *last_host = val;
+        actions.push(UiAction::AvatarSetParam {
+            param: key.to_owned(),
+            value: val,
+        });
+    }
+}
+
 fn render_param_card(
     ui: &mut UiContext,
     state: &mut AppState,
@@ -1258,7 +1389,7 @@ fn render_param_card(
                 actions,
             );
         }
-        "joystick2d" | "inputvector2" => {
+        "joystick2d" => {
             ui.txt(&entry.name)
                 .sz(crate::theme::fs(11.5))
                 .semibold()
@@ -1287,7 +1418,7 @@ fn render_param_card(
                 actions,
             );
         }
-        "joystick3d" | "inputvector3" => {
+        "joystick3d" => {
             ui.txt(&entry.name)
                 .sz(crate::theme::fs(11.5))
                 .semibold()
@@ -1323,6 +1454,81 @@ fn render_param_card(
                 entry.val_z,
                 entry.min_z,
                 entry.max_z,
+                accent,
+                actions,
+            );
+        }
+        "inputsingle" => {
+            ui.txt(&entry.name)
+                .sz(crate::theme::fs(11.5))
+                .semibold()
+                .fg(TEXT_PRIMARY)
+                .ellipsis();
+            render_number_input_axis(
+                ui,
+                state,
+                &entry.param,
+                "",
+                entry.val_x,
+                accent,
+                actions,
+            );
+        }
+        "inputvector2" => {
+            ui.txt(&entry.name)
+                .sz(crate::theme::fs(11.5))
+                .semibold()
+                .fg(TEXT_PRIMARY)
+                .ellipsis();
+            render_number_input_axis(
+                ui,
+                state,
+                &format!("{}-x", entry.param),
+                "X",
+                entry.val_x,
+                accent,
+                actions,
+            );
+            render_number_input_axis(
+                ui,
+                state,
+                &format!("{}-y", entry.param),
+                "Y",
+                entry.val_y,
+                accent,
+                actions,
+            );
+        }
+        "inputvector3" => {
+            ui.txt(&entry.name)
+                .sz(crate::theme::fs(11.5))
+                .semibold()
+                .fg(TEXT_PRIMARY)
+                .ellipsis();
+            render_number_input_axis(
+                ui,
+                state,
+                &format!("{}-x", entry.param),
+                "X",
+                entry.val_x,
+                accent,
+                actions,
+            );
+            render_number_input_axis(
+                ui,
+                state,
+                &format!("{}-y", entry.param),
+                "Y",
+                entry.val_y,
+                accent,
+                actions,
+            );
+            render_number_input_axis(
+                ui,
+                state,
+                &format!("{}-z", entry.param),
+                "Z",
+                entry.val_z,
                 accent,
                 actions,
             );

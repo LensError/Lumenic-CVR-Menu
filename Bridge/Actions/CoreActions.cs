@@ -97,6 +97,7 @@ internal static class CoreActions
 
         map["SetEnableRecentHistory"] = (obj, _) => Settings.SetEnableRecentHistory(obj.Value<bool>("enabled"));
         map["SetEnableMediaMetadata"] = (obj, _) => Settings.SetEnableMediaMetadata(obj.Value<bool>("enabled"));
+        map["SetMenuOpenDust"] = (obj, mod) => { Settings.SetMenuOpenDust(obj.Value<bool>("enabled")); mod.MarkStateDirty(StateDomain.Core); };
         map["SetQmModTabsIconOnly"] = (obj, _) => Settings.SetQmModTabsIconOnly(obj.Value<bool>("enabled"));
         map["SetQmPresetConfirmMode"] = (obj, _) => Settings.SetQmPresetConfirmMode(obj.Value<string>("mode") ?? "sync");
         map["SetQuickJoinPrivacy"] = (obj, mod) =>
@@ -114,6 +115,9 @@ internal static class CoreActions
         map["SetVrMainMenuDistance"] = (obj, _) => { Settings.SetVrMainMenuDistance(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); };
         map["SetVrQuickMenuScale"] = (obj, _) => { Settings.SetVrQuickMenuScale(obj.Value<float>("value")); VrMenuLayoutHelper.ApplyAll(forceReposition: true); };
         map["ResetVrMenuLayout"] = (_, _) => { Settings.ResetVrMenuLayout(); VrMenuLayoutHelper.ApplyAll(forceReposition: true); };
+        map["QmEnterMoveMode"] = (_, mod) => QuickMenuPlacement.EnterMoveMode(mod);
+        map["QmResetPosition"] = (_, _) => CVR_MenuManager.Instance?.ResetQuickMenuOffsetsVR();
+        map["SetQmAnchorToHand"] = (obj, mod) => { QuickMenuPlacement.SetAnchorToHand(obj.Value<bool>("value")); mod.MarkStateDirty(StateDomain.Core); };
         map["SetDesktopScrollMultiplier"] = (obj, _) => Settings.SetDesktopScrollMultiplier(obj.Value<float>("value"));
         map["SetVrScrollMultiplier"] = (obj, _) => Settings.SetVrScrollMultiplier(obj.Value<float>("value"));
         map["SetHudSpread"] = (obj, mod) => { Settings.SetHudSpread(obj.Value<bool>("is_vr"), obj.Value<float>("value")); mod.Hud?.TriggerLayoutPreview(); };

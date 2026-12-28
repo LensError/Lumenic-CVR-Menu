@@ -35,6 +35,7 @@ internal static class Settings
     private static MelonPreferences_Entry<string> _uiSoundPack;
     private static MelonPreferences_Entry<bool> _enableRecentHistory;
     private static MelonPreferences_Entry<bool> _enableMediaMetadata;
+    private static MelonPreferences_Entry<bool> _menuOpenDust;
     private static MelonPreferences_Entry<bool> _qmModTabsIconOnly;
     private static MelonPreferences_Entry<string> _qmPresetConfirmMode;
     private static MelonPreferences_Entry<float> _panelOpacity;
@@ -92,6 +93,7 @@ internal static class Settings
     public static string UiSoundPack => _uiSoundPack?.Value ?? "SoftSub";
     public static bool EnableRecentHistory => _enableRecentHistory?.Value ?? true;
     public static bool EnableMediaMetadata => _enableMediaMetadata?.Value ?? true;
+    public static bool MenuOpenDust => _menuOpenDust?.Value ?? true;
     public static bool QmModTabsIconOnly => _qmModTabsIconOnly?.Value ?? false;
     public static string QmPresetConfirmMode => NormalizePresetConfirmMode(_qmPresetConfirmMode?.Value);
     public static float PanelOpacity
@@ -271,6 +273,12 @@ internal static class Settings
             true,
             "Show Now Playing In Main Menu",
             "Reads the current Windows media session (title, artist) for the Main Menu Home Media card by running a small helper exe extracted to UserData/LumenicMenu.");
+
+        _menuOpenDust = CreateHiddenEntry(
+            "MenuOpenDust",
+            true,
+            "Menu Open Dust Animation",
+            "Plays a short dust and smoke animation that forms each menu when it opens.");
 
         _qmModTabsIconOnly = CreateHiddenEntry(
             "QmModTabsIconOnly",
@@ -510,6 +518,7 @@ internal static class Settings
     public static void SetEnableHud(bool value) => SetBool(_enableHud, value);
     public static void SetEnableRecentHistory(bool value) => SetBool(_enableRecentHistory, value);
     public static void SetEnableMediaMetadata(bool value) => SetBool(_enableMediaMetadata, value);
+    public static void SetMenuOpenDust(bool value) => SetBool(_menuOpenDust, value);
     public static void SetQmModTabsIconOnly(bool value) => SetBool(_qmModTabsIconOnly, value);
     public static void SetQmPresetConfirmMode(string mode) => SetString(_qmPresetConfirmMode, NormalizePresetConfirmMode(mode));
     public static void SetPanelOpacity(float opacity)

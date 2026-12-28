@@ -1597,6 +1597,7 @@ fn render_instance_options_popover(
                             .tap_btn_with("mm_det_inst_opts_close", |ui| {
                                 icons::icon(ui, icons::CLOSE, 17.0).fg(TEXT_MUTED);
                             })
+                            .center()
                             .bg(tile_idle_bg())
                             .hover_bg(tile_idle_hover())
                             .bd(1.0, border_subtle())
@@ -1714,6 +1715,7 @@ pub(crate) fn render_content_share_modal(
                             .tap_btn_with("mm_share_refresh", |ui| {
                                 icons::icon(ui, icons::RELOAD, 14.0).fg(TEXT_MUTED);
                             })
+                            .center()
                             .p(6.0)
                             .bg(tile_idle_bg())
                             .hover_bg(tile_idle_hover())
@@ -1733,6 +1735,7 @@ pub(crate) fn render_content_share_modal(
                             .tap_btn_with("mm_share_close", |ui| {
                                 icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_PRIMARY);
                             })
+                            .center()
                             .p(6.0)
                             .bg(tile_idle_bg())
                             .hover_bg(crate::theme::tint_bg(RED, 60))
@@ -2329,6 +2332,7 @@ pub(crate) fn render_content_category_picker_modal(
                                 .tap_btn_with("mm_cat_pick_close", |ui| {
                                     icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_PRIMARY);
                                 })
+                                .center()
                                 .p(6.0)
                                 .bg(tile_idle_bg())
                                 .hover_bg(crate::theme::tint_bg(RED, 60))

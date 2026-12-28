@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use lumenic::{App, Color, LoopMode, OffscreenHost, OffscreenSurfaceConfig, UiContext, WindowConfig};
 use lumenic_cvr_ui::main_menu::render_main_menu;
+use lumenic_cvr_ui::open_fx::OpenFx;
 use lumenic_cvr_ui::mock_data::{
     build_mock_host, find_content_name, mock_content_detail, mock_uilib_mod_page,
     mock_uilib_player_page, mock_user_content, mock_user_detail,
@@ -494,6 +495,7 @@ const QM_SIZE: (u32, u32) = (860, 960);
 
 struct SnapOpts {
     enabled: bool,
+    open_fx: Option<f32>,
     surface: String,
     tab: Option<String>,
     qm_tab: Option<String>,
@@ -515,11 +517,12 @@ struct SnapOpts {
     onboarding: bool,
     calendar: bool,
     exit_menu: bool,
-    danger_menu: bool,
     home_worlds: bool,
     home_activity: bool,
     notif_test: bool,
     qm_actions_collapsed: bool,
+    qm_move_mode: bool,
+    vr: bool,
     transparent: bool,
     out_dir: PathBuf,
 }
@@ -549,11 +552,13 @@ impl Default for SnapOpts {
             onboarding: false,
             calendar: false,
             exit_menu: false,
-            danger_menu: false,
             home_worlds: false,
             home_activity: false,
             notif_test: false,
             qm_actions_collapsed: false,
+            qm_move_mode: false,
+            open_fx: None,
+            vr: false,
             transparent: false,
             out_dir: PathBuf::from("../.preview-shots"),
         }
@@ -643,11 +648,15 @@ fn parse_snap_opts() -> SnapOpts {
             "--onboarding" => opts.onboarding = true,
             "--calendar" => opts.calendar = true,
             "--exit-menu" => opts.exit_menu = true,
-            "--danger-menu" => opts.danger_menu = true,
             "--home-worlds" => opts.home_worlds = true,
             "--home-activity" => opts.home_activity = true,
             "--notif-test" => opts.notif_test = true,
             "--qm-actions-collapsed" => opts.qm_actions_collapsed = true,
+            "--qm-move-mode" => opts.qm_move_mode = true,
+            "--vr" => opts.vr = true,
+            "--open-fx" => {
+                opts.open_fx = args.next().and_then(|v| v.parse::<f32>().ok());
+            }
             "--transparent" => opts.transparent = true,
             "--out" => {
                 if let Some(v) = args.next() {
@@ -684,6 +693,7 @@ fn render_surface_png(
     width: u32,
     height: u32,
     clear_color: Color,
+    open_fx: Option<f32>,
     out_path: &Path,
 ) -> Result<(), String> {
     let cfg = OffscreenSurfaceConfig::new(width, height)
@@ -719,6 +729,32 @@ fn render_surface_png(
     let mut rgba = vec![0u8; byte_len];
     host.read_pixels_rgba_into(sid, &mut rgba, false)
         .map_err(|e| format!("read_pixels_rgba_into: {e}"))?;
+
+    // Deterministic still of the open-dust effect: capture the settled menu, then draw the particle
+    // layer at the requested progress (0 = just spawned, 1 = fully formed).
+    if let Some(progress) = open_fx {
+        let mut fx = OpenFx::default();
+        fx.scratch_mut().extend_from_slice(&rgba);
+        fx.begin(width, height, lumenic_cvr_ui::theme::resolve_player_accent(state));
+        fx.seek(progress);
+        for _ in 0..2 {
+            actions.clear();
+            host.step_frame_forced(sid, 0.016, |ui, app| {
+                if !fx.hides_ui() {
+                    if is_main {
+                        render_main_menu(ui, app, state, &mut actions);
+                    } else {
+                        render_quick_menu(ui, app, state, &mut actions);
+                    }
+                }
+                fx.draw(ui);
+            })
+            .map_err(|e| format!("step_frame_forced: {e}"))?;
+        }
+        host.read_pixels_rgba_into(sid, &mut rgba, false)
+            .map_err(|e| format!("read_pixels_rgba_into: {e}"))?;
+        println!("open-fx progress {progress:.2}: {} particles", fx.particle_count());
+    }
     let _ = host.make_not_current();
 
     write_png(out_path, width, height, &rgba)?;
@@ -854,14 +890,18 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
     if opts.home_activity {
         ctx.state.main_menu.home_inbox_tab = Some(1);
     }
+    if opts.vr {
+        ctx.state.host.is_vr = true;
+    }
+    if opts.qm_move_mode {
+        ctx.state.host.is_vr = true;
+        ctx.state.host.qm_move_mode = true;
+    }
     if opts.qm_actions_collapsed {
         ctx.state.quick.qm_actions_collapsed = true;
     }
     if opts.notif_test {
         ctx.state.host.notifications = lumenic_cvr_ui::mock_data::mock_notification_variety();
-    }
-    if opts.danger_menu {
-        ctx.state.main_menu.danger_menu_open = true;
     }
 
     let clear = if opts.transparent {
@@ -892,6 +932,11 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
         (None, t, None) => t.unwrap_or("home").to_string(),
     };
 
+    let fx_tag = opts
+        .open_fx
+        .map(|p| format!("_dust{:03}", (p * 100.0).round() as i32))
+        .unwrap_or_default();
+
     if opts.surface == "main" || opts.surface == "all" {
         let filename = if opts.onboarding {
             format!("main_onboarding_{}.png", opts.locale)
@@ -900,7 +945,7 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
         } else if opts.exit_menu {
             format!("main_exit_menu_{}.png", opts.locale)
         } else {
-            format!("main_{}_{}.png", tag, opts.locale)
+            format!("main_{}_{}{}.png", tag, opts.locale, fx_tag)
         };
         render_surface_png(
             &mut host,
@@ -909,6 +954,7 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
             MM_SIZE.0,
             MM_SIZE.1,
             clear,
+            opts.open_fx,
             &opts.out_dir.join(filename),
         )?;
     }
@@ -917,7 +963,7 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
         let filename = if opts.calendar {
             format!("quick_calendar_{}.png", opts.locale)
         } else {
-            format!("quick_{}_{}.png", tag, opts.locale)
+            format!("quick_{}_{}{}.png", tag, opts.locale, fx_tag)
         };
         render_surface_png(
             &mut host,
@@ -926,6 +972,7 @@ fn run_headless_snap(ctx: &mut DemoContext, opts: &SnapOpts) -> Result<(), Strin
             QM_SIZE.0,
             QM_SIZE.1,
             clear,
+            opts.open_fx,
             &opts.out_dir.join(filename),
         )?;
     }
@@ -1192,6 +1239,10 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                 apply_demo_media(ctx);
                 ctx.last_action = format!("Media playing: {}", ctx.media_playing);
             }
+            UiAction::SetMenuOpenDust { enabled } => {
+                ctx.state.host.menu_open_dust = enabled;
+                ctx.last_action = format!("Menu open dust: {enabled}");
+            }
             UiAction::SetEnableMediaMetadata { enabled } => {
                 ctx.state.host.enable_media_metadata = enabled;
                 ctx.media_mode = if enabled { 0 } else { 2 };
@@ -1322,6 +1373,17 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                 ctx.surface = DemoSurface::MainMenu;
                 ctx.state.main_menu.active_tab = page.clone();
                 ctx.last_action = format!("Opened Main Menu: {page}");
+            }
+            UiAction::QmEnterMoveMode => {
+                ctx.state.host.qm_move_mode = !ctx.state.host.qm_move_mode;
+                ctx.last_action = String::from("Toggled QM move mode (menu button exits in game)");
+            }
+            UiAction::QmResetPosition => {
+                ctx.last_action = String::from("Reset QM hand offsets");
+            }
+            UiAction::SetQmAnchorToHand { value } => {
+                ctx.state.host.qm_anchor_to_hand = value;
+                ctx.last_action = format!("QM anchored to hand: {value}");
             }
             UiAction::NotificationDismiss { message_id } => {
                 ctx.state.host.notifications.retain(|n| n.id != message_id);
@@ -1628,17 +1690,31 @@ fn handle_actions(ctx: &mut DemoContext, actions: Vec<UiAction>) {
                 ctx.state.host.uilib.modal = None;
             }
             UiAction::AvatarSetParam { param, value } => {
-                if let Some(e) = ctx
-                    .state
-                    .host
-                    .avatar_settings
-                    .entries
-                    .iter_mut()
-                    .find(|e| e.param == param)
-                {
-                    e.val_x = value;
+                for e in &mut ctx.state.host.avatar_settings.entries {
+                    if e.param == param {
+                        e.val_x = value;
+                    } else if param == format!("{}-x", e.param) || param == format!("{}-r", e.param) {
+                        e.val_x = value;
+                    } else if param == format!("{}-y", e.param) || param == format!("{}-g", e.param) {
+                        e.val_y = value;
+                    } else if param == format!("{}-z", e.param) || param == format!("{}-b", e.param) {
+                        e.val_z = value;
+                    }
                 }
                 ctx.last_action = format!("Avatar param {param} = {value:.2}");
+            }
+            UiAction::SocialInviteUserToGroup {
+                group_id,
+                user_name,
+                ..
+            } => {
+                if let Some(gd) = ctx.state.host.social.group_detail.as_mut() {
+                    if gd.id == group_id {
+                        gd.status_msg = format!("Invited {user_name} to group.");
+                        gd.error.clear();
+                    }
+                }
+                ctx.last_action = format!("Invited {user_name} to group {group_id}");
             }
             UiAction::AvatarSetHeight { height } => {
                 ctx.state.host.avatar_settings.avatar_height = height;

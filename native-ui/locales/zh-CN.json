@@ -602,5 +602,13 @@
   "notif.kind.silenced": "已静音",
   "notif.kind.other": "通知",
   "common.expand": "展开",
-  "common.collapse": "收起"
+  "common.collapse": "收起",
+  "qm.move_tip": "移动菜单：点击后用另一只手抓住菜单。长按可重置位置。",
+  "qm.move_disabled_tip": "请在设置中开启“快捷菜单固定在手上”以移动菜单。",
+  "qm.move_title": "移动快捷菜单",
+  "qm.move_step_grab": "用另一只手抓住菜单，放到舒适的位置。",
+  "qm.move_step_save": "按菜单键保存。",
+  "settings.lumenic.qm_anchor": "快捷菜单固定在手上",
+  "settings.lumenic.qm_adjust": "调整快捷菜单位置",
+  "settings.lumenic.qm_reset": "重置快捷菜单位置"
 }

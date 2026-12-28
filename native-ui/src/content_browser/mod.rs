@@ -156,9 +156,10 @@ pub fn render_content_browser(
                 }
             })
             .align_center()
-            .h(crate::theme::text_box(34.0))
-            .p(1.0)
+            .h(crate::theme::hit() + 4.0)
+            .p(2.0)
             .gap(2.0)
+            .clip()
             .bg(tile_idle_bg())
             .bd(1.0, border_subtle())
             .bevel_rounded(9.0, 2.0);
@@ -1487,6 +1488,7 @@ pub(crate) fn render_category_manage_modal(
                                     .tap_btn_with("mm_cat_del_close", |ui| {
                                         icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                     })
+                                    .center()
                                     .p(5.5)
                                     .bg(tile_idle_bg())
                                     .hover_bg(crate::theme::tint_bg(RED, 60))
@@ -1623,6 +1625,7 @@ pub(crate) fn render_category_manage_modal(
                                     .tap_btn_with("mm_cat_add_close", |ui| {
                                         icons::icon(ui, icons::CLOSE, 14.0).fg(TEXT_MUTED);
                                     })
+                                    .center()
                                     .p(5.5)
                                     .bg(tile_idle_bg())
                                     .hover_bg(crate::theme::tint_bg(RED, 60))

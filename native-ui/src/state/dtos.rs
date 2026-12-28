@@ -462,6 +462,7 @@ pub struct GroupDetailSnapshot {
     pub can_manage_roles: bool,
     pub can_kick: bool,
     pub can_edit: bool,
+    pub can_invite: bool,
     pub setting_listed: bool,
     pub setting_member_publicity: i32,
     pub setting_event_publicity: i32,

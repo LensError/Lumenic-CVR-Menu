@@ -1,7 +1,7 @@
 mod group_detail;
 mod user_detail;
 
-pub use group_detail::render_group_detail_view;
+pub use group_detail::{render_group_detail_view, render_group_invite_modal};
 pub use user_detail::render_user_detail_view;
 
 use crate::theme::CardGlow;
@@ -111,6 +111,7 @@ pub fn render_friends_page(
                 .tap_btn_with("mm_fr_refresh", |ui| {
                     icons::icon(ui, icons::RELOAD, 14.0).fg(TEXT_PRIMARY);
                 })
+                .center()
                 .p(6.0)
                 .bg(tile_idle_bg())
                 .hover_bg(tile_idle_hover())
@@ -880,6 +881,22 @@ pub fn render_messages_page(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
+    if let Some(inst) = state.host.content.instance_detail.take() {
+        render_instance_detail_view(ui, state, &inst, accent, actions);
+        state.host.content.instance_detail = Some(inst);
+        return;
+    }
+    if let Some(gd) = state.host.social.group_detail.take() {
+        render_group_detail_view(ui, state, &gd, accent, actions);
+        state.host.social.group_detail = Some(gd);
+        return;
+    }
+    if let Some(detail) = state.host.social.user_detail.take() {
+        render_user_detail_view(ui, state, &detail, accent, actions);
+        state.host.social.user_detail = Some(detail);
+        return;
+    }
+
     ui.col(|ui| {
         // Header + category filter pills
         ui.row(|ui| {

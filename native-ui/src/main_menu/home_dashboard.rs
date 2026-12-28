@@ -508,7 +508,6 @@ fn hold_danger_button(
     action: UiAction,
 ) {
     let label = crate::i18n::t(label_key);
-    let hint = crate::i18n::t("mm.hold_confirm");
     let g = action_button(
         ui,
         state,
@@ -520,7 +519,7 @@ fn hold_danger_button(
         RED,
         true,
         Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
-        Some(hint.as_ref()),
+        None,
     );
     if g.long_pressed {
         push_click(actions);
@@ -546,7 +545,8 @@ fn session_leaflet(
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD).card_glow();
+    .shadow(12.0, SHADOW_CARD)
+    .card_glow();
 }
 
 fn session_body(
@@ -555,195 +555,151 @@ fn session_body(
     accent: Color,
     actions: &mut Vec<UiAction>,
 ) {
-    {
+    let top = ui.grid(2, |ui| {
+        let in_instance = !state.host.instance_name.is_empty();
+        let label = if state.main_gestures.is_charging("mm_leaf_instance") {
+            crate::i18n::t("mm.reloading_instance")
+        } else {
+            crate::i18n::t("mm.current_instance")
+        };
+        let hint = crate::i18n::t(if in_instance {
+            "mm.hold_reload"
+        } else {
+            "mm.no_instance"
+        });
+        let g = action_button(
+            ui,
+            state,
+            "mm_leaf_instance",
+            icons::INSTANCE,
+            label.as_ref(),
+            in_instance,
+            false,
+            AMBER,
+            false,
+            Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
+            Some(hint.as_ref()),
+        );
+        if g.long_pressed {
+            push_click(actions);
+            actions.push(UiAction::ContentJoinInstance {
+                instance_id: String::from("__current__"),
+            });
+        } else if g.clicked {
+            push_click(actions);
+            super::push_nav_history(state);
+            state.main_menu.active_tab = String::from("worlds");
+            super::close_all_detail_overlays(actions);
+            actions.push(UiAction::ContentLoadInstanceDetail {
+                instance_id: String::from("__current__"),
+            });
+        }
+
+        let recal = crate::i18n::t("mm.recalibrate");
+        let g = action_button(
+            ui,
+            state,
+            "mm_leaf_recalibrate",
+            icons::FBT,
+            recal.as_ref(),
+            true,
+            false,
+            accent,
+            false,
+            None,
+            None,
+        );
+        if g.clicked {
+            push_click(actions);
+            actions.push(UiAction::RecalibrateAvatar);
+        }
+    });
+    let _ = top.w_frac(1.0).gap(6.0);
+
+    // Inline destructive actions grid so all 4 buttons stay directly accessible.
+    ui.col(|ui| {
         ui.row(|ui| {
-            let in_instance = !state.host.instance_name.is_empty();
-            let label = if state.main_gestures.is_charging("mm_leaf_instance") {
-                crate::i18n::t("mm.reloading_instance")
+            icons::icon(ui, icons::TRASH, 12.0).fg(RED);
+            let zone = crate::i18n::t("mmhome.danger_zone");
+            ui.txt(zone.as_ref())
+                .sz(crate::theme::fs(11.0))
+                .semibold()
+                .fg(RED_SOFT)
+                .ellipsis()
+                .grow(1.0);
+            let hold = crate::i18n::t("mm.hold_confirm");
+            ui.txt(hold.as_ref())
+                .sz(crate::theme::fs(10.0))
+                .fg(TEXT_DIM);
+        })
+        .w_frac(1.0)
+        .align_center()
+        .gap(5.0);
+
+        let danger_grid = ui.grid(2, |ui| {
+            hold_danger_button(
+                ui,
+                state,
+                actions,
+                "mm_leaf_rm_avatars",
+                icons::AVATAR,
+                "mm.remove_all_avatars",
+                UiAction::RemoveAllAvatars,
+            );
+            hold_danger_button(
+                ui,
+                state,
+                actions,
+                "mm_leaf_rm_props",
+                icons::TRASH,
+                "mm.remove_all_props",
+                UiAction::RemoveAllProps,
+            );
+            hold_danger_button(
+                ui,
+                state,
+                actions,
+                "mm_leaf_delete_my_props",
+                icons::CUBE,
+                "mm.delete_my_props",
+                UiAction::RemoveMyProps,
+            );
+            let mode = crate::i18n::t(if state.host.prop_delete_mode {
+                "mm.exit_delete_mode"
             } else {
-                crate::i18n::t("mm.current_instance")
-            };
-            let hint = crate::i18n::t(if in_instance {
-                "mm.hold_reload"
+                "mm.prop_delete_mode"
+            });
+            let mode_hint = crate::i18n::t(if state.host.prop_delete_mode {
+                "common.on"
             } else {
-                "mm.no_instance"
+                "common.off"
             });
             let g = action_button(
                 ui,
                 state,
-                "mm_leaf_instance",
-                icons::INSTANCE,
-                label.as_ref(),
-                in_instance,
-                false,
-                AMBER,
-                false,
-                Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
-                Some(hint.as_ref()),
-            );
-            if g.long_pressed {
-                push_click(actions);
-                actions.push(UiAction::ContentJoinInstance {
-                    instance_id: String::from("__current__"),
-                });
-            } else if g.clicked {
-                push_click(actions);
-                super::push_nav_history(state);
-                state.main_menu.active_tab = String::from("worlds");
-                super::close_all_detail_overlays(actions);
-                actions.push(UiAction::ContentLoadInstanceDetail {
-                    instance_id: String::from("__current__"),
-                });
-            }
-        })
-        .w_frac(1.0);
-
-        let open = state.main_menu.danger_menu_open;
-        let zone = crate::i18n::t("mmhome.danger_zone");
-        let mode_hint = state
-            .host
-            .prop_delete_mode
-            .then(|| crate::i18n::t("mm.exit_delete_mode"));
-        let mut toggled = false;
-        let mut anchor = None;
-        let bottom = ui.grid(2, |ui| {
-            let recal = crate::i18n::t("mm.recalibrate");
-            let g = action_button(
-                ui,
-                state,
-                "mm_leaf_recalibrate",
-                icons::FBT,
-                recal.as_ref(),
+                "mm_leaf_prop_mode",
+                icons::TRASH,
+                mode.as_ref(),
                 true,
-                false,
-                accent,
-                false,
+                state.host.prop_delete_mode,
+                RED,
+                true,
                 None,
-                None,
+                Some(mode_hint.as_ref()),
             );
             if g.clicked {
                 push_click(actions);
-                actions.push(UiAction::RecalibrateAvatar);
+                actions.push(UiAction::TogglePropDeleteMode);
             }
-            anchor = ui
-                .row(|ui| {
-                    toggled = action_button(
-                        ui,
-                        state,
-                        "mm_leaf_danger",
-                        icons::TRASH,
-                        zone.as_ref(),
-                        true,
-                        open || state.host.prop_delete_mode,
-                        RED,
-                        true,
-                        None,
-                        mode_hint.as_deref(),
-                    )
-                    .clicked;
-                })
-                .w_frac(1.0)
-                .prev_rect();
         });
-        let _ = bottom.w_frac(1.0).gap(6.0);
-        if let Some(r) = anchor {
-            state.main_menu.spotlight_rects.insert("mm_leaf_danger", r);
-        }
-        if toggled {
-            push_click(actions);
-            state.main_menu.danger_menu_open = !open;
-        }
-    }
-}
-
-/// Popover with the destructive session actions, anchored to the Danger Zone button (above it when
-/// there is no room below).
-pub(super) fn render_danger_menu(ui: &mut UiContext, state: &mut AppState, actions: &mut Vec<UiAction>) {
-    let Some(btn) = state.main_menu.spotlight_rects.get("mm_leaf_danger").copied() else {
-        return;
-    };
-    let [vw, vh] = ui.viewport_size();
-    let menu_w = crate::theme::text_box(340.0).min(vw - 16.0);
-    let est_h = crate::theme::hit() * 2.0 + crate::theme::text_box(48.0) * 2.0 + 40.0;
-    let mx = btn.x.min(vw - menu_w - 8.0).max(8.0);
-    let my = if btn.y + btn.h + 4.0 + est_h <= vh {
-        btn.y + btn.h + 4.0
-    } else {
-        (btn.y - est_h - 4.0).max(8.0)
-    };
-    let mut open = true;
-    // The transparent full-viewport catcher also covers the trigger, so clicking it again closes the menu.
-    ui.overlay(|ui| {
-        ui.zstack(|ui| {
-            if ui
-                .btn_with("mm_danger_menu_dismiss", |_| {})
-                .w_frac(1.0)
-                .h_frac(1.0)
-                .bg(Color::TRANSPARENT)
-                .hover_bg(Color::TRANSPARENT)
-                .borderless()
-                .r(0.0)
-                .clicked()
-            {
-                push_click(actions);
-                open = false;
-            }
-            ui.col(|ui| {
-                ui.row(|ui| {
-                    hold_danger_button(ui, state, actions, "mm_leaf_rm_avatars", icons::AVATAR, "mm.remove_all_avatars", UiAction::RemoveAllAvatars);
-                    hold_danger_button(ui, state, actions, "mm_leaf_rm_props", icons::TRASH, "mm.remove_all_props", UiAction::RemoveAllProps);
-                })
-                .w_frac(1.0)
-                .gap(6.0);
-                ui.row(|ui| {
-                    hold_danger_button(ui, state, actions, "mm_leaf_delete_my_props", icons::CUBE, "mm.delete_my_props", UiAction::RemoveMyProps);
-                    let mode = crate::i18n::t(if state.host.prop_delete_mode {
-                        "mm.exit_delete_mode"
-                    } else {
-                        "mm.prop_delete_mode"
-                    });
-                    let mode_hint = crate::i18n::t(if state.host.prop_delete_mode {
-                        "common.on"
-                    } else {
-                        "common.off"
-                    });
-                    let g = action_button(
-                        ui,
-                        state,
-                        "mm_leaf_prop_mode",
-                        icons::TRASH,
-                        mode.as_ref(),
-                        true,
-                        state.host.prop_delete_mode,
-                        RED,
-                        true,
-                        None,
-                        Some(mode_hint.as_ref()),
-                    );
-                    if g.clicked {
-                        push_click(actions);
-                        actions.push(UiAction::TogglePropDeleteMode);
-                    }
-                })
-                .w_frac(1.0)
-                .gap(6.0);
-            })
-            .pos(mx, my)
-            .w(menu_w)
-            .p(8.0)
-            .gap(6.0)
-            .bg(card_bg())
-            .bd(1.0, tint_alpha(RED, 110))
-            .bevel_rounded(9.0, 1.6)
-            .shadow(18.0, SHADOW_CARD);
-        })
-        .w_frac(1.0)
-        .h_frac(1.0);
+        let _ = danger_grid.w_frac(1.0).gap(5.0);
     })
-    .grow(1.0);
-    if !open {
-        state.main_menu.danger_menu_open = false;
-    }
+    .w_frac(1.0)
+    .p(6.0)
+    .gap(5.0)
+    .bg(tint_alpha(RED, 16))
+    .bd(1.0, tint_alpha(RED, 75))
+    .bevel_rounded(7.5, 1.3);
 }
 
 fn media_is_live(state: &AppState) -> bool {
@@ -845,27 +801,25 @@ fn media_progress(ui: &mut UiContext, media: &crate::state::MediaSnapshot, accen
     }
     let pos = media.position_secs.min(media.duration_secs);
     let frac = pos as f32 / media.duration_secs as f32;
-    ui.col(|ui| {
+    ui.row(|ui| {
+        ui.txt(&fmt_clock(pos)).sz(crate::theme::fs(10.5)).fg(TEXT_MUTED);
         ui.row(|ui| {
             ui.col(|_| {}).grow(frac).h_frac(1.0).bg(accent);
             ui.col(|_| {}).grow((1.0 - frac).max(0.0001)).h_frac(1.0);
         })
-        .w_frac(1.0)
-        .h(6.0)
+        .grow(1.0)
+        .h(5.0)
         .bg(card_inner_bg())
         .bd(1.0, border_subtle())
-        .r(3.0)
+        .r(2.5)
         .clip();
-        ui.row(|ui| {
-            ui.txt(&fmt_clock(pos)).sz(crate::theme::fs(11.0)).fg(TEXT_MUTED).grow(1.0);
-            ui.txt(&fmt_clock(media.duration_secs))
-                .sz(crate::theme::fs(11.0))
-                .fg(TEXT_MUTED);
-        })
-        .w_frac(1.0);
+        ui.txt(&fmt_clock(media.duration_secs))
+            .sz(crate::theme::fs(10.5))
+            .fg(TEXT_MUTED);
     })
     .w_frac(1.0)
-    .gap(3.0);
+    .align_center()
+    .gap(6.0);
 }
 
 fn media_leaflet(
@@ -873,21 +827,14 @@ fn media_leaflet(
     state: &AppState,
     accent: Color,
     actions: &mut Vec<UiAction>,
-    fill: bool,
 ) {
     let media = &state.host.media;
     let live = media_is_live(state);
     let (headline, detail) = media_texts(state);
 
-    let card = ui.col(|ui| {
-        let title = crate::i18n::t("mm.media");
-        leaflet_header(ui, icons::VOLUME, title.as_ref(), None, accent);
-        if fill {
-            ui.col(|_| {}).grow(1.0);
-        }
-
+    ui.col(|ui| {
         if live {
-            let art = crate::theme::text_box(56.0).min(76.0);
+            let art = crate::theme::text_box(38.0).clamp(38.0, 48.0);
             ui.row(|ui| {
                 match state
                     .main_textures
@@ -899,71 +846,61 @@ fn media_leaflet(
                             .w(art)
                             .h(art)
                             .fit(ImageFit::Cover)
-                            .bevel_rounded(7.0, 1.4)
+                            .bevel_rounded(6.0, 1.3)
                             .bd(1.0, border_subtle());
                     }
                     None => {
                         ui.col(|ui| {
-                            icons::icon(ui, icons::MUSIC_NOTE, 26.0).fg(accent);
+                            icons::icon(ui, icons::MUSIC_NOTE, 18.0).fg(accent);
                         })
                         .center()
                         .w(art)
                         .h(art)
                         .bg(card_inner_bg())
                         .bd(1.0, border_subtle())
-                        .bevel_rounded(7.0, 1.4);
+                        .bevel_rounded(6.0, 1.3);
                     }
                 }
                 ui.col(|ui| {
                     ui.txt(headline.as_ref())
-                        .sz(crate::theme::fs(13.0))
+                        .sz(crate::theme::fs(11.5))
                         .bold()
                         .fg(TEXT_PRIMARY)
                         .ellipsis()
                         .w_frac(1.0);
-                    if let Some(detail) = &detail {
-                        ui.txt(detail.as_ref())
-                            .sz(crate::theme::fs(11.0))
+                    let meta_line = match (&detail, !media.source.is_empty()) {
+                        (Some(d), true) => format!("{} - {}", d.as_ref(), media.source),
+                        (Some(d), false) => d.as_ref().to_string(),
+                        (None, true) => media.source.clone(),
+                        (None, false) => String::new(),
+                    };
+                    if !meta_line.is_empty() {
+                        ui.txt(&meta_line)
+                            .sz(crate::theme::fs(10.5))
                             .fg(TEXT_MUTED)
                             .ellipsis()
                             .w_frac(1.0);
                     }
-                    ui.row(|ui| {
-                        if !media.source.is_empty() {
-                            ui.txt(&media.source)
-                                .sz(crate::theme::fs(11.0))
-                                .semibold()
-                                .fg(accent)
-                                .ellipsis();
-                        }
-                        if !media.playback_state.is_empty() {
-                            ui.txt(playback_state_label(&media.playback_state).as_ref())
-                                .sz(crate::theme::fs(11.0))
-                                .fg(TEXT_DIM);
-                        }
-                    })
-                    .align_center()
-                    .gap(6.0);
                 })
                 .grow(1.0)
-                .gap(2.0);
+                .gap(1.0);
             })
             .w_frac(1.0)
             .align_center()
-            .gap(9.0);
+            .gap(8.0);
 
             media_progress(ui, media, accent);
         } else {
             ui.row(|ui| {
                 ui.col(|ui| {
-                    icons::icon(ui, icons::VOLUME, 18.0).fg(TEXT_DIM);
+                    icons::icon(ui, icons::VOLUME, 15.0).fg(TEXT_DIM);
                 })
                 .center()
-                .w(40.0)
-                .h(40.0)
+                .w(32.0)
+                .h(32.0)
                 .bg(card_inner_bg())
                 .bd(1.0, border_subtle())
-                .bevel_rounded(7.0, 1.4);
+                .bevel_rounded(6.0, 1.3);
                 ui.col(|ui| {
                     ui.txt(headline.as_ref())
                         .sz(crate::theme::fs(11.5))
@@ -973,41 +910,28 @@ fn media_leaflet(
                         .w_frac(1.0);
                     if let Some(detail) = &detail {
                         ui.txt(detail.as_ref())
-                            .sz(crate::theme::fs(11.0))
+                            .sz(crate::theme::fs(10.5))
                             .fg(TEXT_MUTED)
-                            .wrap()
+                            .ellipsis()
                             .w_frac(1.0);
                     }
                 })
                 .grow(1.0)
-                .gap(2.0);
+                .gap(1.0);
             })
             .align_center()
-            .gap(8.0);
+            .gap(7.0);
         }
 
-        if fill {
-            ui.col(|_| {}).grow(1.0);
-        }
         media_transport_row(ui, media, live, accent, actions);
-    });
-    let card = if fill { card.grow(1.0) } else { card };
-    card.p(9.0)
-    .gap(7.0)
+    })
+    .p(8.0)
+    .gap(5.0)
     .bg(card_bg())
     .bd(1.0, border_subtle())
     .bevel_rounded(10.0, 1.8)
-    .shadow(12.0, SHADOW_CARD).card_glow();
-}
-
-fn playback_state_label(state: &str) -> std::borrow::Cow<'_, str> {
-    match state {
-        "Playing" => crate::i18n::t("mm.media_playing"),
-        "Paused" => crate::i18n::t("mm.media_paused"),
-        "Stopped" => crate::i18n::t("mm.media_stopped"),
-        "Changing" => crate::i18n::t("mm.media_changing"),
-        _ => std::borrow::Cow::Borrowed(state),
-    }
+    .shadow(12.0, SHADOW_CARD)
+    .card_glow();
 }
 
 /// Square avatar / thumbnail height inside a list row.
@@ -2110,14 +2034,14 @@ pub(super) fn render_home_dashboard(
 ) {
     let left_w = crate::theme::text_box(226.0).clamp(260.0, 330.0);
     let right_w = crate::theme::text_box(244.0).clamp(290.0, 340.0);
-    // At the largest text size the left stack is taller than the canvas, so it scrolls as a whole.
-    let left_scrolls = crate::theme::font_scale() > 1.6;
+    // At larger text sizes the left stack is taller than the canvas, so it scrolls as a whole.
+    let left_scrolls = crate::theme::font_scale() > 1.35;
     ui.row(|ui| {
         if left_scrolls {
             ui.scroll("mm_home_left", |ui| {
                 profile_leaflet(ui, state, accent, actions);
                 session_leaflet(ui, state, accent, actions);
-                media_leaflet(ui, state, accent, actions, false);
+                media_leaflet(ui, state, accent, actions);
             })
             .w(left_w)
             .h_frac(1.0)
@@ -2127,7 +2051,8 @@ pub(super) fn render_home_dashboard(
             ui.col(|ui| {
                 profile_leaflet(ui, state, accent, actions);
                 session_leaflet(ui, state, accent, actions);
-                media_leaflet(ui, state, accent, actions, true);
+                ui.col(|_| {}).grow(1.0);
+                media_leaflet(ui, state, accent, actions);
             })
             .w(left_w)
             .h_frac(1.0)

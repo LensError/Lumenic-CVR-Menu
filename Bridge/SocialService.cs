@@ -161,6 +161,7 @@ internal sealed class SocialService
         public bool CanManageRoles;
         public bool CanKick;
         public bool CanEdit;
+        public bool CanInvite;
         public bool SettingListed;
         public int SettingMemberPublicity;
         public int SettingEventPublicity;
@@ -949,6 +950,24 @@ internal sealed class SocialService
             trackSaving: false);
     }
 
+    public void InviteUserToGroup(string groupId, string userId, string userName = "")
+    {
+        if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(groupId) || string.IsNullOrWhiteSpace(userId))
+            return;
+
+        string displayName = string.IsNullOrWhiteSpace(userName) ? "User" : userName.Trim();
+        RunGroupMutation(
+            groupId,
+            ApiConnection.ApiOperation.GroupInvite,
+            new { groupId, userId },
+            $"Failed to invite {displayName}.",
+            g =>
+            {
+                g.StatusMsg = $"Invited {displayName} to group.";
+            },
+            trackSaving: false);
+    }
+
     public void JoinGroup(string groupId, bool requestOnly = false)
     {
         if (!AuthManager.IsAuthenticated || string.IsNullOrWhiteSpace(groupId))
@@ -1207,6 +1226,7 @@ internal sealed class SocialService
                 next.CanManageRoles = next.IsOwner || (perms & ABI_RC.Core.Networking.API.Responses.GroupResponses.GroupEnums.GroupPermissions.Admin) != 0;
                 next.CanKick = next.IsOwner || (perms & ABI_RC.Core.Networking.API.Responses.GroupResponses.GroupEnums.GroupPermissions.Kick) != 0;
                 next.CanEdit = next.IsOwner || (perms & ABI_RC.Core.Networking.API.Responses.GroupResponses.GroupEnums.GroupPermissions.Edit) != 0;
+                next.CanInvite = next.IsOwner || (perms & ABI_RC.Core.Networking.API.Responses.GroupResponses.GroupEnums.GroupPermissions.Invite) != 0;
                 next.SettingListed = g.SettingListed;
                 next.SettingMemberPublicity = (int)g.SettingMemberPublicity;
                 next.SettingEventPublicity = (int)g.SettingEventPublicity;
@@ -1923,6 +1943,7 @@ internal sealed class SocialService
                 can_manage_roles = groupCopy.CanManageRoles,
                 can_kick = groupCopy.CanKick,
                 can_edit = groupCopy.CanEdit,
+                can_invite = groupCopy.CanInvite,
                 setting_listed = groupCopy.SettingListed,
                 setting_member_publicity = groupCopy.SettingMemberPublicity,
                 setting_event_publicity = groupCopy.SettingEventPublicity,

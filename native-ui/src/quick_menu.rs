@@ -365,6 +365,10 @@ pub fn render_quick_menu(
                 }
             }
 
+            if state.host.is_vr {
+                render_move_button(ui, state, accent, actions);
+            }
+
             let open_resp = ui
                 .tap_btn_with("qm_header_open_main", |ui| {
                     icons::icon(ui, icons::OPEN_NEW, 16.0).fg(accent);
@@ -459,7 +463,9 @@ pub fn render_quick_menu(
             .py(16.0)
             .gap(6.0);
 
-            if !state.host.disclaimer_accepted {
+            if state.host.qm_move_mode {
+                render_move_mode_overlay(ui, accent);
+            } else if !state.host.disclaimer_accepted {
                 crate::settings_view::render_first_use_disclaimer_modal(
                     ui, state, accent, actions, "qm",
                 );
@@ -2810,4 +2816,100 @@ fn avatar_still(ui: &mut UiContext, state: &AppState, accent: Color) {
             .bevel_rounded(8.5, 1.5);
         }
     }
+}
+
+/// Top-bar entry to CVR's hand placement: tap to grab and move the menu, hold to reset.
+fn render_move_button(
+    ui: &mut UiContext,
+    state: &mut AppState,
+    accent: Color,
+    actions: &mut Vec<UiAction>,
+) {
+    let enabled = state.host.qm_anchor_to_hand;
+    let resp = ui
+        .tap_btn_with("qm_header_move", |ui| {
+            icons::icon(ui, "open_with", 16.0).fg(if enabled { TEXT_PRIMARY } else { TEXT_DIM });
+        })
+        .center()
+        .w(hit(38.0))
+        .h(hit(38.0))
+        .bg(card_inner_bg())
+        .hover_bg(if enabled { tile_idle_hover() } else { card_inner_bg() })
+        .bd(1.0, border_subtle())
+        .bevel_rounded(9.0, 2.0)
+        .opacity(if enabled { 1.0 } else { 0.55 });
+    let rect = resp.prev_rect();
+    let g = crate::widgets::eval_button_gestures(
+        &mut state.quick_gestures,
+        "qm_header_move",
+        enabled,
+        resp.hovered(),
+        resp.clicked(),
+        false,
+        false,
+        Some(crate::widgets::DEFAULT_LONG_PRESS_SECS),
+    );
+    if resp.hovered() {
+        state.quick.hovered_tooltip = crate::i18n::t(if enabled {
+            "qm.move_tip"
+        } else {
+            "qm.move_disabled_tip"
+        })
+        .into_owned();
+    }
+    if g.hold_progress > 0.0 {
+        crate::widgets::render_long_press_fill(ui, rect, g.hold_progress, accent);
+    }
+    if g.long_pressed {
+        push_click(actions);
+        actions.push(UiAction::QmResetPosition);
+    } else if g.clicked {
+        state.quick.go_home_confirm = false;
+        state.quick.show_info_modal = false;
+        push_click(actions);
+        actions.push(UiAction::QmEnterMoveMode);
+    }
+}
+
+/// Shown while CVR's grab mode owns the Quick Menu; input is off, so it is instructions only.
+fn render_move_mode_overlay(ui: &mut UiContext, accent: Color) {
+    ui.overlay(|ui| {
+        ui.zstack(|ui| {
+            crate::theme::modal_scrim(ui, "qm_move_scrim_fx", "qm_move_scrim");
+            ui.col(|ui| {
+                ui.col(|ui| {
+                    icons::icon(ui, "open_with", 44.0).fg(accent);
+                    let title = crate::i18n::t("qm.move_title");
+                    ui.txt(title.as_ref())
+                        .sz(crate::theme::fs(16.0))
+                        .bold()
+                        .align(TextAlign::Center)
+                        .fg(TEXT_PRIMARY)
+                        .wrap();
+                    for key in ["qm.move_step_grab", "qm.move_step_save"] {
+                        let line = crate::i18n::t(key);
+                        ui.txt(line.as_ref())
+                            .sz(crate::theme::fs(12.0))
+                            .align(TextAlign::Center)
+                            .fg(TEXT_MUTED)
+                            .wrap();
+                    }
+                })
+                .center()
+                .w(crate::theme::text_box(340.0))
+                .p(20.0)
+                .gap(10.0)
+                .bg(Color::rgba(15, 19, 28, 248))
+                .bd(1.5, tint_alpha(accent, 160))
+                .bevel_rounded(12.0, 2.0)
+                .shadow(22.0, Color::rgba(0, 0, 0, 190));
+            })
+            .center()
+            .w_frac(1.0)
+            .h_frac(1.0);
+        })
+        .w_frac(1.0)
+        .h_frac(1.0);
+    })
+    .grow(1.0);
 }
